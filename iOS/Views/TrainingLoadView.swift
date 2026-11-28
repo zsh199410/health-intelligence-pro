@@ -18,7 +18,7 @@ struct TrainingLoadView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("训练负荷来自真实训练与你的主观用力评分")
+                    Text("训练负荷来自真实训练与你的主观用力评分（RPE）")
                         .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
                     if health.recoveryFailed {
                         EmptyHealthState(title: "训练记录读取失败", detail: "请解锁设备后下拉刷新。", symbol: "exclamationmark.triangle")
@@ -47,7 +47,7 @@ struct TrainingLoadView: View {
 
     private func loadSection(_ report: RecoveryLoadReport) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeadline(title: "近 7 日训练负荷", subtitle: "活动分钟 × 主观用力程度（0–10）")
+            SectionHeadline(title: "近 7 日训练负荷", subtitle: "活动分钟 × 主观用力评分（0–10）")
             HealthCard {
                 VStack(alignment: .leading, spacing: 9) {
                     if report.days.allSatisfy({ $0.trainingLoad == nil }) {
@@ -186,7 +186,7 @@ struct TrainingLoadView: View {
                                         .font(.subheadline).foregroundStyle(HealthTheme.muted)
                                     Spacer()
                                     Menu {
-                                        Picker("主观用力程度", selection: exertionBinding(for: workout)) {
+                                        Picker("主观用力评分", selection: exertionBinding(for: workout)) {
                                             ForEach(0...10, id: \.self) { score in
                                                 Text("\(score) 分").tag(Double(score))
                                             }
@@ -207,7 +207,7 @@ struct TrainingLoadView: View {
                             if workout.id != health.recoveryWorkouts.sorted(by: { $0.start > $1.start }).last?.id { Divider() }
                         }
                     }
-                    Text("主观用力程度（RPE）0–10 分由你本人打分：0 是毫不费力，10 是竭尽全力；没有评分的训练不计入负荷。自评仅保存在本机，不进入备份。")
+                    Text("主观用力评分（RPE）0–10 分由你本人打分：0 是毫不费力，10 是竭尽全力；没有评分的训练不计入负荷。自评仅保存在本机，不进入备份。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
             }
@@ -264,7 +264,7 @@ struct TrainingLoadView: View {
         HealthCard {
             VStack(alignment: .leading, spacing: 9) {
                 Text("删除自评").font(.headline)
-                Text("清空全部自评会删除所有精力、疲劳与训练用力评分，且无法恢复。睡眠目标与核实记录不受影响。仅保存在本机，不进入备份。")
+                Text("清空全部自评会删除所有精力、疲劳与主观用力评分，且无法恢复。睡眠目标与核实记录不受影响。仅保存在本机，不进入备份。")
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
                 Button("清空全部自评", role: .destructive) {
                     showingClearAllConfirmation = true
@@ -281,7 +281,7 @@ struct TrainingLoadView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("将删除所有精力、疲劳与训练用力评分，且无法恢复。")
+            Text("将删除所有精力、疲劳与主观用力评分，且无法恢复。")
         }
     }
 }
