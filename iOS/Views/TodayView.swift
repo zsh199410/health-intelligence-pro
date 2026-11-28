@@ -104,7 +104,7 @@ struct TodayView: View {
                     Text(metric.name).font(.headline)
                     Text("\(metric.display(sample.value)) \(sample.unit)")
                         .font(.largeTitle.bold()).monospacedDigit()
-                    Text("\(sample.recordedAt.formatted(sampleDateStyle)) · \(sample.source)")
+                    Text("\(sample.recordedAt.formatted(sampleDateStyle)) · 来源：Apple 健康 · \(sample.source)")
                         .font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
                     let status = freshness(of: sample.recordedAt)
                     Text(status.0).font(.footnote.weight(.semibold)).foregroundStyle(status.1)
@@ -296,7 +296,7 @@ struct TodayView: View {
 
     private var sleepDurationText: String {
         guard let sleep = health.sleep, sleep.totalAsleepMinutes > 0 else { return "—" }
-        return "\(sleep.totalAsleepMinutes / 60)小时 \(sleep.totalAsleepMinutes % 60)分"
+        return "\(sleep.totalAsleepMinutes / 60)小时 \(sleep.totalAsleepMinutes % 60)分钟"
     }
 
     private func freshness(of recordedAt: Date?) -> (String, Color) {
@@ -336,9 +336,9 @@ struct TodayView: View {
 
         let sleepSupporting: String
         if let window = health.sleepWindow {
-            sleepSupporting = "\(window.lowerBound.formatted(date: .omitted, time: .shortened)) – \(window.upperBound.formatted(date: .omitted, time: .shortened))"
+            sleepSupporting = "\(window.lowerBound.formatted(.dateTime.hour().minute().locale(Locale(identifier: "zh_CN")))) – \(window.upperBound.formatted(.dateTime.hour().minute().locale(Locale(identifier: "zh_CN"))))"
         } else if sleepMinutes > 0, let sleep {
-            sleepSupporting = "深睡 \(sleep.minutesByStage[.deep] ?? 0)分 · REM \(sleep.minutesByStage[.rem] ?? 0)分"
+            sleepSupporting = "深睡 \(sleep.minutesByStage[.deep] ?? 0)分钟 · REM \(sleep.minutesByStage[.rem] ?? 0)分钟"
         } else {
             sleepSupporting = ""
         }
@@ -385,7 +385,7 @@ struct TodayView: View {
             color: HealthTheme.v3Stress, textColor: HealthTheme.v3StressText,
             primaryMetricID: "respiratoryRate",
             primaryValue: rrValue, primaryUnit: rrUnit,
-            supportingLine: supportingValue("hrv", label: "HRV"),
+            supportingLine: supportingValue("hrv", label: "心率变异性（HRV）"),
             levelLine: stressLevel.0, levelColor: stressLevel.1,
             presentCount: stressPresent, totalCount: 2
         )
