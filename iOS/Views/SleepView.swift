@@ -21,7 +21,7 @@ struct SleepView: View {
                     if let summary = health.sleep, let window = health.sleepWindow {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("最近一次睡眠").font(.headline)
-                            Text("\(summary.totalAsleepMinutes / 60) 小时 \(summary.totalAsleepMinutes % 60) 分")
+                            Text("\(summary.totalAsleepMinutes / 60) 小时 \(summary.totalAsleepMinutes % 60) 分钟")
                                 .font(.largeTitle.bold()).monospacedDigit()
                             Text("\(window.lowerBound.formatted(dateStyle)) 至 \(window.upperBound.formatted(dateStyle))")
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
@@ -244,7 +244,7 @@ struct SleepView: View {
                     .accessibilityLabel("近 7 日每日睡眠时长")
                     ForEach(health.sleepHistory) { day in
                         LabeledContent(ChineseDateTime.day(day.date),
-                                       value: day.hasRecord ? "\(day.asleepMinutes / 60)小时\(day.asleepMinutes % 60)分" : "无记录")
+                                       value: day.hasRecord ? "\(day.asleepMinutes / 60)小时\(day.asleepMinutes % 60)分钟" : "无记录")
                     }
                 }
                 Text("无记录的日子不代表当晚没睡，可能是未戴表、未授权或未记录；不跨缺失天数连线或补算。")
@@ -292,7 +292,7 @@ private struct NightReadingDetail: View {
                     LabeledContent("记录时间", value: reading.recordedAt.formatted(
                         .dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_CN"))
                     ))
-                    LabeledContent("数据来源", value: reading.source)
+                    LabeledContent("来源", value: reading.source.isEmpty ? "Apple 健康" : "Apple 健康 · \(reading.source)")
                 } else if health.failedNightMetricIDs.contains(metric.id) {
                     Text("本次读取失败，请返回睡眠页面并下拉刷新。")
                 } else {
