@@ -58,12 +58,12 @@ struct CardiovascularRecoveryView: View {
                         }
                         if let recovery {
                             LabeledContent("测量时间", value: ChineseDateTime.full(recovery.recordedAt))
-                            LabeledContent("原始来源", value: recovery.source)
+                            LabeledContent("来源", value: recovery.source.isEmpty ? "Apple 健康" : "Apple 健康 · \(recovery.source)")
                         } else {
                             Text("没有记录不等于恢复能力差；可能未测量、未授权或设备不支持。")
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
                         }
-                        Text("此数值反映一次已记录的运动后心率变化，不等于 HRV 或 VO₂max，也不能独立判断心脏疾病。")
+                        Text("此数值反映一次已记录的运动后心率变化，不等于心率变异性（HRV）或心肺适能（VO₂max），也不能独立判断心脏疾病。")
                             .font(.footnote).foregroundStyle(HealthTheme.muted)
                     }
                 }
