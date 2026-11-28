@@ -53,7 +53,7 @@ struct EnergyView: View {
         HealthCard {
             VStack(alignment: .leading, spacing: 9) {
                 Text("删除自评").font(.headline)
-                Text("清空全部自评会删除所有精力、疲劳与训练用力评分，且无法恢复。睡眠目标与核实记录不受影响。仅保存在本机，不进入备份。")
+                Text("清空全部自评会删除所有精力、疲劳与主观用力评分（RPE），且无法恢复。睡眠目标与核实记录不受影响。仅保存在本机，不进入备份。")
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
                 Button("清空全部自评", role: .destructive) {
                     showingClearAllConfirmation = true
@@ -72,7 +72,7 @@ struct EnergyView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("将删除所有精力、疲劳与训练用力评分，且无法恢复。")
+            Text("将删除所有精力、疲劳与主观用力评分（RPE），且无法恢复。")
         }
     }
 
