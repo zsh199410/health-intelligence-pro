@@ -101,6 +101,32 @@ final class SleepHistoryTests: XCTestCase {
         XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 19, 0) })?.hasRecord, false)
     }
 
+    func testPerStageRoundedMinutesStayWithinTwoMinutesOfExactTotal() {
+        // Each stage is 90 seconds (1.5 minutes), so SleepCalculator rounds
+        // every stage up to 2 minutes: 4 stages x 2 = 8 totalAsleepMinutes,
+        // while the exact total is 360 seconds = 6 minutes. Per-stage
+        // rounding can move each of the 4 asleep stages by at most 0.5
+        // minutes, so the deviation from the exact total is bounded by 2.
+        let start = date(2026, 11, 19, 22)
+        let intervals = [
+            interval(start, start.addingTimeInterval(90), .core),
+            interval(start.addingTimeInterval(90), start.addingTimeInterval(180), .deep),
+            interval(start.addingTimeInterval(180), start.addingTimeInterval(270), .rem),
+            interval(start.addingTimeInterval(270), start.addingTimeInterval(360), .unspecified)
+        ]
+        let summary = SleepCalculator.summarize(intervals)
+        XCTAssertEqual(summary.minutesByStage[.core] ?? 0, 2)
+        XCTAssertEqual(summary.minutesByStage[.deep] ?? 0, 2)
+        XCTAssertEqual(summary.minutesByStage[.rem] ?? 0, 2)
+        XCTAssertEqual(summary.minutesByStage[.unspecified] ?? 0, 2)
+        XCTAssertEqual(summary.totalAsleepMinutes, 8)
+        XCTAssertEqual(summary.minutesAwake, 0)
+        let exactTotalSeconds = intervals.reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) }
+        let exactTotalMinutes = Int((exactTotalSeconds / 60.0).rounded())
+        XCTAssertEqual(exactTotalMinutes, 6)
+        XCTAssertLessThanOrEqual(abs(summary.totalAsleepMinutes - exactTotalMinutes), 2)
+    }
+
     func testZeroDaysReturnsEmpty() {
         XCTAssertTrue(SleepHistory.days(from: [], days: 0, endingAt: now, calendar: calendar).isEmpty)
     }
