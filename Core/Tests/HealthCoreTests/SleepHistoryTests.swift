@@ -80,6 +80,27 @@ final class SleepHistoryTests: XCTestCase {
         XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 19, 0) })?.asleepMinutes, 0)
     }
 
+    func testWholeNightAcrossMidnightWithShortAwakeGapAttributedToEarliestWakeDate() {
+        // One night, 2026-11-19 22:00 -> 2026-11-20 07:00, interrupted by a
+        // 1-hour awake gap (23:30 -> 00:30) shorter than SleepHistory's
+        // 2-hour night gap, so the whole night stays one night. Its wake
+        // date is 2026-11-20 -- the day of its first wake after midnight
+        // (00:30) and of its final wake (07:00) -- so all 480 asleep
+        // minutes belong to 2026-11-20 and none to 2026-11-19.
+        let intervals = [
+            interval(date(2026, 11, 19, 22), date(2026, 11, 19, 23, 30), .core),
+            interval(date(2026, 11, 19, 23, 30), date(2026, 11, 20, 0, 30), .awake),
+            interval(date(2026, 11, 20, 0, 30), date(2026, 11, 20, 2), .deep),
+            interval(date(2026, 11, 20, 2), date(2026, 11, 20, 7), .rem)
+        ]
+        let days = SleepHistory.days(from: intervals, days: 7, endingAt: now, calendar: calendar)
+        XCTAssertEqual(days.count, 7)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 20, 0) })?.asleepMinutes, 480)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 20, 0) })?.hasRecord, true)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 19, 0) })?.asleepMinutes, 0)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 19, 0) })?.hasRecord, false)
+    }
+
     func testZeroDaysReturnsEmpty() {
         XCTAssertTrue(SleepHistory.days(from: [], days: 0, endingAt: now, calendar: calendar).isEmpty)
     }
