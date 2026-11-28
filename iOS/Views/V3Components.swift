@@ -268,12 +268,12 @@ struct MetricCard: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(reading.map { $0.recordedAt.formatted(date: .abbreviated, time: .shortened) } ?? emptyText)
+                    Text(reading.map { ChineseDateTime.full($0.recordedAt) } ?? emptyText)
                         .font(.caption2)
                         .foregroundStyle(HealthTheme.v3Muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    Text(reading.map { $0.source.isEmpty ? "来源未知" : $0.source } ?? "来源 —")
+                    Text(reading.map { $0.source.isEmpty ? "来源：Apple 健康" : "来源：Apple 健康 · \($0.source)" } ?? "来源 —")
                         .font(.caption2)
                         .foregroundStyle(HealthTheme.v3Muted)
                         .lineLimit(1)
@@ -493,7 +493,7 @@ struct V3StaleBanner: View {
                 Text("数据已超过 24 小时未更新")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(HealthTheme.v3Ink)
-                Text("上次更新于 \(lastUpdated.formatted(date: .abbreviated, time: .shortened))，下拉刷新以获取最新记录。")
+                Text("上次更新于 \(ChineseDateTime.full(lastUpdated))，下拉刷新以获取最新记录。")
                     .font(HealthTheme.v3AuxFont)
                     .foregroundStyle(HealthTheme.v3Muted)
             }
