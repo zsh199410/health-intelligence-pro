@@ -38,7 +38,7 @@ struct AutonomicRecoveryView: View {
         } else if let day = health.autonomicDay {
             patternCard(day)
             if let sdnn = day.dailySDNN {
-                observationCard(title: "HRV（SDNN）", metricID: "hrv", observation: sdnn, unit: "毫秒")
+                observationCard(title: "SDNN（心率变异性标准差）", metricID: "hrv", observation: sdnn, unit: "毫秒")
             }
             if let bpm = day.dailyRestingBPM {
                 observationCard(title: "静息心率", metricID: "restingHeartRate", observation: bpm, unit: "次/分")
@@ -150,7 +150,7 @@ struct AutonomicRecoveryView: View {
                 Text("静息心率只作为当日的背景，不会按小时分摊到 HRV 采样上。")
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
                 if let diagnostics = health.rawSampleDiagnostics {
-                    LabeledContent("样本来源", value: diagnostics.sources.isEmpty ? "未取到样本" : diagnostics.sources.joined(separator: "、"))
+                    LabeledContent("来源", value: diagnostics.sources.isEmpty ? "未取到样本" : "Apple 健康 · \(diagnostics.sources.joined(separator: "、"))")
                     Text("取回 \(diagnostics.fetchedCount) 条 · 排除非手表 \(diagnostics.excludedNonWatchCount) 条 · 排除训练中 \(diagnostics.excludedDuringWorkoutCount) 条 · 去重丢弃 \(diagnostics.droppedDuplicateCount) 条 · 未来丢弃 \(diagnostics.droppedFutureCount) 条\(diagnostics.truncated ? " · 已截断" : "")")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
