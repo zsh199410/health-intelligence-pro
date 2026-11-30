@@ -89,7 +89,7 @@ struct HeartView: View {
                                         Image(systemName: "bell.badge.fill").foregroundStyle(HealthTheme.amber)
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(event.type).font(.subheadline.weight(.medium))
-                                            Text(event.date.formatted()).font(.caption).foregroundStyle(HealthTheme.muted)
+                                            Text(ChineseDateTime.full(event.date)).font(.caption).foregroundStyle(HealthTheme.muted)
                                         }
                                         Spacer()
                                     }
@@ -447,7 +447,7 @@ struct MetricDetailView: View {
                     HealthCard {
                         VStack(spacing: 12) {
                             LabeledContent("记录来源", value: reading.source)
-                            LabeledContent("记录时间", value: reading.recordedAt.formatted())
+                            LabeledContent("记录时间", value: ChineseDateTime.full(reading.recordedAt))
                             LabeledContent("数据新鲜度", value: FreshnessEvaluator.evaluate(recordedAt: reading.recordedAt, now: .now, acceptableAge: 24 * 3600).rawValue)
                             LabeledContent("单位", value: metric.unitText.isEmpty ? "无量纲" : metric.unitText)
                             if metric.id == "hrv" {
