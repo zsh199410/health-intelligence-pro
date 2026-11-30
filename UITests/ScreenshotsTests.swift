@@ -143,6 +143,10 @@ final class ScreenshotsTests: XCTestCase {
         entry.tap()
         XCTAssertTrue(app.navigationBars["心血管恢复"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["运动后一分钟心率恢复"].waitForExistence(timeout: 10))
+        // The simulator has no HealthKit data, so the rewired trend section
+        // shows its honest empty state and no stale banner.
+        XCTAssertTrue(app.staticTexts["暂无可显示的趋势"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["过期数据"].exists)
         capture("recovery", prefix: "light")
     }
 
