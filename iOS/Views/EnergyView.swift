@@ -82,11 +82,15 @@ struct EnergyView: View {
         HealthCard {
             VStack(alignment: .leading, spacing: 14) {
                 Text("今日自评").font(.headline)
-                ratingRow(title: "精力", value: $energyToday, onChange: { value in
+                ratingRow(title: "精力", value: $energyToday,
+                          recordedAt: health.recoveryInputs.energyRecordedAt(on: Date()),
+                          onChange: { value in
                     health.recoveryInputs.rateEnergy(on: Date(), value: value)
                     Task { await health.loadRecovery() }
                 })
-                ratingRow(title: "疲劳", value: $fatigueToday, onChange: { value in
+                ratingRow(title: "疲劳", value: $fatigueToday,
+                          recordedAt: health.recoveryInputs.fatigueRecordedAt(on: Date()),
+                          onChange: { value in
                     health.recoveryInputs.rateFatigue(on: Date(), value: value)
                     Task { await health.loadRecovery() }
                 })
@@ -118,13 +122,21 @@ struct EnergyView: View {
         }
     }
 
-    private func ratingRow(title: String, value: Binding<Double?>, onChange: @escaping (Double) -> Void) -> some View {
+    /// Build 30: the real entry time under each score ("录入时间 HH:mm").
+    /// Read from the store's Rating.recordedAt, never the page refresh time.
+    /// No rating means no time line.
+    private func ratingRow(title: String, value: Binding<Double?>, recordedAt: Date?,
+                           onChange: @escaping (Double) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(title).font(.subheadline.weight(.semibold))
                 Spacer()
                 Text(value.wrappedValue.map { "\(Int($0)) 分" } ?? "未记录")
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
+            }
+            if let recordedAt {
+                Text("录入时间 \(ChineseDateTime.time(recordedAt))")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
                 ForEach(0...10, id: \.self) { score in
@@ -156,6 +168,7 @@ struct EnergyView: View {
                             .frame(minHeight: 120)
                     } else {
                         ForEach(journal.days.reversed(), id: \.load.date) { day in
+                            VStack(alignment: .leading, spacing: 2) {
                             HStack {
                                 Text(day.load.date.formatted(dayStyle)).font(.subheadline)
                                 Spacer()
@@ -177,6 +190,13 @@ struct EnergyView: View {
                                     .foregroundStyle(.red)
                                     .accessibilityLabel("删除\(day.load.date.formatted(dayStyle))的自评")
                                 }
+                            }
+                            // Build 30: history detail shows the full entry
+                            // time ("录入时间 yyyy年M月d日 HH:mm") per rated item.
+                            if let entryTimes = entryTimesText(for: day) {
+                                Text(entryTimes)
+                                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                            }
                             }
                             if day.load.date != journal.days.first?.load.date { Divider() }
                         }
@@ -227,6 +247,20 @@ struct EnergyView: View {
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
             }
         }
+    }
+
+    /// Build 30: entry times for one history day, from the journal's
+    /// TrendPoint.recordedAt (the Rating.recordedAt saved with the rating).
+    private func entryTimesText(for day: RecoveryJournal.Day) -> String? {
+        var parts: [String] = []
+        if let energy = day.energy {
+            parts.append("精力录入时间 \(ChineseDateTime.full(energy.recordedAt))")
+        }
+        if let fatigue = day.fatigue {
+            parts.append("疲劳录入时间 \(ChineseDateTime.full(fatigue.recordedAt))")
+        }
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: " · ")
     }
 
     private func changeText(_ change: Double?) -> String {

@@ -205,6 +205,16 @@ struct TrainingLoadView: View {
                                             .foregroundStyle(workout.exertion == nil ? HealthTheme.muted : HealthTheme.v3LoadText)
                                     }
                                 }
+                                // Build 30: each workout shows its end time,
+                                // training source, RPE entry time and rating
+                                // source. The device name is shown only when
+                                // verifiable (GPT 7295105426); the current
+                                // pipeline cannot verify it, so only
+                                // "Apple 健康" is shown, never a guessed name.
+                                Text("结束时间：\(ChineseDateTime.full(workout.end))")
+                                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                                Text(workoutEntryText(for: workout))
+                                    .font(.footnote).foregroundStyle(HealthTheme.muted)
                             }
                             if workout.id != health.recoveryWorkouts.sorted(by: { $0.start > $1.start }).last?.id { Divider() }
                         }
@@ -219,8 +229,26 @@ struct TrainingLoadView: View {
     }
 
 
+    /// Build 30: per-workout source and rating entry time. A legacy rating
+    /// (saved before Build 30, no timestamp) shows "录入时间未记录"; the
+    /// upgrade time and the workout end time are never used as the entry time.
+    private func workoutEntryText(for workout: RatedWorkout) -> String {
+        var parts = ["训练来源：Apple 健康"]
+        if workout.exertion != nil {
+            if let recordedAt = health.recoveryInputs.exertionRecordedAt(for: workout.id) {
+                parts.append("评分录入时间 \(ChineseDateTime.full(recordedAt))")
+            } else {
+                parts.append("录入时间未记录")
+            }
+            parts.append("评分来源：本人自评")
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private func exertionBinding(for workout: RatedWorkout) -> Binding<Double> {
         Binding(
+            // 5 is only the Picker's initial display value. `set` fires only
+            // when the user taps a score, so no rating is ever saved by default.
             get: { workout.exertion ?? 5 },
             set: { value in
                 health.recoveryInputs.rateWorkout(id: workout.id, exertion: value)
