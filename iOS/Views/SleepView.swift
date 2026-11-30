@@ -221,7 +221,7 @@ struct SleepView: View {
     }
 
     @ViewBuilder private var sleepHistorySection: some View {
-        SectionHeadline(title: "近 7 日睡眠时长", subtitle: "按醒来日期归组，缺失不补算")
+        SectionHeadline(title: "近 7 日睡眠时长", subtitle: "按醒来日期归组，缺失不补算；超过 24 小时的异常长记录只计窗口内部分")
         HealthCard {
             VStack(alignment: .leading, spacing: 14) {
                 if health.sleepHistoryFailed {
