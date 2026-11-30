@@ -32,6 +32,8 @@ struct TrainingLoadView: View {
                     }
                     Text("本页不推断你是否适合训练，也不给恢复倒计时；48 小时回顾只是观察记录。自评仅保存在本机，不进入备份。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
+                    Text("来源：本人自评·本机记录")
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
             }
             .background(HealthTheme.canvas.ignoresSafeArea())
@@ -209,6 +211,8 @@ struct TrainingLoadView: View {
                     }
                     Text("主观用力评分（RPE）0–10 分由你本人打分：0 是毫不费力，10 是竭尽全力；没有评分的训练不计入负荷。自评仅保存在本机，不进入备份。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
+                    Text("训练记录来源：Apple 健康")
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
             }
         }
@@ -237,10 +241,17 @@ struct TrainingLoadView: View {
                             .font(.subheadline.weight(.semibold))
                         Text("回顾窗口至 \(followUp.windowEnd.formatted(dayStyle)) \(followUp.windowEnd.formatted(timeStyle))（48 小时，或下一次训练开始前）")
                             .font(.subheadline).foregroundStyle(HealthTheme.muted)
-                        Text("窗口内静息心率变异性（HRV）小时数：\(followUp.restingSDNNHours.count) 小时")
-                            .font(.subheadline)
+                        if followUp.restingSDNNHours.isEmpty {
+                            Text("窗口内有静息 SDNN 记录的时段：暂无可用数据")
+                                .font(.subheadline)
+                        } else {
+                            Text("窗口内有静息 SDNN 记录的时段：\(followUp.restingSDNNHours.count) 个小时")
+                                .font(.subheadline)
+                        }
                         Text("窗口内精力自评 \(followUp.energyRatings.count) 次，疲劳自评 \(followUp.fatigueRatings.count) 次")
                             .font(.subheadline)
+                        Text("时段指有合格静息 SDNN 样本的小时桶数量，不是连续测量时长。")
+                            .font(.footnote).foregroundStyle(HealthTheme.muted)
                         if followUp.energyRatings.isEmpty && followUp.fatigueRatings.isEmpty {
                             Text("窗口内还没有精力或疲劳自评；去身体能量页打分后会显示在这里。")
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
