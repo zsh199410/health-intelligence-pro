@@ -50,7 +50,7 @@ enum HealthCatalog {
         .init("appleWalkingSteadiness", "步行稳定性", "figure.walk", .appleWalkingSteadiness, .percent(), "%", .mobility, multiplier: 100),
         .init("heartRate", "心率", "heart.fill", .heartRate, pulseUnit, "次/分", .heart, decimals: 0),
         .init("restingHeartRate", "静息心率", "heart.text.square", .restingHeartRate, pulseUnit, "次/分", .heart, decimals: 0),
-        .init("hrv", "HRV（SDNN）", "waveform.path.ecg", .heartRateVariabilitySDNN, .secondUnit(with: .milli), "毫秒", .heart),
+        .init("hrv", "心率变异性（HRV）", "waveform.path.ecg", .heartRateVariabilitySDNN, .secondUnit(with: .milli), "毫秒", .heart),
         .init("walkingHeartRateAverage", "步行平均心率", "figure.walk", .walkingHeartRateAverage, pulseUnit, "次/分", .heart, decimals: 0),
         .init("oxygenSaturation", "血氧", "lungs.fill", .oxygenSaturation, .percent(), "%", .breathing, multiplier: 100),
         .init("respiratoryRate", "呼吸频率", "wind", .respiratoryRate, pulseUnit, "次/分", .breathing),
