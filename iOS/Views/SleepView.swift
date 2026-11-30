@@ -33,14 +33,14 @@ struct SleepView: View {
                                     BarMark(
                                         xStart: .value("开始", segment.start),
                                         xEnd: .value("结束", segment.end),
-                                        y: .value("分期", segment.stage.rawValue)
+                                        y: .value("分期", segment.stage.displayName)
                                     )
                                     .foregroundStyle(HealthTheme.stageColor(segment.stage))
-                                    .accessibilityLabel(segment.stage.rawValue)
+                                    .accessibilityLabel(segment.stage.displayName)
                                     .accessibilityValue("\(segment.start.formatted(dateStyle)) 至 \(segment.end.formatted(dateStyle))")
                                 }
                                 .chartXScale(domain: window)
-                                .chartYScale(domain: stages.map(\.rawValue))
+                                .chartYScale(domain: stages.map(\.displayName))
                                 .chartXAxis {
                                     AxisMarks(values: [window.lowerBound, window.upperBound]) {
                                         AxisValueLabel(format: .dateTime.hour().minute().locale(Locale(identifier: "zh_CN")))
@@ -48,7 +48,7 @@ struct SleepView: View {
                                 }
                                 .frame(height: plotHeight)
                                 ForEach(stages, id: \.self) { stage in
-                                    LabeledContent(stage.rawValue, value: "\(summary.minutesByStage[stage] ?? 0) 分钟")
+                                    LabeledContent(stage.displayName, value: "\(summary.minutesByStage[stage] ?? 0) 分钟")
                                 }
                                 Text("空白时段缺少分期记录。重叠区间只计算一次，多来源分期冲突可能影响结果。")
                                     .font(.footnote).foregroundStyle(HealthTheme.muted)
