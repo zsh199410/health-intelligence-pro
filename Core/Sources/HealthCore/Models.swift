@@ -35,6 +35,14 @@ public enum SleepStage: String, Codable, CaseIterable, Sendable {
     case deep = "深睡"
     case unspecified = "其他睡眠"
     case awake = "清醒"
+
+    /// 页面显示名：仅 REM 给中文全称，其余与编码值一致（rawValue 不动，不影响 Codable）。
+    public var displayName: String {
+        switch self {
+        case .rem: return "快速眼动睡眠（REM）"
+        default: return rawValue
+        }
+    }
 }
 
 public struct SleepInterval: Codable, Equatable, Sendable {
