@@ -13,8 +13,8 @@ public enum InsightEngine {
         }
         if let hrv = readings["hrv"] {
             result.append(HealthInsight(
-                id: "hrv", title: "HRV 长期趋势更有意义",
-                body: "最近记录的 HRV（SDNN）为 \(formatted(hrv.value)) 毫秒。该指标受到年龄、睡眠、运动、压力及测量时间影响，不宜用单次数值判断健康状况。",
+                id: "hrv", title: "心率变异性（HRV）长期趋势更有意义",
+                body: "最近记录的心率变异性（HRV）为 \(formatted(hrv.value)) 毫秒（正常心搏间期的标准差 SDNN）。该指标受到年龄、睡眠、运动、压力及测量时间影响，不宜用单次数值判断健康状况。",
                 supportingMetricIDs: [hrv.id]))
         }
         if let sleep, sleep.totalAsleepMinutes > 0 {
