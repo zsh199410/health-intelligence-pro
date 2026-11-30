@@ -8,6 +8,9 @@ enum ChineseDateTime {
 
     static func full(_ date: Date) -> String { format(date, pattern: "yyyy年M月d日 HH:mm") }
 
+    /// Build 30: time only, 24-hour clock (today's card may abbreviate to HH:mm).
+    static func time(_ date: Date) -> String { format(date, pattern: "HH:mm") }
+
     private static func format(_ date: Date, pattern: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_Hans_CN")
