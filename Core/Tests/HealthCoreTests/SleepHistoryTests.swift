@@ -176,6 +176,26 @@ final class SleepHistoryTests: XCTestCase {
         XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.hasRecord, true)
     }
 
+    func testSingleDayTotalCappedAt1440Minutes() {
+        // One 34-hour record, 2026-11-14 00:00 -> 2026-11-15 10:00, spans
+        // more than 24 hours, so only its in-window portion (2040 minutes)
+        // counts on its wake date 2026-11-15; a day physically has 1440
+        // minutes, so the total is bounded to 1440, not 2040.
+        let long = interval(date(2026, 11, 14, 0), date(2026, 11, 15, 10))
+        let days = SleepHistory.days(from: [long], days: 7, endingAt: now, calendar: calendar)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 15, 0) })?.asleepMinutes, 1440)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 15, 0) })?.hasRecord, true)
+    }
+
+    func testLongButPlausibleNightCountsInFull() {
+        // A 13-hour night, 2026-11-19 21:00 -> 2026-11-20 10:00, is long
+        // but plausible: all 780 minutes count on its wake date 2026-11-20.
+        let night = interval(date(2026, 11, 19, 21), date(2026, 11, 20, 10))
+        let days = SleepHistory.days(from: [night], days: 7, endingAt: now, calendar: calendar)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 20, 0) })?.asleepMinutes, 780)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 20, 0) })?.hasRecord, true)
+    }
+
     func testNightStraddlingNowCountsOnlyUpToNow() {
         // 2026-11-20 08:00 -> 14:00 with now at 12:00: only the 08:00 ->
         // 12:00 portion (240 minutes) counts on 2026-11-20.

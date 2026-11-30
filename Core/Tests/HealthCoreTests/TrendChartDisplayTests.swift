@@ -73,6 +73,38 @@ final class TrendChartDisplayTests: XCTestCase {
         XCTAssertNil(display.lastDate)
     }
 
+    func testLoadingWithMismatchedWindowKeepsOldWindow() {
+        // Switching 30 -> 7 while the 7-day load is in flight: the screen
+        // still shows the 30-day points, flagged as mismatched, never as
+        // the newly requested 7-day window.
+        let points = [point(1, 38), point(19, 42)]
+        let display = TrendChartDisplay(points: points, selectedDays: 7, loadedWindowDays: 30,
+                                        loadFailed: false, isLoading: true, end: now, calendar: calendar)
+        XCTAssertTrue(display.isLoading)
+        XCTAssertTrue(display.isWindowMismatched)
+        XCTAssertFalse(display.isStale)
+        XCTAssertEqual(display.displayedDays, 30)
+        XCTAssertEqual(display.points.count, 2)
+    }
+
+    func testLoadingWithNoPointsIsNotStale() {
+        let display = TrendChartDisplay(points: [], selectedDays: 7, loadedWindowDays: nil,
+                                        loadFailed: false, isLoading: true, end: now, calendar: calendar)
+        XCTAssertTrue(display.isLoading)
+        XCTAssertFalse(display.isStale)
+        XCTAssertFalse(display.isWindowMismatched)
+        XCTAssertEqual(display.displayedDays, 7)
+        XCTAssertTrue(display.runs.isEmpty)
+    }
+
+    func testLoadedWindowMatchesSelectedWhenNotLoading() {
+        let display = TrendChartDisplay(points: [point(19, 42)], selectedDays: 30, loadedWindowDays: 30,
+                                        loadFailed: false, end: now, calendar: calendar)
+        XCTAssertFalse(display.isLoading)
+        XCTAssertFalse(display.isWindowMismatched)
+        XCTAssertEqual(display.displayedDays, 30)
+    }
+
     func testSinglePointRunSurvives() {
         let display = TrendChartDisplay(points: [point(19, 42)],
                                         selectedDays: 7, loadedWindowDays: nil,
