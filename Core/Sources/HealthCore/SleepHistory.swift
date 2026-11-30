@@ -40,6 +40,10 @@ public struct SleepHistoryDay: Identifiable, Equatable, Sendable {
 ///    0 minutes and `hasRecord == false`: missing data is never shown as
 ///    a night of zero sleep, and no value is interpolated across
 ///    missing days.
+/// 5. A single day's total never exceeds 1440 minutes: a day physically
+///    has 1440 minutes. A night whose window-clipped total would push a
+///    day beyond that is bounded to 1440; the excess is a data anomaly
+///    and is never used as a health score.
 public enum SleepHistory {
     public static func days(from intervals: [SleepInterval], days: Int = 7,
                             endingAt now: Date = Date(),
@@ -79,7 +83,8 @@ public enum SleepHistory {
             let minutes = Int((totalSeconds / 60).rounded())
             if minutes > 0 {
                 let day = calendar.startOfDay(for: end)
-                totals[day, default: 0] += minutes
+                // Contract 5: a day never exceeds 1440 minutes.
+                totals[day, default: 0] = min(1440, totals[day, default: 0] + minutes)
             }
             nightSegments = []
             nightEnd = nil

@@ -19,14 +19,25 @@ public struct TrendChartDisplay {
     public let displayedDays: Int
     /// True only when this load failed while older points are still held.
     public let isStale: Bool
+    /// True while a load for the requested window is in flight.
+    public let isLoading: Bool
+    /// The window actually requested by the page.
+    public let selectedDays: Int
+    /// True when the points on screen belong to a different window than the
+    /// one requested (a new range is loading, or a failed reload kept the
+    /// old window). The view labels this explicitly instead of presenting
+    /// old-window data as the new window.
+    public var isWindowMismatched: Bool { displayedDays != selectedDays }
 
     public var points: [TrendPoint] { runs.flatMap { $0 } }
     public var lastDate: Date? { points.map(\.recordedAt).max() }
 
     public init(points: [TrendPoint], selectedDays: Int, loadedWindowDays: Int?,
-                loadFailed: Bool, end: Date = Date(), calendar: Calendar = .current) {
+                loadFailed: Bool, isLoading: Bool = false, end: Date = Date(), calendar: Calendar = .current) {
         let hasOldPoints = !points.isEmpty
         isStale = loadFailed && hasOldPoints
+        self.isLoading = isLoading
+        self.selectedDays = selectedDays
         if isStale, let oldDays = loadedWindowDays {
             displayedDays = oldDays
         } else {
