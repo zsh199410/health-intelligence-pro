@@ -130,4 +130,58 @@ final class SleepHistoryTests: XCTestCase {
     func testZeroDaysReturnsEmpty() {
         XCTAssertTrue(SleepHistory.days(from: [], days: 0, endingAt: now, calendar: calendar).isEmpty)
     }
+
+    func testFirstDayWholeNightAttributedToWakeDate() {
+        // The first window day is 2026-11-14. A whole night starting the
+        // evening before, 2026-11-13 22:00 -> 2026-11-14 07:00, with a
+        // 1-hour awake gap, must count in full (480 minutes) on its wake
+        // date 2026-11-14, not only the post-midnight 420 minutes.
+        let intervals = [
+            interval(date(2026, 11, 13, 22), date(2026, 11, 13, 23, 30), .core),
+            interval(date(2026, 11, 13, 23, 30), date(2026, 11, 14, 0, 30), .awake),
+            interval(date(2026, 11, 14, 0, 30), date(2026, 11, 14, 2), .deep),
+            interval(date(2026, 11, 14, 2), date(2026, 11, 14, 7), .rem)
+        ]
+        let days = SleepHistory.days(from: intervals, days: 7, endingAt: now, calendar: calendar)
+        XCTAssertEqual(days.count, 7)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.asleepMinutes, 480)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.hasRecord, true)
+        XCTAssertNil(days.first(where: { $0.date == date(2026, 11, 13, 0) }))
+    }
+
+    func testSleepHistoryRoundsTotalSecondsOncePerNight() {
+        // Four 90-second stages in one night total 360 seconds = 6 minutes.
+        // Unified per-night rounding must report 6, not the 2 + 2 + 2 + 2
+        // = 8 that per-segment rounding gives in SleepCalculator.
+        let start = date(2026, 11, 19, 22)
+        let intervals = [
+            interval(start, start.addingTimeInterval(90), .core),
+            interval(start.addingTimeInterval(90), start.addingTimeInterval(180), .deep),
+            interval(start.addingTimeInterval(180), start.addingTimeInterval(270), .rem),
+            interval(start.addingTimeInterval(270), start.addingTimeInterval(360), .unspecified)
+        ]
+        let days = SleepHistory.days(from: intervals, days: 7, endingAt: now, calendar: calendar)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 19, 0) })?.asleepMinutes, 6)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 20, 0) })?.asleepMinutes, 0)
+    }
+
+    func testAnomalousNightLongerThanOneDayClippedToWindow() {
+        // One 26-hour record, 2026-11-13 20:00 -> 2026-11-14 22:00, spans
+        // more than 24 hours, so it is anomalous: only its in-window
+        // portion 2026-11-14 00:00 -> 22:00 (1320 minutes) counts on its
+        // wake date 2026-11-14, not the whole 1560 minutes.
+        let long = interval(date(2026, 11, 13, 20), date(2026, 11, 14, 22))
+        let days = SleepHistory.days(from: [long], days: 7, endingAt: now, calendar: calendar)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.asleepMinutes, 1320)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.hasRecord, true)
+    }
+
+    func testNightStraddlingNowCountsOnlyUpToNow() {
+        // 2026-11-20 08:00 -> 14:00 with now at 12:00: only the 08:00 ->
+        // 12:00 portion (240 minutes) counts on 2026-11-20.
+        let night = interval(date(2026, 11, 20, 8), date(2026, 11, 20, 14))
+        let days = SleepHistory.days(from: [night], days: 7, endingAt: now, calendar: calendar)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 20, 0) })?.asleepMinutes, 240)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 20, 0) })?.hasRecord, true)
+    }
 }
