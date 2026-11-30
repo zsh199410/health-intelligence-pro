@@ -20,12 +20,28 @@ struct CardiovascularRecoveryView: View {
         CardiovascularRecoveryCoverage.availableMetricIDs(in: health.readings)
     }
 
-    private var trend: [TrendPoint] {
-        let startOfToday = Calendar.current.startOfDay(for: .now)
-        let start = Calendar.current.date(byAdding: .day, value: -(selectedDays - 1), to: startOfToday) ?? .distantPast
-        return (health.trends["heartRateRecoveryOneMinute"] ?? [])
-            .filter { $0.recordedAt >= start && $0.value.isFinite }
-            .sorted { $0.recordedAt < $1.recordedAt }
+    /// The single entry point for trend data: `TrendChartDisplay` drops
+    /// future samples, splits the window into gap-free runs, and pins the
+    /// displayed window to the one actually loaded (see `MetricDetailView`).
+    private var trendDisplay: TrendChartDisplay {
+        TrendChartDisplay(points: health.trends["heartRateRecoveryOneMinute"] ?? [],
+                          selectedDays: selectedDays,
+                          loadedWindowDays: health.trendWindowDays["heartRateRecoveryOneMinute"],
+                          loadFailed: health.trendFailedMetricIDs.contains("heartRateRecoveryOneMinute"))
+    }
+    private var trendRuns: [[TrendPoint]] { trendDisplay.runs }
+    private var trendPoints: [TrendPoint] { trendDisplay.points }
+    private var isTrendStale: Bool { trendDisplay.isStale }
+    private var displayedDays: Int { trendDisplay.displayedDays }
+    /// Stale notice, shown only when this load failed and older points exist.
+    /// It carries the old window and the last recorded date.
+    private var staleNotice: String? {
+        guard isTrendStale, let lastDate = trendDisplay.lastDate else { return nil }
+        let last = lastDate.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN")))
+        if displayedDays == selectedDays {
+            return "本次刷新失败，显示的是之前加载的近\(displayedDays)天数据，最后记录\(last)。"
+        }
+        return "本次刷新失败，显示的是之前加载的近\(displayedDays)天数据，最后记录\(last)；当前选择的近\(selectedDays)天未能加载。"
     }
 
     private var columns: [GridItem] {
@@ -77,29 +93,48 @@ struct CardiovascularRecoveryView: View {
                         }
                         .pickerStyle(.segmented)
                         .accessibilityLabel("心率恢复趋势时间范围")
-                        if trend.isEmpty {
+                        if let staleNotice {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label("过期数据", systemImage: "exclamationmark.triangle")
+                                    .font(.subheadline.bold()).foregroundStyle(HealthTheme.amber)
+                                Text(staleNotice)
+                                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                                if let metric = HealthCatalog.byID["heartRateRecoveryOneMinute"] {
+                                    Button("重新加载") {
+                                        Task { await health.loadTrend(for: metric, days: selectedDays) }
+                                    }
+                                    .font(.footnote.bold())
+                                }
+                            }
+                        }
+                        if trendPoints.isEmpty {
                             EmptyHealthState(title: "暂无可显示的趋势",
                                              detail: "可能没有本时段记录，也可能读取失败、未授权或设备不支持；请在 Apple 健康核查。",
                                              symbol: "chart.xyaxis.line")
                                 .frame(minHeight: 160)
                         } else {
-                            Chart(trend) { point in
-                                LineMark(x: .value("日期", point.recordedAt),
-                                         y: .value("一分钟心率恢复", point.value))
-                                    .interpolationMethod(.linear)
-                                    .foregroundStyle(HealthTheme.coral)
-                                PointMark(x: .value("日期", point.recordedAt),
-                                          y: .value("一分钟心率恢复", point.value))
-                                    .foregroundStyle(HealthTheme.coral)
+                            Chart {
+                                ForEach(Array(trendRuns.enumerated()), id: \.offset) { index, run in
+                                    ForEach(run) { point in
+                                        LineMark(x: .value("日期", point.recordedAt),
+                                                 y: .value("一分钟心率恢复", point.value),
+                                                 series: .value("连续记录", index))
+                                            .interpolationMethod(.linear)
+                                            .foregroundStyle(HealthTheme.coral)
+                                        PointMark(x: .value("日期", point.recordedAt),
+                                                  y: .value("一分钟心率恢复", point.value))
+                                            .foregroundStyle(HealthTheme.coral)
+                                    }
+                                }
                             }
                             .frame(height: 212)
                             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) }
-                            .accessibilityLabel("心率恢复每日汇总趋势，过去 \\(selectedDays) 天")
+                            .accessibilityHidden(true)
                             Text("最近的趋势记录")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(HealthTheme.ink)
-                            ForEach(trend.suffix(5)) { point in
-                                LabeledContent(ChineseDateTime.full(point.recordedAt),
+                            ForEach(trendPoints.suffix(5)) { point in
+                                LabeledContent(point.recordedAt.formatted(.dateTime.month().day().locale(Locale(identifier: "zh_CN"))),
                                                value: String(format: "%.1f 次/分", point.value))
                             }
                         }
