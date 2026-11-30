@@ -64,7 +64,7 @@ struct ReportView: View {
                         }
                     }
                     if let refreshed = health.lastRefreshedAt {
-                        Text("读取时间：\(refreshed.formatted())")
+                        Text("读取时间：\(ChineseDateTime.full(refreshed))")
                             .font(.caption).foregroundStyle(HealthTheme.muted)
                     }
                     HealthPrimaryButton(
