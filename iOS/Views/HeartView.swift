@@ -450,6 +450,10 @@ struct MetricDetailView: View {
                             LabeledContent("记录时间", value: reading.recordedAt.formatted())
                             LabeledContent("数据新鲜度", value: FreshnessEvaluator.evaluate(recordedAt: reading.recordedAt, now: .now, acceptableAge: 24 * 3600).rawValue)
                             LabeledContent("单位", value: metric.unitText.isEmpty ? "无量纲" : metric.unitText)
+                            if metric.id == "hrv" {
+                                Text("本指标为正常心搏间期的标准差（SDNN，毫秒），与 RMSSD（相邻心搏间期差值的均方根）不同。")
+                                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                            }
                         }
                     }
                 }
