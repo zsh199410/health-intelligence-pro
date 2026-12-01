@@ -27,12 +27,24 @@ struct CardiovascularRecoveryView: View {
         TrendChartDisplay(points: health.trends["heartRateRecoveryOneMinute"] ?? [],
                           selectedDays: selectedDays,
                           loadedWindowDays: health.trendWindowDays["heartRateRecoveryOneMinute"],
-                          loadFailed: health.trendFailedMetricIDs.contains("heartRateRecoveryOneMinute"))
+                          loadFailed: health.trendFailedMetricIDs.contains("heartRateRecoveryOneMinute"),
+                          isLoading: health.trendLoadingMetricIDs.contains("heartRateRecoveryOneMinute"))
     }
     private var trendRuns: [[TrendPoint]] { trendDisplay.runs }
     private var trendPoints: [TrendPoint] { trendDisplay.points }
     private var isTrendStale: Bool { trendDisplay.isStale }
+    private var isTrendLoading: Bool { trendDisplay.isLoading }
     private var displayedDays: Int { trendDisplay.displayedDays }
+    /// Build 30: explicit label while a new range is loading. When old
+    /// points are still on screen, the label names both windows so the old
+    /// window is never presented as the requested one.
+    private var loadingNotice: String? {
+        guard isTrendLoading, !trendPoints.isEmpty else { return nil }
+        if displayedDays == selectedDays {
+            return "正在加载近\(selectedDays)天趋势…"
+        }
+        return "正在加载近\(selectedDays)天趋势，当前显示之前加载的近\(displayedDays)天数据。"
+    }
     /// Stale notice, shown only when this load failed and older points exist.
     /// It carries the old window and the last recorded date.
     private var staleNotice: String? {
@@ -93,7 +105,11 @@ struct CardiovascularRecoveryView: View {
                         }
                         .pickerStyle(.segmented)
                         .accessibilityLabel("心率恢复趋势时间范围")
-                        if let staleNotice {
+                        if let loadingNotice {
+                            Text(loadingNotice)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        if !isTrendLoading, let staleNotice {
                             VStack(alignment: .leading, spacing: 6) {
                                 Label("过期数据", systemImage: "exclamationmark.triangle")
                                     .font(.subheadline.bold()).foregroundStyle(HealthTheme.amber)
@@ -107,7 +123,10 @@ struct CardiovascularRecoveryView: View {
                                 }
                             }
                         }
-                        if trendPoints.isEmpty {
+                        if isTrendLoading, trendPoints.isEmpty {
+                            ProgressView("正在加载趋势")
+                                .frame(minHeight: 160)
+                        } else if trendPoints.isEmpty {
                             EmptyHealthState(title: "暂无可显示的趋势",
                                              detail: "可能没有本时段记录，也可能读取失败、未授权或设备不支持；请在 Apple 健康核查。",
                                              symbol: "chart.xyaxis.line")
