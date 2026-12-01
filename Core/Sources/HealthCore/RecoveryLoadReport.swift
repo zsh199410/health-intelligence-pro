@@ -41,6 +41,12 @@ public struct RecoveryLoadReport: Sendable {
         public let shortfallMinutes: Double?
         /// Arbitrary session-RPE units, assigned to the workout completion day.
         public let trainingLoad: Double?
+        /// Build 31: true when this day's sleep figures come from anomalous
+        /// data (a night spanning more than 24 hours). An anomalous day
+        /// has nil sleep / shortfall minutes: it is excluded from shortfall
+        /// and health assessment, never read as real sleep.
+        /// `latestSleepSampleEnd` is kept so the raw record stays traceable.
+        public let isSleepAnomalous: Bool
     }
 
     public let calendar: Calendar
@@ -76,6 +82,35 @@ public struct RecoveryLoadReport: Sendable {
         let pieces = SleepCalculator.segments(sleep.filter { $0.end > begin && $0.start < today && $0.end <= asOf })
             .filter { $0.stage != .awake }
 
+        // Build 31: nights spanning more than 24 hours are anomalous data,
+        // not real sleep (same 2-hour gap rule as SleepHistory). Every day
+        // such a night contributes to is marked and excluded from sleep
+        // minutes and shortfall below.
+        let anomalousPieceStarts: Set<Date> = {
+            let twoHours: TimeInterval = 2 * 60 * 60
+            let maxNightSpan: TimeInterval = 24 * 60 * 60
+            var starts = Set<Date>()
+            var current: [SleepInterval] = []
+            var currentEnd: Date?
+            func closeNight() {
+                guard let start = current.first?.start, let end = currentEnd,
+                      end.timeIntervalSince(start) > maxNightSpan else { return }
+                starts.formUnion(current.map(\.start))
+            }
+            for piece in pieces.sorted(by: { $0.start < $1.start }) {
+                if let end = currentEnd, piece.start > end,
+                   piece.start.timeIntervalSince(end) >= twoHours {
+                    closeNight()
+                    current = []
+                    currentEnd = nil
+                }
+                current.append(piece)
+                currentEnd = max(currentEnd ?? piece.end, piece.end)
+            }
+            closeNight()
+            return starts
+        }()
+
         // Exact re-imports collapse. Mark every implicated day incomplete if
         // conflicting versions share an ID or overlapping recordings describe the same effort.
         let usable = workouts.filter { $0.end <= asOf }
@@ -103,16 +138,19 @@ public struct RecoveryLoadReport: Sendable {
             let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date)!
             let window = DateInterval(start: calendar.date(byAdding: .day, value: -1, to: noon)!, end: noon)
             let inWindow = pieces.filter { $0.start < window.end && $0.end > window.start }
+            let isSleepAnomalous = inWindow.contains { anomalousPieceStarts.contains($0.start) }
             let asleep: Double? = completeSleep.contains(date) ? inWindow.reduce(0.0) { result, piece in
                 result + max(0, min(piece.end, window.end).timeIntervalSince(max(piece.start, window.start))) / 60
             } : nil
             let sessions = byDay[date] ?? [], loads = sessions.compactMap(\.load)
             let known = completeActivity.contains(date) && !unresolved.contains(date) && loads.count == sessions.count
-            return Day(date: date, sleepWindow: window, sleepMinutes: asleep,
+            return Day(date: date, sleepWindow: window,
+                       sleepMinutes: isSleepAnomalous ? nil : asleep,
                        latestSleepSampleEnd: sleep.filter { $0.end <= asOf && $0.end > $0.start && $0.start < window.end && $0.end > window.start }.map(\.end).max(),
                        latestWorkoutEnd: sessions.map(\.end).max(),
-                       shortfallMinutes: target.flatMap { goal in asleep.map { max(0, goal - $0) } },
-                       trainingLoad: known ? loads.reduce(0, +) : nil)
+                       shortfallMinutes: isSleepAnomalous ? nil : target.flatMap { goal in asleep.map { max(0, goal - $0) } },
+                       trainingLoad: known ? loads.reduce(0, +) : nil,
+                       isSleepAnomalous: isSleepAnomalous)
         }
     }
 }

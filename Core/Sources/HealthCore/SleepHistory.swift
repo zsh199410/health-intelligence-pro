@@ -8,10 +8,20 @@ public struct SleepHistoryDay: Identifiable, Equatable, Sendable {
     public let date: Date
     public let asleepMinutes: Int
     public var hasRecord: Bool { asleepMinutes > 0 }
+    /// Build 31: true when this day's total comes from anomalous data
+    /// (a night spanning more than 24 hours, or a pre-cap total above
+    /// the day's physical length). Anomalous days must be excluded from
+    /// shortfall and health assessment, never read as real sleep.
+    public let isAnomalous: Bool
+    /// The day's total before the physical day-length cap, so the raw
+    /// figure stays traceable even when the displayed total is capped.
+    public let rawAsleepMinutes: Int
 
-    public init(date: Date, asleepMinutes: Int) {
+    public init(date: Date, asleepMinutes: Int, isAnomalous: Bool = false, rawAsleepMinutes: Int? = nil) {
         self.date = date
         self.asleepMinutes = asleepMinutes
+        self.isAnomalous = isAnomalous
+        self.rawAsleepMinutes = rawAsleepMinutes ?? asleepMinutes
     }
 }
 
@@ -40,10 +50,18 @@ public struct SleepHistoryDay: Identifiable, Equatable, Sendable {
 ///    0 minutes and `hasRecord == false`: missing data is never shown as
 ///    a night of zero sleep, and no value is interpolated across
 ///    missing days.
-/// 5. A single day's total never exceeds 1440 minutes: a day physically
-///    has 1440 minutes. A night whose window-clipped total would push a
-///    day beyond that is bounded to 1440; the excess is a data anomaly
-///    and is never used as a health score.
+/// 5. A single day's total never exceeds that day's physical length in
+///    minutes: 1440 on an ordinary day, 1380 on a spring-forward day and
+///    1500 on a fall-back day. 1440 is not treated as a universal physical
+///    day length. A night whose window-clipped total would push a day
+///    beyond that is bounded; the excess is a data anomaly and is never
+///    used as a health score.
+/// 6. Anomalous days are flagged, not hidden: a day is anomalous when a
+///    night spanning more than 24 hours contributes to it, or when its
+///    pre-cap total exceeds the day's physical length. The flagged day
+///    keeps its capped total and its pre-cap `rawAsleepMinutes` for
+///    traceability, and callers must exclude it from shortfall and
+///    health assessment.
 public enum SleepHistory {
     public static func days(from intervals: [SleepInterval], days: Int = 7,
                             endingAt now: Date = Date(),
@@ -66,11 +84,15 @@ public enum SleepHistory {
         let maxNightSpan: TimeInterval = 24 * 60 * 60
         var nightSegments: [(start: Date, end: Date)] = []
         var nightEnd: Date?
+        var rawTotals: [Date: Int] = [:]
+        var anomalousDays: Set<Date> = []
         func closeNight() {
             guard !nightSegments.isEmpty, let end = nightEnd,
                   let start = nightSegments.first?.start else { return }
+            // Contract 6: a night spanning more than 24 hours is anomalous.
+            let spanAnomalous = end.timeIntervalSince(start) > maxNightSpan
             let totalSeconds: TimeInterval
-            if end.timeIntervalSince(start) > maxNightSpan {
+            if spanAnomalous {
                 // Contract 2: anomalous long night, count only the
                 // in-window portion.
                 totalSeconds = nightSegments.reduce(0.0) {
@@ -83,8 +105,14 @@ public enum SleepHistory {
             let minutes = Int((totalSeconds / 60).rounded())
             if minutes > 0 {
                 let day = calendar.startOfDay(for: end)
-                // Contract 5: a day never exceeds 1440 minutes.
-                totals[day, default: 0] = min(1440, totals[day, default: 0] + minutes)
+                // Contract 5: the cap is the day's own physical length
+                // (DST-aware), not a universal 1440.
+                let dayLength = Self.dayLengthMinutes(for: day, calendar: calendar)
+                rawTotals[day, default: 0] += minutes
+                if spanAnomalous || rawTotals[day, default: 0] > dayLength {
+                    anomalousDays.insert(day)
+                }
+                totals[day, default: 0] = min(dayLength, totals[day, default: 0] + minutes)
             }
             nightSegments = []
             nightEnd = nil
@@ -101,7 +129,17 @@ public enum SleepHistory {
         closeNight()
         return (0..<days).compactMap { offset in
             calendar.date(byAdding: .day, value: offset, to: windowStart)
-                .map { SleepHistoryDay(date: $0, asleepMinutes: totals[$0] ?? 0) }
+                .map { SleepHistoryDay(date: $0, asleepMinutes: totals[$0] ?? 0,
+                                      isAnomalous: anomalousDays.contains($0),
+                                      rawAsleepMinutes: rawTotals[$0] ?? 0) }
         }
+    }
+
+    /// Physical minutes in the calendar day starting at `day`: 1440 on
+    /// an ordinary day, 1380 on a spring-forward day, 1500 on a
+    /// fall-back day. Never assume 1440.
+    static func dayLengthMinutes(for day: Date, calendar: Calendar) -> Int {
+        guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { return 1440 }
+        return Int(next.timeIntervalSince(day) / 60)
     }
 }
