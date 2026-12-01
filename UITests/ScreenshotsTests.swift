@@ -211,23 +211,43 @@ final class ScreenshotsTests: XCTestCase {
     }
 
     func testBuild30EnergyEntryTimeShowsAfterRating() {
-        // Build 30: after rating today's energy, the real entry time
-        // ("录入时间 HH:mm", from Rating.recordedAt) appears under the score.
-        // The rating section renders only when the recovery journal loads;
-        // in the simulator it may not, so the test taps only if the button
-        // exists and asserts only then. A vacuous pass means the simulator
-        // did not render the section, not that the time is shown.
+        // Build 31 (GPT 7301487284): this test must not skip its core
+        // assertions. The rating section renders in the simulator once
+        // the recovery journal loads (HealthKit queries return empty
+        // data without error), so the score button must exist; a missing
+        // button is a failure, not a vacuous pass.
         launch(light: true, largeText: false, extraArguments: ["-openEnergyPageForScreenshots"])
         let skip = app.buttons["跳过"]
         XCTAssertTrue(skip.waitForExistence(timeout: 10))
         skip.tap()
         XCTAssertTrue(app.navigationBars["身体能量"].waitForExistence(timeout: 10))
         let scoreButton = app.buttons["精力5分"]
-        if scoreButton.waitForExistence(timeout: 10) {
-            scoreButton.tap()
-            let entryTime = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '录入时间'")).firstMatch
-            XCTAssertTrue(entryTime.waitForExistence(timeout: 10))
-        }
+        XCTAssertTrue(scoreButton.waitForExistence(timeout: 10))
+        scoreButton.tap()
+        let entryTime = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '录入时间'")).firstMatch
+        XCTAssertTrue(entryTime.waitForExistence(timeout: 10))
+    }
+
+    func testBuild31EnergyDeleteRestoresUnratedState() {
+        // Build 31: after deleting today's energy rating, the page must
+        // show the unrated state again and no entry time. The value
+        // shown always comes from the store, never from optimistic
+        // local state.
+        launch(light: true, largeText: false, extraArguments: ["-openEnergyPageForScreenshots"])
+        let skip = app.buttons["跳过"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
+        XCTAssertTrue(app.navigationBars["身体能量"].waitForExistence(timeout: 10))
+        let scoreButton = app.buttons["精力5分"]
+        XCTAssertTrue(scoreButton.waitForExistence(timeout: 10))
+        scoreButton.tap()
+        let entryTime = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '录入时间'")).firstMatch
+        XCTAssertTrue(entryTime.waitForExistence(timeout: 10))
+        let deleteButton = app.buttons["删除今日精力评分"]
+        XCTAssertTrue(deleteButton.waitForExistence(timeout: 10))
+        deleteButton.tap()
+        XCTAssertTrue(app.staticTexts["未记录"].waitForExistence(timeout: 10))
+        XCTAssertFalse(entryTime.waitForExistence(timeout: 5))
     }
 
     func testBuild27SleepGoalOpens() {
