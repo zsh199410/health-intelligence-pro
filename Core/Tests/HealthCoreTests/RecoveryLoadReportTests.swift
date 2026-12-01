@@ -44,6 +44,38 @@ final class RecoveryLoadReportTests: XCTestCase {
         XCTAssertNil(result.days.last?.trainingLoad)
     }
 
+    func testAnomalousNightIsExcludedFromSleepAndShortfall() throws {
+        // One 34-hour record, day -2 00:00 -> day -1 10:00, spans more
+        // than 24 hours: both days it touches are anomalous, so their
+        // sleep and shortfall are nil (excluded, not zero), the total
+        // shortfall is nil, and the raw sample end stays traceable.
+        let long = SleepInterval(start: instant(-2, 0), end: instant(-1, 10), stage: .core)
+        let result = report([long])
+        XCTAssertEqual(result.days[5].isSleepAnomalous, true)
+        XCTAssertEqual(result.days[6].isSleepAnomalous, true)
+        XCTAssertNil(result.days[5].sleepMinutes)
+        XCTAssertNil(result.days[6].sleepMinutes)
+        XCTAssertNil(result.days[5].shortfallMinutes)
+        XCTAssertNil(result.days[6].shortfallMinutes)
+        XCTAssertNil(result.totalShortfallMinutes)
+        XCTAssertEqual(result.days[6].latestSleepSampleEnd, instant(-1, 10))
+        // The other five confirmed days are unaffected: no sleep recorded,
+        // so each contributes a full 480-minute shortfall.
+        XCTAssertEqual(result.days[0].isSleepAnomalous, false)
+        XCTAssertEqual(result.days[0].sleepMinutes, 0)
+        XCTAssertEqual(result.days[0].shortfallMinutes, 480)
+    }
+
+    func testPlausibleNightIsNotAnomalous() throws {
+        // The 7-hour night from the sleep-debt test is plausible: it
+        // counts, its shortfall counts, and it is not flagged.
+        let night = SleepInterval(start: instant(-2, 23), end: instant(-1, 6), stage: .core)
+        let result = report([night])
+        XCTAssertEqual(result.days.last?.isSleepAnomalous, false)
+        XCTAssertEqual(result.days.last?.sleepMinutes, 420)
+        XCTAssertEqual(result.days.last?.shortfallMinutes, 60)
+    }
+
     func testWorkoutUsesRealExertionActiveMinutesAndCompletionDay() throws {
         let workout = RatedWorkout(id: UUID(), start: instant(-2, 23), end: instant(-1, 1), activeMinutes: 90, exertion: 4)
         let rated = report([], [workout, workout])

@@ -174,6 +174,7 @@ final class SleepHistoryTests: XCTestCase {
         let days = SleepHistory.days(from: [long], days: 7, endingAt: now, calendar: calendar)
         XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.asleepMinutes, 1320)
         XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.hasRecord, true)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.isAnomalous, true)
     }
 
     func testSingleDayTotalCappedAt1440Minutes() {
@@ -185,6 +186,50 @@ final class SleepHistoryTests: XCTestCase {
         let days = SleepHistory.days(from: [long], days: 7, endingAt: now, calendar: calendar)
         XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 15, 0) })?.asleepMinutes, 1440)
         XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 15, 0) })?.hasRecord, true)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 15, 0) })?.isAnomalous, true)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 15, 0) })?.rawAsleepMinutes, 2040)
+        XCTAssertEqual(days.first(where: { $0.date == date(2026, 11, 14, 0) })?.isAnomalous, false)
+    }
+
+    func testAnomalousNightKeepsRawTotalForTraceability() {
+        // The same 34-hour record: the capped 1440 is displayed, but the
+        // pre-cap 2040 stays on the day so the raw figure is traceable.
+        let long = interval(date(2026, 11, 14, 0), date(2026, 11, 15, 10))
+        let days = SleepHistory.days(from: [long], days: 7, endingAt: now, calendar: calendar)
+        let day = days.first(where: { $0.date == date(2026, 11, 15, 0) })
+        XCTAssertEqual(day?.asleepMinutes, 1440)
+        XCTAssertEqual(day?.rawAsleepMinutes, 2040)
+        XCTAssertEqual(day?.isAnomalous, true)
+    }
+
+    func testSpringForwardDayCapsAt1380Minutes() {
+        // DST spring forward in America/New_York: 2026-03-08 has 23 hours
+        // (1380 minutes), not 1440. A 34-hour record ending that day must
+        // cap at 1380. Absolute span is 33 hours (the lost hour), so the
+        // pre-cap total is 1980 minutes.
+        var dstCalendar = Calendar(identifier: .gregorian)
+        dstCalendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let dstNow = dstCalendar.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: 12))!
+        func dstDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int) -> Date {
+            dstCalendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+        }
+        let long = interval(dstDate(2026, 3, 7, 0), dstDate(2026, 3, 8, 10))
+        let days = SleepHistory.days(from: [long], days: 7, endingAt: dstNow, calendar: dstCalendar)
+        let day = days.first(where: { $0.date == dstDate(2026, 3, 8, 0) })
+        XCTAssertEqual(day?.asleepMinutes, 1380)
+        XCTAssertEqual(day?.rawAsleepMinutes, 1980)
+        XCTAssertEqual(day?.isAnomalous, true)
+    }
+
+    func testLongButPlausibleNightIsNotAnomalous() {
+        // A 13-hour night is long but plausible: no anomaly flag, and the
+        // raw total equals the displayed total.
+        let night = interval(date(2026, 11, 19, 21), date(2026, 11, 20, 10))
+        let days = SleepHistory.days(from: [night], days: 7, endingAt: now, calendar: calendar)
+        let day = days.first(where: { $0.date == date(2026, 11, 20, 0) })
+        XCTAssertEqual(day?.asleepMinutes, 780)
+        XCTAssertEqual(day?.rawAsleepMinutes, 780)
+        XCTAssertEqual(day?.isAnomalous, false)
     }
 
     func testLongButPlausibleNightCountsInFull() {
