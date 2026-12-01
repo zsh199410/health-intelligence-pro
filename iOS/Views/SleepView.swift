@@ -83,8 +83,7 @@ struct SleepView: View {
             .task {
                 await health.loadSleepHistory()
                 await health.loadSleepRegularity()
-                hasSleepTarget = health.recoveryInputs.sleepTargetMinutes != nil
-                sleepTargetMinutes = Double(health.recoveryInputs.sleepTargetMinutes ?? 480)
+                syncTargetFromStore()
                 await health.loadRecovery()
             }
             .refreshable {
@@ -92,6 +91,7 @@ struct SleepView: View {
                 await health.loadSleepHistory()
                 await health.loadSleepRegularity()
                 await health.loadRecovery()
+                syncTargetFromStore()
             }
         }
     }
@@ -107,9 +107,10 @@ struct SleepView: View {
                         Text("还没有设置每晚睡眠目标，设置后这里会显示每天的短缺。")
                             .font(.subheadline).foregroundStyle(HealthTheme.muted)
                         Button("设置目标：8 小时") {
-                            hasSleepTarget = true
-                            sleepTargetMinutes = 480
                             health.recoveryInputs.setSleepTarget(minutes: 480)
+                            // Build 31: re-read the authoritative saved
+                            // target instead of assuming the save worked.
+                            syncTargetFromStore()
                             Task { await health.loadRecovery() }
                         }
                         .buttonStyle(.borderedProminent)
@@ -181,9 +182,22 @@ struct SleepView: View {
 
     private func adjustTarget(by delta: Double) {
         let next = min(720, max(240, sleepTargetMinutes + delta))
-        sleepTargetMinutes = next
         health.recoveryInputs.setSleepTarget(minutes: next)
+        // Build 31: re-read the authoritative saved target. A failed
+        // save rolls the store back, so the previous target comes back.
+        syncTargetFromStore()
         Task { await health.loadRecovery() }
+    }
+
+    /// Build 31: the sleep target shown on this page always mirrors the
+    /// authoritative saved value, never an optimistic local edit.
+    private func syncTargetFromStore() {
+        if let target = health.recoveryInputs.sleepTargetMinutes {
+            hasSleepTarget = true
+            sleepTargetMinutes = target
+        } else {
+            hasSleepTarget = false
+        }
     }
 
     private func hoursText(_ minutes: Double) -> String {

@@ -4,6 +4,10 @@ import HealthCore
 /// 身体能量页：今日精力与疲劳自评（0–10 分，用户自己打分），以及近 7 日
 /// 自评记录与三组描述性关联。分数是你自己的感受，不从 HRV 或任何生理
 /// 信号推算；关联只是描述性相关，不是因果关系，也不是显著性检验。
+/// Build 31: every rating / delete action re-reads the store after the
+/// mutation. The local @State mirrors the authoritative saved value;
+/// a failed save rolls the store back, so the old score and time come
+/// back instead of an optimistic guess. 
 struct EnergyView: View {
     @EnvironmentObject private var health: HealthViewModel
     @State private var energyToday: Double?
@@ -73,8 +77,8 @@ struct EnergyView: View {
         .confirmationDialog("清空全部自评？", isPresented: $showingClearAllConfirmation, titleVisibility: .visible) {
             Button("清空全部自评", role: .destructive) {
                 health.recoveryInputs.clearAllSelfRatings()
-                energyToday = nil
-                fatigueToday = nil
+                energyToday = health.recoveryInputs.energy(on: Date())
+                fatigueToday = health.recoveryInputs.fatigue(on: Date())
                 Task { await health.loadRecovery() }
             }
             Button("取消", role: .cancel) {}
@@ -91,12 +95,18 @@ struct EnergyView: View {
                           recordedAt: health.recoveryInputs.energyRecordedAt(on: Date()),
                           onChange: { value in
                     health.recoveryInputs.rateEnergy(on: Date(), value: value)
+                    // Build 31: re-read the authoritative saved value.
+                    // A failed save rolls the store back, so the old
+                    // score comes back here instead of the tapped one.
+                    energyToday = health.recoveryInputs.energy(on: Date())
                     Task { await health.loadRecovery() }
                 })
                 ratingRow(title: "疲劳", value: $fatigueToday,
                           recordedAt: health.recoveryInputs.fatigueRecordedAt(on: Date()),
                           onChange: { value in
                     health.recoveryInputs.rateFatigue(on: Date(), value: value)
+                    // Build 31: re-read the authoritative saved value.
+                    fatigueToday = health.recoveryInputs.fatigue(on: Date())
                     Task { await health.loadRecovery() }
                 })
                 if energyToday != nil || fatigueToday != nil {
@@ -104,7 +114,7 @@ struct EnergyView: View {
                         if energyToday != nil {
                             Button("删除今日精力评分", role: .destructive) {
                                 health.recoveryInputs.deleteEnergy(on: Date())
-                                energyToday = nil
+                                energyToday = health.recoveryInputs.energy(on: Date())
                                 Task { await health.loadRecovery() }
                             }
                             .font(.subheadline)
@@ -113,7 +123,7 @@ struct EnergyView: View {
                         if fatigueToday != nil {
                             Button("删除今日疲劳评分", role: .destructive) {
                                 health.recoveryInputs.deleteFatigue(on: Date())
-                                fatigueToday = nil
+                                fatigueToday = health.recoveryInputs.fatigue(on: Date())
                                 Task { await health.loadRecovery() }
                             }
                             .font(.subheadline)
@@ -146,7 +156,9 @@ struct EnergyView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
                 ForEach(0...10, id: \.self) { score in
                     Button {
-                        value.wrappedValue = Double(score)
+                        // Build 31: do not set the local value first.
+                        // The onChange handler persists and then re-reads
+                        // the authoritative saved value.
                         onChange(Double(score))
                     } label: {
                         Text("\(score)")
@@ -186,8 +198,8 @@ struct EnergyView: View {
                                         health.recoveryInputs.deleteEnergy(on: day.load.date)
                                         health.recoveryInputs.deleteFatigue(on: day.load.date)
                                         if Calendar.current.isDateInToday(day.load.date) {
-                                            energyToday = nil
-                                            fatigueToday = nil
+                                            energyToday = health.recoveryInputs.energy(on: Date())
+                                            fatigueToday = health.recoveryInputs.fatigue(on: Date())
                                         }
                                         Task { await health.loadRecovery() }
                                     }
