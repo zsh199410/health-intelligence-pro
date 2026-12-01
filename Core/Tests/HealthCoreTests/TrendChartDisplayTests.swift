@@ -105,6 +105,35 @@ final class TrendChartDisplayTests: XCTestCase {
         XCTAssertEqual(display.displayedDays, 30)
     }
 
+    func testSharedRequestAcrossPagesKeepsEachWindow() {
+        // Build 31: two pages share one view-model request (one `trends`
+        // entry and one loaded window per metric). Page A switches 30 -> 7
+        // while the 7-day load is in flight; page B keeps showing 30.
+        // Each page derives its own window from the same points, so the
+        // switch on A never re-labels B's window, and A keeps showing the
+        // shared 30-day data, flagged as mismatched, until its own load
+        // completes.
+        let points = [point(1, 38), point(19, 42)]
+        let switching = TrendChartDisplay(points: points, selectedDays: 7, loadedWindowDays: 30,
+                                          loadFailed: false, isLoading: true, end: now, calendar: calendar)
+        XCTAssertTrue(switching.isLoading)
+        XCTAssertTrue(switching.isWindowMismatched)
+        XCTAssertEqual(switching.displayedDays, 30)
+        XCTAssertEqual(switching.points.count, 2)
+        let steady = TrendChartDisplay(points: points, selectedDays: 30, loadedWindowDays: 30,
+                                       loadFailed: false, end: now, calendar: calendar)
+        XCTAssertFalse(steady.isLoading)
+        XCTAssertFalse(steady.isWindowMismatched)
+        XCTAssertEqual(steady.displayedDays, 30)
+        XCTAssertEqual(steady.points.count, 2)
+        let switched = TrendChartDisplay(points: points, selectedDays: 7, loadedWindowDays: 7,
+                                         loadFailed: false, end: now, calendar: calendar)
+        XCTAssertFalse(switched.isWindowMismatched)
+        XCTAssertEqual(switched.displayedDays, 7)
+        XCTAssertEqual(switched.points.count, 1)
+        XCTAssertEqual(switched.runs.count, 1)
+    }
+
     func testSinglePointRunSurvives() {
         let display = TrendChartDisplay(points: [point(19, 42)],
                                         selectedDays: 7, loadedWindowDays: nil,
