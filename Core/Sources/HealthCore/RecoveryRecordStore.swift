@@ -107,7 +107,7 @@ public struct RecoveryRecordStore {
             lastKnownGeneration = state.generation
             return .loaded(state: state, generation: state.generation)
         } catch let error as NSError {
-            if isLockedReadError(error) { return .locked }
+            if Self.isLockedReadError(error) { return .locked }
             return .corrupted
         }
     }
@@ -129,7 +129,13 @@ public struct RecoveryRecordStore {
         let exclusionVerified = ensurePrivateDirectory()
         do {
             let data = try JSONEncoder().encode(stamped)
-            try data.write(to: tempURL, options: [.completeFileProtection])
+            // .completeFileProtection needs macOS 11+; the Core package
+            // still compiles with a macOS 10.15 floor, so gate it.
+            if #available(macOS 11.0, *) {
+                try data.write(to: tempURL, options: [.completeFileProtection])
+            } else {
+                try data.write(to: tempURL)
+            }
             // Validate by reading the temp file back before replacing.
             let roundTripped = try JSONDecoder().decode(RecoveryInputsState.self, from: Data(contentsOf: tempURL))
             guard roundTripped == stamped else {
@@ -137,7 +143,7 @@ public struct RecoveryRecordStore {
                               userInfo: [NSLocalizedDescriptionKey: "校验重读与待保存内容不一致"])
             }
             if fileManager.fileExists(atPath: fileURL.path) {
-                try fileManager.replaceItemAt(fileURL, withItemAt: tempURL)
+                _ = try fileManager.replaceItemAt(fileURL, withItemAt: tempURL)
             } else {
                 try fileManager.moveItem(at: tempURL, to: fileURL)
             }
