@@ -5,171 +5,101 @@ import HealthCore
 
 /// User-entered recovery inputs, stored locally only (never written to
 /// HealthKit, never uploaded): personal sleep target, daily energy and
-/// fatigue ratings (0-10), and per-workout session-RPE ratings (0-10).
+/// fatigue ratings (0–10), and per-workout session-RPE ratings (0–10).
 /// Ratings are the user's own reports. Nothing is imputed from HRV,
 /// heart rate, or any physiological signal.
+///
+/// Persistence (Build 31, GPT 7301487284) is owned by HealthCore's
+/// `RecoveryRecordStore`: a verifiable single-authoritative-state /
+/// generation contract. The main file is the only authority; the .bak
+/// mirror is refreshed and verified on every save but never auto-restored.
+/// A backup refresh failure is reported explicitly through
+/// `errorMessage` (the main file is already correct, so the new value
+/// stays authoritative); a main-file save failure rolls the in-memory
+/// state back to the last persisted copy. No absolute "never resurrects"
+/// claim is made: the residual risk (a crash between the atomic main
+/// replace and the .bak refresh leaving a one-generation-stale mirror)
+/// is documented on `RecoveryRecordStore`, and the stale mirror is inert
+/// because it is never read back.
 /// Build 28 P1-5: per-day delete, clear-all, temp-file save with re-read
-/// validation, .bak kept, .bak fallback on load, and PrivateRecovery
-/// excluded from backup. Day keys stay yyyy-MM-dd calendar-date strings.
-/// Build 30: atomic replace + explicit recovery contract (GPT 7295105426).
-/// The .bak copy always mirrors the last successfully persisted state, so
-/// a deleted rating can never be resurrected from backup. `load()` falls
-/// back to .bak only when the main file is missing or undecodable, and
-/// writes the restored state back to the main file. A crash between the
-/// atomic main-file replace and the .bak refresh leaves .bak one
-/// generation stale; only a second, independent main-file corruption
-/// afterwards could resurrect that one generation.
+/// validation, .bak kept, PrivateRecovery excluded from backup. Day keys
+/// stay yyyy-MM-dd calendar-date strings.
 @MainActor
 final class RecoveryInputsStore: ObservableObject {
-    struct Rating: Codable, Equatable {
-        var value: Double
-        var recordedAt: Date
-    }
-
-    /// Build 30: per-workout RPE rating with an optional entry timestamp.
-    /// Legacy files stored `[String: Double]` (no date); those values decode
-    /// with `recordedAt == nil` and are shown as "录入时间未记录". The
-    /// upgrade time and the workout end time are never used as the entry
-    /// time. `recordedAt` is set to the save time and only changes when a
-    /// save succeeds (see `persist()` rollback).
-    struct WorkoutExertionRating: Codable, Equatable {
-        var value: Double
-        var recordedAt: Date?
-
-        init(value: Double, recordedAt: Date?) {
-            self.value = value
-            self.recordedAt = recordedAt
-        }
-
-        init(from decoder: Decoder) throws {
-            // Legacy form: a bare number, no timestamp.
-            if let single = try? decoder.singleValueContainer(),
-               let legacy = try? single.decode(Double.self) {
-                self.value = legacy
-                self.recordedAt = nil
-                return
-            }
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.value = try container.decode(Double.self, forKey: .value)
-            self.recordedAt = try container.decodeIfPresent(Date.self, forKey: .recordedAt)
-        }
-
-        func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(value, forKey: .value)
-            try container.encodeIfPresent(recordedAt, forKey: .recordedAt)
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case value, recordedAt
-        }
-    }
-
-
-    struct Saved: Codable, Equatable {
-        var sleepTargetMinutes: Double?
-        var energyRatings: [String: Rating] = [:]
-        var fatigueRatings: [String: Rating] = [:]
-        // Build 30: per-UUID optional entry timestamp. Files saved before
-        // Build 30 decode the bare numbers with `recordedAt == nil`.
-        var workoutExertion: [String: WorkoutExertionRating] = [:]
-        // Build 28 P0-1: explicit coverage verification (no inference).
-        // A date key is present only when the user explicitly verified that
-        // day's sleep / activity coverage. Absence means "not verified",
-        // never "complete". New keys default to empty, so files saved
-        // before Build 28 still decode.
-        var verifiedSleepDays: Set<String> = []
-        var verifiedActivityDays: Set<String> = []
-
-        // Build 30: a custom init(from:) suppresses the synthesized
-        // memberwise initializer, so `Saved()` needs an explicit init
-        // (this was the #308 build failure: "missing argument for
-        // parameter 'from' in call" at `@Published var saved = Saved()`).
-        init(sleepTargetMinutes: Double? = nil,
-             energyRatings: [String: Rating] = [:],
-             fatigueRatings: [String: Rating] = [:],
-             workoutExertion: [String: WorkoutExertionRating] = [:],
-             verifiedSleepDays: Set<String> = [],
-             verifiedActivityDays: Set<String> = []) {
-            self.sleepTargetMinutes = sleepTargetMinutes
-            self.energyRatings = energyRatings
-            self.fatigueRatings = fatigueRatings
-            self.workoutExertion = workoutExertion
-            self.verifiedSleepDays = verifiedSleepDays
-            self.verifiedActivityDays = verifiedActivityDays
-        }
-
-        // Build 30: explicit decode so files saved before a key existed
-        // (e.g. pre-Build-28 verification sets, pre-Build-30 workout
-        // timestamps) still decode with safe defaults.
-        init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.sleepTargetMinutes = try container.decodeIfPresent(Double.self, forKey: .sleepTargetMinutes)
-            self.energyRatings = try container.decodeIfPresent([String: Rating].self, forKey: .energyRatings) ?? [:]
-            self.fatigueRatings = try container.decodeIfPresent([String: Rating].self, forKey: .fatigueRatings) ?? [:]
-            self.workoutExertion = try container.decodeIfPresent([String: WorkoutExertionRating].self, forKey: .workoutExertion) ?? [:]
-            self.verifiedSleepDays = try container.decodeIfPresent(Set<String>.self, forKey: .verifiedSleepDays) ?? []
-            self.verifiedActivityDays = try container.decodeIfPresent(Set<String>.self, forKey: .verifiedActivityDays) ?? []
-        }
-    }
-
+    /// The persisted shape lives in HealthCore so the contract is
+    /// unit-testable; this alias keeps the historical name in use here.
+    typealias Saved = RecoveryInputsState
 
     @Published private(set) var saved = Saved()
     @Published var errorMessage: String?
 
-
     /// Last copy written to disk successfully; persist() rolls the
-    /// in-memory state back to this copy when a save fails.
+    /// in-memory state back to this copy when the main-file save fails.
     private var lastPersistedSaved: Saved?
 
+    private var recordStore: RecoveryRecordStore
 
-    private var fileURL: URL {
+    private static var privateDirectoryURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("PrivateRecovery", isDirectory: true)
-            .appendingPathComponent("inputs.json")
     }
-
-
-    private var directoryURL: URL { fileURL.deletingLastPathComponent() }
-    private var backupURL: URL { fileURL.appendingPathExtension("bak") }
-    private var tempURL: URL { fileURL.appendingPathExtension("tmp") }
-
 
     init() {
-        if !ensurePrivateDirectory() {
-            errorMessage = "本地恢复记录备份排除设置未生效"
+        recordStore = RecoveryRecordStore(directory: Self.privateDirectoryURL)
+        switch recordStore.load() {
+        case .loaded(let state, _):
+            saved = state
+            lastPersistedSaved = state
+        case .empty:
+            break
+        case .mainMissing(let backupPresent):
+            // The backup is reported, never restored: silently bringing
+            // back a stale copy could resurrect a deleted rating.
+            if backupPresent {
+                errorMessage = "本地恢复记录主文件缺失，备份副本未自动恢复"
+            }
+        case .locked:
+            errorMessage = "设备已锁定，本地恢复记录暂时不可读"
+        case .corrupted:
+            errorMessage = "本地恢复记录已损坏"
         }
-        load()
     }
-
 
     var sleepTargetMinutes: Double? { saved.sleepTargetMinutes }
 
 
     /// Sleep target in minutes, 4-12 hours. Nil means the user has not
     /// set a target; shortfall is not computed until one is set.
-    func setSleepTarget(minutes: Double?) {
+    /// Returns whether the new value is the authoritative saved value.
+    @discardableResult
+    func setSleepTarget(minutes: Double?) -> Bool {
         if let minutes {
-            guard (240...720).contains(minutes) else { return }
+            guard (240...720).contains(minutes) else { return false }
             saved.sleepTargetMinutes = minutes
         } else {
             saved.sleepTargetMinutes = nil
         }
-        persist()
+        return persist()
     }
 
 
-    func rateEnergy(on date: Date, value: Double) {
-        guard (0...10).contains(value) else { return }
-        saved.energyRatings[Self.dayKey(for: date)] = Rating(value: value, recordedAt: Date())
-        persist()
+    /// Returns whether the new rating is the authoritative saved value.
+    /// On failure the in-memory state is rolled back and `errorMessage`
+    /// is set; the caller re-reads the store instead of trusting a local
+    /// optimistic value.
+    @discardableResult
+    func rateEnergy(on date: Date, value: Double) -> Bool {
+        guard (0...10).contains(value) else { return false }
+        saved.energyRatings[Self.dayKey(for: date)] = Saved.Rating(value: value, recordedAt: Date())
+        return persist()
     }
 
 
-    func rateFatigue(on date: Date, value: Double) {
-        guard (0...10).contains(value) else { return }
-        saved.fatigueRatings[Self.dayKey(for: date)] = Rating(value: value, recordedAt: Date())
-        persist()
+    @discardableResult
+    func rateFatigue(on date: Date, value: Double) -> Bool {
+        guard (0...10).contains(value) else { return false }
+        saved.fatigueRatings[Self.dayKey(for: date)] = Saved.Rating(value: value, recordedAt: Date())
+        return persist()
     }
 
 
@@ -184,16 +114,18 @@ final class RecoveryInputsStore: ObservableObject {
 
     /// Build 28 P1-5: delete one day's energy rating. The day is the
     /// yyyy-MM-dd key, so only that calendar date is removed.
-    func deleteEnergy(on date: Date) {
+    @discardableResult
+    func deleteEnergy(on date: Date) -> Bool {
         saved.energyRatings.removeValue(forKey: Self.dayKey(for: date))
-        persist()
+        return persist()
     }
 
 
     /// Build 28 P1-5: delete one day's fatigue rating.
-    func deleteFatigue(on date: Date) {
+    @discardableResult
+    func deleteFatigue(on date: Date) -> Bool {
         saved.fatigueRatings.removeValue(forKey: Self.dayKey(for: date))
-        persist()
+        return persist()
     }
 
 
@@ -201,14 +133,15 @@ final class RecoveryInputsStore: ObservableObject {
     /// The time only changes when the save succeeds: `persist()` rolls the
     /// in-memory state back on failure. Clearing removes the timestamp
     /// together with the rating.
-    func rateWorkout(id: UUID, exertion: Double?) {
+    @discardableResult
+    func rateWorkout(id: UUID, exertion: Double?) -> Bool {
         if let exertion {
-            guard (0...10).contains(exertion) else { return }
-            saved.workoutExertion[id.uuidString] = WorkoutExertionRating(value: exertion, recordedAt: Date())
+            guard (0...10).contains(exertion) else { return false }
+            saved.workoutExertion[id.uuidString] = Saved.WorkoutExertionRating(value: exertion, recordedAt: Date())
         } else {
             saved.workoutExertion.removeValue(forKey: id.uuidString)
         }
-        persist()
+        return persist()
     }
 
 
@@ -224,11 +157,12 @@ final class RecoveryInputsStore: ObservableObject {
     /// workout RPE). Sleep target and explicit coverage verification are
     /// kept: they are a setting and a verification, not ratings. The UI
     /// asks for confirmation before calling this.
-    func clearAllSelfRatings() {
+    @discardableResult
+    func clearAllSelfRatings() -> Bool {
         saved.energyRatings.removeAll()
         saved.fatigueRatings.removeAll()
         saved.workoutExertion.removeAll()
-        persist()
+        return persist()
     }
 
 
@@ -243,15 +177,17 @@ final class RecoveryInputsStore: ObservableObject {
     /// interval, a workout, or a step count never confirms a day.
     /// Unverified days stay unconfirmed; a verified day with no
     /// workouts is a real rest day. Every change persists immediately.
-    func verifySleep(on date: Date) {
+    @discardableResult
+    func verifySleep(on date: Date) -> Bool {
         saved.verifiedSleepDays.insert(Self.dayKey(for: date))
-        persist()
+        return persist()
     }
 
 
-    func unverifySleep(on date: Date) {
+    @discardableResult
+    func unverifySleep(on date: Date) -> Bool {
         saved.verifiedSleepDays.remove(Self.dayKey(for: date))
-        persist()
+        return persist()
     }
 
 
@@ -260,15 +196,17 @@ final class RecoveryInputsStore: ObservableObject {
     }
 
 
-    func verifyActivity(on date: Date) {
+    @discardableResult
+    func verifyActivity(on date: Date) -> Bool {
         saved.verifiedActivityDays.insert(Self.dayKey(for: date))
-        persist()
+        return persist()
     }
 
 
-    func unverifyActivity(on date: Date) {
+    @discardableResult
+    func unverifyActivity(on date: Date) -> Bool {
         saved.verifiedActivityDays.remove(Self.dayKey(for: date))
-        persist()
+        return persist()
     }
 
 
@@ -301,91 +239,25 @@ final class RecoveryInputsStore: ObservableObject {
     }
 
 
-    private func load() {
-        // Build 30: the main file may be missing after a crash mid-replace;
-        // in that case the .bak copy (the last successfully persisted state)
-        // is the recovery source, not a silent empty state.
-        if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode(Saved.self, from: data) {
-            saved = decoded
-            lastPersistedSaved = decoded
-            return
-        }
-        // Build 30: fall back to the .bak copy kept by persist(). Because
-        // persist() refreshes .bak to the just-persisted state, this copy
-        // can never resurrect a rating deleted by a completed clear.
-        if let backupData = try? Data(contentsOf: backupURL),
-           let restored = try? JSONDecoder().decode(Saved.self, from: backupData) {
-            saved = restored
-            lastPersistedSaved = restored
-            // Self-heal: write the restored state back to the main file so
-            // the next launch does not depend on the backup again. A failure
-            // here only leaves its own error message; the restored state stays.
-            persist()
-            if errorMessage == nil {
-                errorMessage = "本地恢复记录已从备份恢复"
-            }
-        } else if FileManager.default.fileExists(atPath: fileURL.path) {
-            errorMessage = "本地恢复记录读取失败"
-        }
-        // No main file and no usable backup: first launch, or a state with
-        // nothing ever saved. Keep the empty default, no error.
-    }
-
-
-    /// Build 28 P1-5: make the PrivateRecovery directory excluded from
-    /// backup. Self-ratings stay on this device only.
-    /// Build 30: verify the exclusion by reading it back (GPT 7295105426)
-    /// and return whether it is actually in effect. The ratings are still
-    /// saved locally when verification fails; only the backup exclusion is
-    /// unverified.
-    private func ensurePrivateDirectory() -> Bool {
-        try? FileManager.default.createDirectory(at: directoryURL,
-                                                 withIntermediateDirectories: true)
-        var url = directoryURL
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? url.setResourceValues(values)
-        return (try? url.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true
-    }
-
-
-    private func persist() {
+    /// Persist the in-memory state through `RecoveryRecordStore`.
+    /// Returns true when the main file holds the new state (the value is
+    /// authoritative). A backup refresh failure still returns true — the
+    /// main file is correct — but sets `errorMessage` explicitly instead
+    /// of claiming success. A main-file failure returns false, rolls the
+    /// in-memory state back to the last persisted copy, and sets
+    /// `errorMessage`.
+    @discardableResult
+    private func persist() -> Bool {
         let previous = lastPersistedSaved ?? Saved()
-        do {
-            let backupVerified = ensurePrivateDirectory()
-            let data = try JSONEncoder().encode(saved)
-            try data.write(to: tempURL, options: [.completeFileProtection])
-            // Validate by reading the temp file back before replacing.
-            let roundTripped = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: tempURL))
-            guard roundTripped == saved else {
-                throw NSError(domain: "RecoveryInputsStore", code: 1,
-                              userInfo: [NSLocalizedDescriptionKey: "校验重读与待保存内容不一致"])
-            }
-            // Build 30: atomically replace the main file. The old
-            // move-main-to-.bak-then-move-temp-to-main sequence was not
-            // atomic: a crash between the two moves lost the main file.
-            if FileManager.default.fileExists(atPath: fileURL.path) {
-                try FileManager.default.replaceItemAt(fileURL, withItemAt: tempURL)
-            } else {
-                try FileManager.default.moveItem(at: tempURL, to: fileURL)
-            }
-            lastPersistedSaved = saved
-            errorMessage = backupVerified ? nil : "本地恢复记录备份排除设置未生效"
-            // Build 30: refresh the backup to the just-persisted state, so
-            // it can never resurrect a rating deleted by a completed clear.
-            // Best effort: the main file is already correct; a failure here
-            // only leaves .bak one generation stale until the next persist.
-            if FileManager.default.fileExists(atPath: backupURL.path) {
-                try? FileManager.default.removeItem(at: backupURL)
-            }
-            try? FileManager.default.copyItem(at: fileURL, to: backupURL)
-        } catch {
-            // Build 28 P1-5: roll back in-memory state to the last saved
-            // copy; the .bak file remains for the next load().
-            try? FileManager.default.removeItem(at: tempURL)
-            saved = previous
-            errorMessage = "本地恢复记录保存失败：\(error.localizedDescription)"
+        let result = recordStore.save(saved)
+        if result.mainSaved {
+            lastPersistedSaved = result.stampedState
+            saved = result.stampedState
+            errorMessage = result.backupIssue
+            return true
         }
+        saved = previous
+        errorMessage = "本地恢复记录保存失败：\(result.failureReason ?? "未知原因")"
+        return false
     }
 }
