@@ -38,7 +38,12 @@ public struct TrendChartDisplay {
         isStale = loadFailed && hasOldPoints
         self.isLoading = isLoading
         self.selectedDays = selectedDays
-        if isStale, let oldDays = loadedWindowDays {
+        // Build 30 fix: while a new range is loading, the points on screen
+        // still belong to the previously loaded window, so the displayed
+        // window is that window, not the requested one. (The first version
+        // only pinned the window on failure, so a loading switch mislabelled
+        // old-window points as the new window -- the #309 core-tests failure.)
+        if (isStale || isLoading), let oldDays = loadedWindowDays {
             displayedDays = oldDays
         } else {
             displayedDays = selectedDays
