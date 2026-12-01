@@ -15,10 +15,12 @@ final class HealthViewModel: ObservableObject {
     @Published private(set) var trendWindowDays: [String: Int] = [:]
     /// Metric IDs with a `loadTrend` request currently in flight.
     @Published private(set) var trendLoadingMetricIDs: Set<String> = []
-    /// In-flight `loadTrend` generations per metric. A response that arrives
+    /// In-flight `loadTrend` generations per metric (Build 31: the guard
+    /// now lives in HealthCore's `TrendLoadGuard` so the "selection change
+    /// vs task start" behaviour is unit-testable). A response that arrives
     /// after a newer request started is discarded, so switching the range
     /// cannot paint the old window's points as the new one.
-    private var trendLoadGenerations: [String: Int] = [:]
+    private var trendLoadGuard = TrendLoadGuard()
     @Published private(set) var sleep: SleepSummary?
     @Published private(set) var sleepSegments: [SleepInterval] = []
     /// Daily sleep totals for the past 7 calendar days, grouped by wake date.
@@ -161,18 +163,17 @@ final class HealthViewModel: ObservableObject {
     /// response is discarded when it arrives, and it leaves the loading
     /// flag to the request that is still in flight.
     func loadTrend(for metric: HealthMetric, days: Int = 30) async {
-        let generation = (trendLoadGenerations[metric.id] ?? 0) + 1
-        trendLoadGenerations[metric.id] = generation
+        let generation = trendLoadGuard.begin(id: metric.id)
         trendLoadingMetricIDs.insert(metric.id)
         do {
             let points = try await repository.trend(metric, days: days)
-            guard trendLoadGenerations[metric.id] == generation else { return }
+            guard trendLoadGuard.isCurrent(id: metric.id, generation: generation) else { return }
             trendLoadingMetricIDs.remove(metric.id)
             trends[metric.id] = points
             trendWindowDays[metric.id] = days
             trendFailedMetricIDs.remove(metric.id)
         } catch {
-            guard trendLoadGenerations[metric.id] == generation else { return }
+            guard trendLoadGuard.isCurrent(id: metric.id, generation: generation) else { return }
             trendLoadingMetricIDs.remove(metric.id)
             // Keep the previously loaded points and their window: the view
             // marks them as stale instead of presenting them as the new window.
