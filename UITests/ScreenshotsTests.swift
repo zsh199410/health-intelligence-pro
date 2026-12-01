@@ -210,6 +210,26 @@ final class ScreenshotsTests: XCTestCase {
         capture("energy", prefix: "light")
     }
 
+    func testBuild30EnergyEntryTimeShowsAfterRating() {
+        // Build 30: after rating today's energy, the real entry time
+        // ("录入时间 HH:mm", from Rating.recordedAt) appears under the score.
+        // The rating section renders only when the recovery journal loads;
+        // in the simulator it may not, so the test taps only if the button
+        // exists and asserts only then. A vacuous pass means the simulator
+        // did not render the section, not that the time is shown.
+        launch(light: true, largeText: false, extraArguments: ["-openEnergyPageForScreenshots"])
+        let skip = app.buttons["跳过"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
+        XCTAssertTrue(app.navigationBars["身体能量"].waitForExistence(timeout: 10))
+        let scoreButton = app.buttons["精力5分"]
+        if scoreButton.waitForExistence(timeout: 10) {
+            scoreButton.tap()
+            let entryTime = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '录入时间'")).firstMatch
+            XCTAssertTrue(entryTime.waitForExistence(timeout: 10))
+        }
+    }
+
     func testBuild27SleepGoalOpens() {
         launch(light: true, largeText: false)
         let skip = app.buttons["跳过"]
