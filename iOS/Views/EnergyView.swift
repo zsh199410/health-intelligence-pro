@@ -35,6 +35,11 @@ struct EnergyView: View {
             }
             .background(HealthTheme.canvas.ignoresSafeArea())
             .navigationTitle("身体能量")
+            .alert("本地记录", isPresented: Binding(
+                get: { health.recoveryInputs.errorMessage != nil },
+                set: { if !$0 { health.recoveryInputs.errorMessage = nil } }
+            )) { Button("好的", role: .cancel) { health.recoveryInputs.errorMessage = nil } }
+            message: { Text(health.recoveryInputs.errorMessage ?? "") }
             .task {
                 energyToday = health.recoveryInputs.energy(on: Date())
                 fatigueToday = health.recoveryInputs.fatigue(on: Date())

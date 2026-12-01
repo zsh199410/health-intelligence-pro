@@ -38,6 +38,11 @@ struct TrainingLoadView: View {
             }
             .background(HealthTheme.canvas.ignoresSafeArea())
             .navigationTitle("运动负荷")
+            .alert("本地记录", isPresented: Binding(
+                get: { health.recoveryInputs.errorMessage != nil },
+                set: { if !$0 { health.recoveryInputs.errorMessage = nil } }
+            )) { Button("好的", role: .cancel) { health.recoveryInputs.errorMessage = nil } }
+            message: { Text(health.recoveryInputs.errorMessage ?? "") }
             .task {
                 if health.recoveryLoadedAt == nil { await health.loadRecovery() }
             }
