@@ -122,7 +122,7 @@ struct SleepView: View {
                         }
                         sleepShortfallTotals(report)
                     }
-                    Text("短缺 = 目标 − 实际睡眠；睡够目标不记负数；未核实的日子不计入短缺。")
+                    Text("短缺 = 目标 − 实际睡眠；睡够目标不记负数；未核实或数据异常的日子不计入短缺。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
             }
@@ -206,7 +206,21 @@ struct SleepView: View {
         return "\(total / 60) 小时 \(total % 60) 分钟"
     }
 
+    /// Build 31: an anomalous day shows its capped total with an explicit
+    /// "数据异常" marker; the raw pre-cap total stays on the day for
+    /// traceability but is not presented as real sleep.
+    private func sleepHistoryDayText(_ day: SleepHistoryDay) -> String {
+        guard day.hasRecord else { return "无记录" }
+        let text = "\(day.asleepMinutes / 60)小时\(day.asleepMinutes % 60)分钟"
+        return day.isAnomalous ? text + " · 数据异常" : text
+    }
+
     private func dayText(_ day: RecoveryLoadReport.Day) -> String {
+        // Build 31: an anomalous day is excluded from shortfall, never
+        // read as real sleep.
+        if day.isSleepAnomalous {
+            return "数据异常，不计入短缺"
+        }
         guard let minutes = day.sleepMinutes else {
             return day.latestSleepSampleEnd == nil ? "无记录" : "有记录，未核实"
         }
@@ -235,7 +249,7 @@ struct SleepView: View {
     }
 
     @ViewBuilder private var sleepHistorySection: some View {
-        SectionHeadline(title: "近 7 日睡眠时长", subtitle: "按醒来日期归组，缺失不补算；超过 24 小时的异常长记录只计窗口内部分；单日最多计 1440 分钟")
+        SectionHeadline(title: "近 7 日睡眠时长", subtitle: "按醒来日期归组，缺失不补算；超过 24 小时的异常长记录只计窗口内部分；单日最多计当日实际分钟数；数据异常的日子会标注出来")
         HealthCard {
             VStack(alignment: .leading, spacing: 14) {
                 if health.sleepHistoryFailed {
@@ -247,7 +261,7 @@ struct SleepView: View {
                     Chart(health.sleepHistory) { day in
                         BarMark(x: .value("日期", day.date),
                                 y: .value("睡眠分钟", day.asleepMinutes))
-                            .foregroundStyle(day.hasRecord ? HealthTheme.sleep : HealthTheme.muted.opacity(0.25))
+                            .foregroundStyle(day.isAnomalous ? HealthTheme.v3Risk : (day.hasRecord ? HealthTheme.sleep : HealthTheme.muted.opacity(0.25)))
                     }
                     .frame(height: 180)
                     .chartXAxis {
@@ -258,7 +272,7 @@ struct SleepView: View {
                     .accessibilityLabel("近 7 日每日睡眠时长")
                     ForEach(health.sleepHistory) { day in
                         LabeledContent(ChineseDateTime.day(day.date),
-                                       value: day.hasRecord ? "\(day.asleepMinutes / 60)小时\(day.asleepMinutes % 60)分钟" : "无记录")
+                                       value: sleepHistoryDayText(day))
                     }
                 }
                 Text("无记录的日子不代表当晚没睡，可能是未戴表、未授权或未记录；不跨缺失天数连线或补算。")
