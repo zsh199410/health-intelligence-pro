@@ -124,10 +124,10 @@ struct StressView: View {
 
     private var dataSourceText: String {
         if let loaded = loader.loadedAt {
-            return "来源：Apple 健康 · 更新于 \(loaded.formatted(.dateTime.hour().minute().locale(Locale(identifier: "zh_CN"))))"
+            return "来源：Apple 健康 · 更新于 \(ChineseDateTime.time(loaded))"
         }
         if let last = health.lastRefreshedAt {
-            return "来源：Apple 健康 · 更新于 \(last.formatted(.dateTime.hour().minute().locale(Locale(identifier: "zh_CN"))))"
+            return "来源：Apple 健康 · 更新于 \(ChineseDateTime.time(last))"
         }
         return "来源：Apple 健康"
     }

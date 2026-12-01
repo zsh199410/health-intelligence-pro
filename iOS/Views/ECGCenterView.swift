@@ -32,7 +32,7 @@ struct ECGCenterView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(record.classification).font(.headline)
-                                Text(record.recordedAt.formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_CN"))))
+                                Text(ChineseDateTime.full(record.recordedAt))
                                 if let source = record.source {
                                     Text(source).font(.footnote).foregroundStyle(.secondary)
                                 }

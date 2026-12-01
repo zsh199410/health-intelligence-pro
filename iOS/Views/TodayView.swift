@@ -336,7 +336,7 @@ struct TodayView: View {
 
         let sleepSupporting: String
         if let window = health.sleepWindow {
-            sleepSupporting = "\(window.lowerBound.formatted(.dateTime.hour().minute().locale(Locale(identifier: "zh_CN")))) – \(window.upperBound.formatted(.dateTime.hour().minute().locale(Locale(identifier: "zh_CN"))))"
+            sleepSupporting = "\(ChineseDateTime.time(window.lowerBound)) – \(ChineseDateTime.time(window.upperBound))"
         } else if sleepMinutes > 0, let sleep {
             sleepSupporting = "深睡 \(sleep.minutesByStage[.deep] ?? 0)分钟 · 快速眼动睡眠（REM） \(sleep.minutesByStage[.rem] ?? 0)分钟"
         } else {
