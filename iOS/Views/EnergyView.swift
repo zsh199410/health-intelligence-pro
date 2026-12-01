@@ -21,13 +21,17 @@ struct EnergyView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("精力与疲劳，是你自己的记录")
                         .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
-                    if health.recoveryFailed {
-                        EmptyHealthState(title: "能量记录读取失败", detail: "请解锁设备后下拉刷新。", symbol: "exclamationmark.triangle")
-                    } else if let journal = health.recoveryJournal {
+                    if let journal = health.recoveryJournal {
                         ratingSection
                         weekSection(journal)
                         associationsSection(journal)
                         clearAllSection
+                    } else if health.recoveryFailed {
+                        // Build 31 (GPT 14:32 分诊)：评分入口不依赖 HealthKit 历史数据。
+                        // journal 加载失败时仍可自评（自评只走本机 store）；失败提示保留，
+                        // 说明周记录与关联缺失；绝不恢复条件跳过。
+                        ratingSection
+                        EmptyHealthState(title: "能量记录读取失败", detail: "请解锁设备后下拉刷新。", symbol: "exclamationmark.triangle")
                     } else {
                         ProgressView("正在读取能量记录")
                     }
