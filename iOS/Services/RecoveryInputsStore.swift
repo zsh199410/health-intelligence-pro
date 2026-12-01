@@ -81,6 +81,24 @@ final class RecoveryInputsStore: ObservableObject {
         var verifiedSleepDays: Set<String> = []
         var verifiedActivityDays: Set<String> = []
 
+        // Build 30: a custom init(from:) suppresses the synthesized
+        // memberwise initializer, so `Saved()` needs an explicit init
+        // (this was the #308 build failure: "missing argument for
+        // parameter 'from' in call" at `@Published var saved = Saved()`).
+        init(sleepTargetMinutes: Double? = nil,
+             energyRatings: [String: Rating] = [:],
+             fatigueRatings: [String: Rating] = [:],
+             workoutExertion: [String: WorkoutExertionRating] = [:],
+             verifiedSleepDays: Set<String> = [],
+             verifiedActivityDays: Set<String> = []) {
+            self.sleepTargetMinutes = sleepTargetMinutes
+            self.energyRatings = energyRatings
+            self.fatigueRatings = fatigueRatings
+            self.workoutExertion = workoutExertion
+            self.verifiedSleepDays = verifiedSleepDays
+            self.verifiedActivityDays = verifiedActivityDays
+        }
+
         // Build 30: explicit decode so files saved before a key existed
         // (e.g. pre-Build-28 verification sets, pre-Build-30 workout
         // timestamps) still decode with safe defaults.
