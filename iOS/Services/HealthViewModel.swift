@@ -13,6 +13,12 @@ final class HealthViewModel: ObservableObject {
     /// The window (in days) the stored `trends` points were actually loaded
     /// for, per metric. A failed reload for another window leaves this unchanged.
     @Published private(set) var trendWindowDays: [String: Int] = [:]
+    /// Metric IDs with a `loadTrend` request currently in flight.
+    @Published private(set) var trendLoadingMetricIDs: Set<String> = []
+    /// In-flight `loadTrend` generations per metric. A response that arrives
+    /// after a newer request started is discarded, so switching the range
+    /// cannot paint the old window's points as the new one.
+    private var trendLoadGenerations: [String: Int] = [:]
     @Published private(set) var sleep: SleepSummary?
     @Published private(set) var sleepSegments: [SleepInterval] = []
     /// Daily sleep totals for the past 7 calendar days, grouped by wake date.
@@ -151,12 +157,23 @@ final class HealthViewModel: ObservableObject {
         try await repository.ecgWaveform(id: id)
     }
 
+    /// Build 30: a newer request supersedes an older one. The older
+    /// response is discarded when it arrives, and it leaves the loading
+    /// flag to the request that is still in flight.
     func loadTrend(for metric: HealthMetric, days: Int = 30) async {
+        let generation = (trendLoadGenerations[metric.id] ?? 0) + 1
+        trendLoadGenerations[metric.id] = generation
+        trendLoadingMetricIDs.insert(metric.id)
         do {
-            trends[metric.id] = try await repository.trend(metric, days: days)
+            let points = try await repository.trend(metric, days: days)
+            guard trendLoadGenerations[metric.id] == generation else { return }
+            trendLoadingMetricIDs.remove(metric.id)
+            trends[metric.id] = points
             trendWindowDays[metric.id] = days
             trendFailedMetricIDs.remove(metric.id)
         } catch {
+            guard trendLoadGenerations[metric.id] == generation else { return }
+            trendLoadingMetricIDs.remove(metric.id)
             // Keep the previously loaded points and their window: the view
             // marks them as stale instead of presenting them as the new window.
             trendFailedMetricIDs.insert(metric.id)
