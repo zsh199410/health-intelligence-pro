@@ -57,11 +57,15 @@ final class RecoveryRecordStoreTests: XCTestCase {
     }
 
     func testGenerationIncrementsPerSave() {
-        _ = store.save(ratedState())
-        let second = store.save(ratedState())
+        // One shared instance: ratedState() mints a fresh workout UUID on
+        // every call, so a freshly built expectation can never equal the
+        // saved state. Save and expect the same instance.
+        let state = ratedState()
+        _ = store.save(state)
+        let second = store.save(state)
         XCTAssertEqual(second.generation, 2)
         var reloaded = RecoveryRecordStore(directory: directory)
-        XCTAssertEqual(reloaded.load(), .loaded(state: ratedState().withGeneration(2), generation: 2))
+        XCTAssertEqual(reloaded.load(), .loaded(state: state.withGeneration(2), generation: 2))
     }
 
     func testLegacyFileLoadsAsGenerationZeroAndFirstSaveStampsOne() throws {
@@ -114,13 +118,19 @@ final class RecoveryRecordStoreTests: XCTestCase {
     }
 
     func testRestartLoadsSameState() {
-        _ = store.save(ratedState())
+        // Same shared-instance rule as testGenerationIncrementsPerSave:
+        // a fresh ratedState() carries a different workout UUID.
+        let state = ratedState()
+        _ = store.save(state)
         var restarted = RecoveryRecordStore(directory: directory)
-        XCTAssertEqual(restarted.load(), .loaded(state: ratedState().withGeneration(1), generation: 1))
+        XCTAssertEqual(restarted.load(), .loaded(state: state.withGeneration(1), generation: 1))
     }
 
     func testSaveFailsExplicitlyInReadOnlyDirectory() throws {
-        _ = store.save(ratedState())
+        // Same shared-instance rule: the reload expectation must be the
+        // state that was actually saved, not a freshly minted one.
+        let state = ratedState()
+        _ = store.save(state)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
         var changed = ratedState()
@@ -131,7 +141,7 @@ final class RecoveryRecordStoreTests: XCTestCase {
 
         // The previously saved state is still on disk, unchanged.
         var reloaded = RecoveryRecordStore(directory: directory)
-        XCTAssertEqual(reloaded.load(), .loaded(state: ratedState().withGeneration(1), generation: 1))
+        XCTAssertEqual(reloaded.load(), .loaded(state: state.withGeneration(1), generation: 1))
     }
 
     func testBackupRefreshFailureIsReportedWhileMainSaveStands() {
