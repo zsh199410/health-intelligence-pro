@@ -76,6 +76,10 @@ struct TodayView: View {
                     trainingLoadPageHookUsed = true
                     showTrainingLoadPageForScreenshots = true
                 }
+                // Build 32 task ① (G-1-1): the Today sleep card shows the
+                // sleep goal + shortfall from the recovery report, so load
+                // it here the same way the recovery pages do.
+                if health.recoveryLoadedAt == nil { await health.loadRecovery() }
                 if health.lastRefreshedAt == nil && UserDefaults.standard.bool(forKey: "onboardingComplete") {
                     await health.refresh()
                 }
@@ -299,6 +303,34 @@ struct TodayView: View {
         return "\(sleep.totalAsleepMinutes / 60)小时 \(sleep.totalAsleepMinutes % 60)分钟"
     }
 
+    /// Build 32 task ① (G-1-1): sleep goal + shortfall on the Today sleep
+    /// card, same口径 as SleepView's goal section (RecoveryLoadReport,
+    /// verified days only, anomalous days excluded, never fabricated).
+    /// The report's most recent day is the night ending at noon yesterday
+    /// (completed-day report), so its date is shown explicitly: this is
+    /// never last night's shortfall. No target set → no line. Report not
+    /// loaded yet → target only, no shortfall claim.
+    private var sleepGoalLine: String? {
+        guard let target = health.recoveryInputs.sleepTargetMinutes else { return nil }
+        let targetText = "目标 \(sleepTargetHoursText(target))"
+        guard let day = health.recoveryReport?.days.last else { return targetText }
+        let dateText = day.date.formatted(sleepGoalDayStyle)
+        if day.isSleepAnomalous { return "\(targetText) · \(dateText)数据异常" }
+        guard let shortfall = day.shortfallMinutes else { return "\(targetText) · \(dateText)短缺未知" }
+        if shortfall > 0 { return "\(targetText) · \(dateText)短缺 \(shortfall) 分钟" }
+        return "\(targetText) · \(dateText)已达标"
+    }
+
+    private var sleepGoalDayStyle: Date.FormatStyle {
+        .dateTime.month().day().weekday(.abbreviated).locale(Locale(identifier: "zh_CN"))
+    }
+
+
+    private func sleepTargetHoursText(_ minutes: Double) -> String {
+        let total = Int(minutes)
+        if total % 60 == 0 { return "\(total / 60) 小时" }
+        return "\(total / 60) 小时 \(total % 60) 分钟"
+    }
     private func freshness(of recordedAt: Date?) -> (String, Color) {
         guard let recordedAt else { return ("暂无记录", HealthTheme.v3Muted) }
         switch FreshnessEvaluator.evaluate(recordedAt: recordedAt, now: .now, acceptableAge: 24 * 3600) {
@@ -358,6 +390,7 @@ struct TodayView: View {
             primaryValue: sleepDurationText, primaryUnit: "",
             supportingLine: sleepSupporting,
             levelLine: sleepLevel.0, levelColor: sleepLevel.1,
+            goalLine: sleepGoalLine,
             presentCount: sleepPresent, totalCount: 1
         )
 
