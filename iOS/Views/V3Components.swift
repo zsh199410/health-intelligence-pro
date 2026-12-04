@@ -108,7 +108,10 @@ struct TodayModule: Identifiable {
     let levelColor: Color
     /// Optional extra line, e.g. the sleep goal + shortfall on the Today
     /// sleep card (Build 32 task ①, G-1-1). Nil for other modules.
-    let goalLine: String? = nil
+    /// Must be `var`: SE-0242 excludes a `let` with a default value from
+    /// the memberwise initializer, so `goalLine:` would be rejected as an
+    /// extra argument (CI #324).
+    var goalLine: String? =  nil
     let presentCount: Int
     let totalCount: Int
     var coverage: Double {
