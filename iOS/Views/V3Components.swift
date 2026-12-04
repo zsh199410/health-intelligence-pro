@@ -106,6 +106,9 @@ struct TodayModule: Identifiable {
     /// e.g. "近期记录 · 2/2 项指标" / "部分记录 · 1/2 项指标" / "暂无记录".
     let levelLine: String
     let levelColor: Color
+    /// Optional extra line, e.g. the sleep goal + shortfall on the Today
+    /// sleep card (Build 32 task ①, G-1-1). Nil for other modules.
+    let goalLine: String? = nil
     let presentCount: Int
     let totalCount: Int
     var coverage: Double {
@@ -200,6 +203,13 @@ struct ModuleCardContent: View {
                         .foregroundStyle(HealthTheme.v3Muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
+                }
+                if let goalLine = module.goalLine, goalLine.isEmpty == false {
+                    Text(goalLine)
+                                            .font(HealthTheme.v3AuxFont)
+                                            .foregroundStyle(HealthTheme.v3Muted)
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.8)
                 }
                 Text(module.levelLine)
                     .font(HealthTheme.v3AuxFont)
