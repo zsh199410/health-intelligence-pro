@@ -57,13 +57,17 @@ final class ScreenshotsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["读懂身体的每一天"].waitForExistence(timeout: 10))
         // The sleep module sits below the vitals section; scroll it
         // into view. Modules are a plain VStack (not lazy), so the
-        // goal line is in the tree once the page is built.
+        // goal line is in the tree once the page is built — `exists`
+        // is true before any scrolling and must not end the loop.
+        // Scroll until the line is actually hittable (inside the
+        // visible scroll area, clear of the tab bar), then assert
+        // visibility, not mere existence, before capturing.
         let goalLine = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '短缺 12 分钟'")).firstMatch
         for _ in 0..<8 {
-            if goalLine.exists { break }
+            if goalLine.isHittable { break }
             app.swipeUp()
         }
-        XCTAssertTrue(goalLine.waitForExistence(timeout: 10), "today sleep card goal line missing")
+        XCTAssertTrue(goalLine.isHittable, "today sleep card goal line not visible")
     }
 
     func testPPGIdleScreenshot() {
