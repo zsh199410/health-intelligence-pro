@@ -34,6 +34,38 @@ final class ScreenshotsTests: XCTestCase {
         captureAllPages(prefix: "large-text")
     }
 
+    /// Build 32 task ① (GPT review of PR #36): the Today sleep card
+    /// goal line, rendered from the screenshot fixture (last night
+    /// 468 of a 480 target -> "短缺 12 分钟"). The fixture only proves
+    /// layout in the simulator, never real-device evidence.
+    func testTodaySleepCardGoalLine() {
+        launch(light: true, largeText: false, extraArguments: ["-todaySleepFixtureForScreenshots"])
+        assertTodaySleepGoalLine()
+        capture("today-sleep-card", prefix: "light")
+    }
+
+    func testTodaySleepCardGoalLineLargeText() {
+        launch(light: true, largeText: true, extraArguments: ["-todaySleepFixtureForScreenshots"])
+        assertTodaySleepGoalLine()
+        capture("today-sleep-card", prefix: "large-text")
+    }
+
+    private func assertTodaySleepGoalLine() {
+        let skip = app.buttons["跳过"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
+        XCTAssertTrue(app.staticTexts["读懂身体的每一天"].waitForExistence(timeout: 10))
+        // The sleep module sits below the vitals section; scroll it
+        // into view. Modules are a plain VStack (not lazy), so the
+        // goal line is in the tree once the page is built.
+        let goalLine = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '短缺 12 分钟'")).firstMatch
+        for _ in 0..<8 {
+            if goalLine.exists { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(goalLine.waitForExistence(timeout: 10), "today sleep card goal line missing")
+    }
+
     func testPPGIdleScreenshot() {
         launch(light: true, largeText: false)
         let skip = app.buttons["跳过"]
