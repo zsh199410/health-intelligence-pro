@@ -170,6 +170,7 @@ struct StatusRing: View {
 /// (Sleep tab switch); the content is identical either way.
 struct ModuleCardContent: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     let module: TodayModule
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
@@ -211,7 +212,12 @@ struct ModuleCardContent: View {
                     Text(goalLine)
                                             .font(HealthTheme.v3AuxFont)
                                             .foregroundStyle(HealthTheme.v3Muted)
-                                            .lineLimit(1)
+                                            // Build 32 task ① (GPT review of PR #36):
+                                            // at accessibility sizes the goal line
+                                            // wraps to two lines instead of
+                                            // truncating, so the full shortfall
+                                            // text stays readable.
+                                            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                                             .minimumScaleFactor(0.8)
                 }
                 Text(module.levelLine)
