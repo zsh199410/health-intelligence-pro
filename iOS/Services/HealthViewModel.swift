@@ -73,6 +73,21 @@ final class HealthViewModel: ObservableObject {
     var isHealthAvailable: Bool { repository.isAvailable }
     var insights: [HealthInsight] { InsightEngine.insights(readings: readings, sleep: sleep) }
 
+    /// Forwards `recoveryInputs` changes (sleep target, verified days)
+    /// so views observing this model re-render when the user edits a
+    /// target in Settings (Build 32 task ①, GPT review of PR #36).
+    /// Without this, `TodayView.sleepGoalLine` would keep showing the
+    /// old target until the next full refresh.
+    private var cancellables = Set<AnyCancellable>()
+
+    init() {
+        recoveryInputs.objectWillChange
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.objectWillChange.send() }
+            }
+            .store(in: &cancellables)
+    }
+
     /// True only when this invocation completed the HealthKit authorization request.
     /// This does not indicate which read permissions the user granted.
     @discardableResult
