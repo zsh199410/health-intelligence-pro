@@ -17,17 +17,24 @@ struct TodayView: View {
 
     private let primary = ["restingHeartRate", "hrv", "oxygenSaturation", "respiratoryRate"]
 
-    /// Screenshot-only fixture (Build 32 task ①, GPT review of PR #36):
-    /// when the UI test launches with `-todaySleepFixtureForScreenshots`,
-    /// the Today sleep card renders one fixed, verified last night
-    /// (23:12 → 07:00, 468 minutes: deep 96 / REM 108 / core 264)
-    /// against the 480-minute target, so the goal line and its
-    /// large-text layout can be asserted in the simulator, which has no
-    /// HealthKit data. The fixture never writes the store, never touches
-    /// HealthKit and never reaches production (the launch argument is
-    /// only set by the UI test).
+    /// Screenshot-only fixture (Build 32 task ①, GPT review of PR #36,
+    /// comment 7456249887): when the UI test launches with
+    /// `-todaySleepFixtureForScreenshots`, the Today sleep card renders
+    /// one fixed, verified last night (23:12 → 07:00, 468 minutes:
+    /// deep 96 / REM 108 / core 264) against the 480-minute target, so
+    /// the goal line and its large-text layout can be asserted in the
+    /// simulator, which has no HealthKit data. The fixture never writes
+    /// the store and never touches HealthKit. It is compiled out of
+    /// Release builds entirely (#if DEBUG below): in Release the launch
+    /// argument is ignored and no fixed value can ever be displayed.
+    /// A launch-argument check alone is not enough — Release must not
+    /// be able to show the fixed 468/480 numbers under any argument.
     private var todaySleepFixtureActive: Bool {
-        ProcessInfo.processInfo.arguments.contains("-todaySleepFixtureForScreenshots")
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-todaySleepFixtureForScreenshots")
+        #else
+        return false
+        #endif
     }
     private var fixtureWakeDate: Date {
         Calendar.current.startOfDay(for: Date())
@@ -388,7 +395,13 @@ struct TodayView: View {
     /// target + date with "短缺未知" / "数据异常", never a fabricated
     /// number. No session at all → target only.
     private var sleepGoalLine: String? {
-        guard let target = displaySleepTargetMinutes else { return nil }
+        // Validate before any Int conversion: sleepTargetHoursText calls
+        // Int(minutes), which traps on NaN / ±Inf / out-of-range input.
+        // evaluate() guards the same range, but it runs after the text
+        // is built, so an invalid stored target would crash first.
+        // Invalid target -> no line, exactly like no target set.
+        guard let target = displaySleepTargetMinutes, target.isFinite,
+              target > 0, target <= 1440 else { return nil }
         let targetText = "目标 \(sleepTargetHoursText(target))"
         guard let wakeDate = displaySleepWakeDate else { return targetText }
         let dateText = wakeDate.formatted(sleepGoalDayStyle)
@@ -418,7 +431,12 @@ struct TodayView: View {
 
 
     private func sleepTargetHoursText(_ minutes: Double) -> String {
-        let total = Int(minutes)
+        // Callers pass a validated target (finite, 0...1440). Round the
+        // same way LastNightSleepShortfall.evaluate does (rounded(),
+        // nearest-or-away) so the displayed target and the shortfall
+        // math never disagree (e.g. 479.6 shows "8 小时" and evaluates
+        // against 480); plain Int() truncation would show 479.
+        let total = Int(minutes.rounded())
         if total % 60 == 0 { return "\(total / 60) 小时" }
         return "\(total / 60) 小时 \(total % 60) 分钟"
     }
