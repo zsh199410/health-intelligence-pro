@@ -17,6 +17,69 @@ struct TodayView: View {
 
     private let primary = ["restingHeartRate", "hrv", "oxygenSaturation", "respiratoryRate"]
 
+    /// Screenshot-only fixture (Build 32 task ①, GPT review of PR #36,
+    /// comment 7456249887): when the UI test launches with
+    /// `-todaySleepFixtureForScreenshots`, the Today sleep card renders
+    /// one fixed, verified last night (23:12 → 07:00, 468 minutes:
+    /// deep 96 / REM 108 / core 264) against the 480-minute target, so
+    /// the goal line and its large-text layout can be asserted in the
+    /// simulator, which has no HealthKit data. The fixture never writes
+    /// the store and never touches HealthKit. It is compiled out of
+    /// Release builds entirely (#if DEBUG below): in Release the launch
+    /// argument is ignored and no fixed value can ever be displayed.
+    /// A launch-argument check alone is not enough — Release must not
+    /// be able to show the fixed 468/480 numbers under any argument.
+    private var todaySleepFixtureActive: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-todaySleepFixtureForScreenshots")
+        #else
+        return false
+        #endif
+    }
+    private var fixtureWakeDate: Date {
+        Calendar.current.startOfDay(for: Date())
+    }
+    private var fixtureSleepWindow: ClosedRange<Date> {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let wake = calendar.date(byAdding: .hour, value: 7, to: today)!
+        let bedtime = calendar.date(byAdding: .minute, value: -48, to: today)!
+        return bedtime...wake
+    }
+    private var fixtureSleep: SleepSummary {
+        SleepSummary(minutesByStage: [.deep: 96, .rem: 108, .core: 264],
+                     totalAsleepMinutes: 468, minutesAwake: 0)
+    }
+    private var fixtureHistoryDay: SleepHistoryDay {
+        SleepHistoryDay(date: fixtureWakeDate, asleepMinutes: 468)
+    }
+
+    /// Fixture-aware accessors for the Today sleep card. In production
+    /// these are exactly the HealthViewModel values; under the
+    /// screenshot fixture they are the fixed last night above.
+    private var displaySleep: SleepSummary? {
+        todaySleepFixtureActive ? fixtureSleep : health.sleep
+    }
+    private var displaySleepWindow: ClosedRange<Date>? {
+        todaySleepFixtureActive ? fixtureSleepWindow : health.sleepWindow
+    }
+    private var displaySleepWakeDate: Date? {
+        displaySleepWindow.map { Calendar.current.startOfDay(for: $0.upperBound) }
+    }
+    private var displaySleepHistory: [SleepHistoryDay] {
+        todaySleepFixtureActive ? [fixtureHistoryDay] : health.sleepHistory
+    }
+    private var displaySleepTargetMinutes: Double? {
+        todaySleepFixtureActive ? 480 : health.recoveryInputs.sleepTargetMinutes
+    }
+    private func displayIsSleepVerified(on date: Date) -> Bool {
+        todaySleepFixtureActive ? true : health.recoveryInputs.isSleepVerified(on: date)
+    }
+    private var displayHasNoData: Bool {
+        if todaySleepFixtureActive { return false }
+        return hasNoData
+    }
+
     private var resolvedColorScheme: ColorScheme? {
         ThemeResolver.resolvedColorScheme(preference: themePreference)
     }
@@ -33,7 +96,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero }
+                    if !displayHasNoData { hero }
                     stateContent
                     footer
                 }
@@ -76,6 +139,29 @@ struct TodayView: View {
                     trainingLoadPageHookUsed = true
                     showTrainingLoadPageForScreenshots = true
                 }
+                // Build 32 task ① (G-1-1, GPT review of PR #36): the
+                // Today sleep card's shortfall comes from the verified
+                // last-night session, so the history it is checked
+                // against must be today's. `.task` runs once per
+                // appearance, so a `recoveryLoadedAt` from yesterday
+                // must not block a fresh load today. A failed load
+                // leaves the old values in place and retries next time
+                // the view appears, same as the recovery load below.
+                // The two loads run in parallel; `refresh()` follows.
+                let needsRecovery = health.recoveryLoadedAt == nil
+                    || Calendar.current.isDateInToday(health.recoveryLoadedAt!) == false
+                let needsHistory = health.sleepHistory.isEmpty
+                    || health.sleepHistory.last.map { Calendar.current.isDateInToday($0.date) } != true
+                if needsRecovery, needsHistory {
+                    async let recoveryLoad: Void = health.loadRecovery()
+                    async let historyLoad: Void = health.loadSleepHistory()
+                    await recoveryLoad
+                    await historyLoad
+                } else if needsRecovery {
+                    await health.loadRecovery()
+                } else if needsHistory {
+                    await health.loadSleepHistory()
+                }
                 if health.lastRefreshedAt == nil && UserDefaults.standard.bool(forKey: "onboardingComplete") {
                     await health.refresh()
                 }
@@ -108,7 +194,7 @@ struct TodayView: View {
                         .font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
                     let status = freshness(of: sample.recordedAt)
                     Text(status.0).font(.footnote.weight(.semibold)).foregroundStyle(status.1)
-                } else if let window = health.sleepWindow, health.sleep != nil {
+                } else if let window = displaySleepWindow, displaySleep != nil {
                     Label("最近一次睡眠", systemImage: "moon.zzz.fill")
                         .font(.headline).foregroundStyle(HealthTheme.v3SleepText)
                     Text(sleepDurationText).font(.largeTitle.bold()).monospacedDigit()
@@ -135,16 +221,16 @@ struct TodayView: View {
 
     @ViewBuilder
     private var stateContent: some View {
-        if health.isLoading && hasNoData {
+        if health.isLoading && displayHasNoData {
             V3LoadingView()
-        } else if hasNoData && !health.hasRequestedAccess && health.failedMetricIDs.isEmpty {
+        } else if displayHasNoData && !health.hasRequestedAccess && health.failedMetricIDs.isEmpty {
             permissionCard
-        } else if hasNoData && health.failedMetricIDs.isEmpty {
+        } else if displayHasNoData && health.failedMetricIDs.isEmpty {
             V3EmptyStateView(
                 title: "暂无健康记录",
                 detail: "授权后将显示真实记录。没有记录时不会填充模拟健康数据。"
             )
-        } else if hasNoData {
+        } else if displayHasNoData {
             V3EmptyStateView(
                 title: "健康数据读取失败",
                 detail: "本次未能读取任何指标，请检查授权后下拉刷新重试。",
@@ -295,10 +381,65 @@ struct TodayView: View {
     private var modulesWithData: Int { modules.filter { $0.presentCount > 0 }.count }
 
     private var sleepDurationText: String {
-        guard let sleep = health.sleep, sleep.totalAsleepMinutes > 0 else { return "—" }
+        guard let sleep = displaySleep, sleep.totalAsleepMinutes > 0 else { return "—" }
         return "\(sleep.totalAsleepMinutes / 60)小时 \(sleep.totalAsleepMinutes % 60)分钟"
     }
 
+    /// Build 32 task ① (G-1-1, GPT review of PR #36): sleep goal +
+    /// shortfall on the Today sleep card, computed independently from
+    /// the same verified last-night session the card's main figure
+    /// comes from — never from the seven-day recovery report, whose
+    /// most recent day is the night before last. The shortfall is an
+    /// Int, so it never prints as "42.0 分钟". No target set → no line.
+    /// Report not loaded / night not verified / night anomalous →
+    /// target + date with "短缺未知" / "数据异常", never a fabricated
+    /// number. No session at all → target only.
+    private var sleepGoalLine: String? {
+        // Validate before any Int conversion: sleepTargetHoursText calls
+        // Int(minutes), which traps on NaN / ±Inf / out-of-range input.
+        // evaluate() guards the same range, but it runs after the text
+        // is built, so an invalid stored target would crash first.
+        // Invalid target -> no line, exactly like no target set.
+        guard let target = displaySleepTargetMinutes, target.isFinite,
+              target > 0, target <= 1440 else { return nil }
+        let targetText = "目标 \(sleepTargetHoursText(target))"
+        guard let wakeDate = displaySleepWakeDate else { return targetText }
+        let dateText = wakeDate.formatted(sleepGoalDayStyle)
+        switch LastNightSleepShortfall.evaluate(
+            targetMinutes: target,
+            sessionMinutes: displaySleep?.totalAsleepMinutes,
+            wakeDate: wakeDate,
+            history: displaySleepHistory,
+            verified: displayIsSleepVerified(on: wakeDate)
+        ) {
+        case .shortfall(let minutes, _):
+            return "\(targetText) · \(dateText)短缺 \(minutes) 分钟"
+        case .reachedTarget:
+            return "\(targetText) · \(dateText)已达标"
+        case .refused(.anomalous):
+            return "\(targetText) · \(dateText)数据异常"
+        case .refused:
+            return "\(targetText) · \(dateText)短缺未知"
+        case .none:
+            return targetText
+        }
+    }
+
+    private var sleepGoalDayStyle: Date.FormatStyle {
+        .dateTime.month().day().weekday(.abbreviated).locale(Locale(identifier: "zh_CN"))
+    }
+
+
+    private func sleepTargetHoursText(_ minutes: Double) -> String {
+        // Callers pass a validated target (finite, 0...1440). Round the
+        // same way LastNightSleepShortfall.evaluate does (rounded(),
+        // nearest-or-away) so the displayed target and the shortfall
+        // math never disagree (e.g. 479.6 shows "8 小时" and evaluates
+        // against 480); plain Int() truncation would show 479.
+        let total = Int(minutes.rounded())
+        if total % 60 == 0 { return "\(total / 60) 小时" }
+        return "\(total / 60) 小时 \(total % 60) 分钟"
+    }
     private func freshness(of recordedAt: Date?) -> (String, Color) {
         guard let recordedAt else { return ("暂无记录", HealthTheme.v3Muted) }
         switch FreshnessEvaluator.evaluate(recordedAt: recordedAt, now: .now, acceptableAge: 24 * 3600) {
@@ -330,12 +471,12 @@ struct TodayView: View {
 
     private var modules: [TodayModule] {
         let readings = health.readings
-        let sleep = health.sleep
+        let sleep = displaySleep
         let sleepMinutes = sleep?.totalAsleepMinutes ?? 0
         let sleepPresent = sleepMinutes > 0 ? 1 : 0
 
         let sleepSupporting: String
-        if let window = health.sleepWindow {
+        if let window = displaySleepWindow {
             sleepSupporting = "\(ChineseDateTime.time(window.lowerBound)) – \(ChineseDateTime.time(window.upperBound))"
         } else if sleepMinutes > 0, let sleep {
             sleepSupporting = "深睡 \(sleep.minutesByStage[.deep] ?? 0)分钟 · 快速眼动睡眠（REM） \(sleep.minutesByStage[.rem] ?? 0)分钟"
@@ -345,7 +486,7 @@ struct TodayView: View {
         let sleepLevel: (String, Color)
         if sleepPresent == 0 {
             sleepLevel = ("暂无记录", HealthTheme.v3Muted)
-        } else if let window = health.sleepWindow {
+        } else if let window = displaySleepWindow {
             let (fresh, color) = freshness(of: window.upperBound)
             sleepLevel = ("\(fresh) · 1/1 项指标", color)
         } else {
@@ -358,6 +499,7 @@ struct TodayView: View {
             primaryValue: sleepDurationText, primaryUnit: "",
             supportingLine: sleepSupporting,
             levelLine: sleepLevel.0, levelColor: sleepLevel.1,
+            goalLine: sleepGoalLine,
             presentCount: sleepPresent, totalCount: 1
         )
 

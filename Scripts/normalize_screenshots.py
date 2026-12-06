@@ -9,9 +9,10 @@ which carries the test's attachment name, e.g.
     light-today_0_DA4F592B-F8B8-....png
 This script copies (never moves, never deletes the source) each
 screenshot attachment whose human-readable name strictly matches
-    ^(light|dark|large-text)-(welcome|today|settings|sleep|heart|records|report)_
+    ^(light|dark|large-text)-(welcome|today|settings|sleep|heart|records|report|ppg-idle|today-sleep-card)_
 to the standard name <mode>-<page>.png in the same directory, then
-strictly verifies the result: all 21 files present, each decodes as a
+strictly verifies the result: all 23 files present (21 standard +
+light/large-text today-sleep-card fixture shots), each decodes as a
 PNG, each has the expected iPhone 17 Pro size (1206x2622). Duplicates,
 missing files, corrupt PNGs, unexpected names or wrong sizes all fail
 loudly. The original xcresult and the export manifest are kept as
@@ -19,7 +20,7 @@ evidence; nothing is deleted.
 
 Usage: normalize_screenshots.py <screenshots dir> [--with-ppg]
 With --with-ppg the separately named light-ppg-idle screenshot is required too.
-Exit 0 only when all 21 normalized files exist and verify.
+Exit 0 only when all 23 normalized files exist and verify (24 with --with-ppg).
 """
 import json
 import os
@@ -31,12 +32,17 @@ import zlib
 
 NAME_RE = re.compile(
     r"^(light|dark|large-text)-"
-    r"(welcome|today|settings|sleep|heart|records|report|ppg-idle)_"
+    r"(welcome|today|settings|sleep|heart|records|report|ppg-idle|today-sleep-card)_"
 )
 EXPECTED = {
     (mode, page)
     for mode in ("light", "dark", "large-text")
     for page in ("welcome", "today", "settings", "sleep", "heart", "records", "report")
+} | {
+    # Build 32 task ① fixture shots: the Today sleep card goal line
+    # (simulator-only fixture, light + large-text).
+    ("light", "today-sleep-card"),
+    ("large-text", "today-sleep-card"),
 }
 EXPECTED_SIZE = (1206, 2622)  # iPhone 17 Pro full screen
 
