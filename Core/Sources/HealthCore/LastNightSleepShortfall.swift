@@ -39,7 +39,9 @@ public enum LastNightSleepShortfall {
     ///     shown at all — returns nil.
     ///   - sessionMinutes: last night's session total asleep minutes
     ///     (`SleepSummary.totalAsleepMinutes`, the same value the card
-    ///     shows as its main figure).
+    ///     shows as its main figure). Must be 1...1440: one night cannot
+    ///     hold more than 24 hours asleep, so anything above 1440 is
+    ///     refused as anomalous rather than trusted.
     ///   - wakeDate: start of the day the night ended on (start of day
     ///     of `sleepWindow.upperBound`).
     ///   - history: daily sleep totals grouped by wake date.
@@ -57,6 +59,7 @@ public enum LastNightSleepShortfall {
               targetMinutes > 0, targetMinutes <= 1440 else { return nil }
         guard let sessionMinutes, sessionMinutes > 0,
               let wakeDate else { return .refused(.noSession) }
+        guard sessionMinutes <= 1440 else { return .refused(.anomalous) }
         guard let day = history.first(where: { calendar.isDate($0.date, inSameDayAs: wakeDate) }),
               day.hasRecord else { return .refused(.noRecord) }
         guard day.isAnomalous == false else { return .refused(.anomalous) }
