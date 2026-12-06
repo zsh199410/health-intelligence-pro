@@ -114,4 +114,41 @@ final class LastNightSleepShortfallTests: XCTestCase {
         XCTAssertNil(evaluate(target: 0))
         XCTAssertNil(evaluate(target: .infinity))
     }
+
+    func testInvalidTargetsReturnNil() {
+        // GPT review of PR #36, comment 7456249887 (P0-2): a stored
+        // target must never reach Int() unvalidated — NaN / ±Inf /
+        // negative / over-1440 targets show no line instead of trapping.
+        XCTAssertNil(evaluate(target: -60))
+        XCTAssertNil(evaluate(target: .nan))
+        XCTAssertNil(evaluate(target: -.infinity))
+        XCTAssertNil(evaluate(target: 1441))
+        XCTAssertNil(evaluate(target: 100_000))
+    }
+
+    func testFractionalTargetRoundsLikeDisplay() {
+        // evaluate() rounds the target (nearest-or-away), and
+        // sleepTargetHoursText displays the same rounded value, so the
+        // shown target and the shortfall math agree.
+        XCTAssertEqual(evaluate(target: 479.5, session: 468),
+                       .shortfall(minutes: 12, date: calendar.startOfDay(for: instant(0, 0))))
+        XCTAssertEqual(evaluate(target: 479.4, session: 468),
+                       .shortfall(minutes: 11, date: calendar.startOfDay(for: instant(0, 0))))
+    }
+
+    func testSessionOverOneDayRefuses() {
+        // One night cannot hold more than 24 hours asleep.
+        XCTAssertEqual(evaluate(session: 1441),
+                       .refused(.anomalous))
+        XCTAssertEqual(evaluate(session: 100_000),
+                       .refused(.anomalous))
+        // Exactly 1440 is the boundary: a full day asleep reaches a
+        // 1440 target.
+        XCTAssertEqual(evaluate(target: 1440, session: 1440),
+                       .reachedTarget(date: calendar.startOfDay(for: instant(0, 0))))
+    }
+
+    func testNegativeSessionRefuses() {
+        XCTAssertEqual(evaluate(session: -5), .refused(.noSession))
+    }
 }
