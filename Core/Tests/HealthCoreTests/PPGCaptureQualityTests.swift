@@ -75,4 +75,20 @@ final class PPGCaptureQualityTests: XCTestCase {
             XCTAssertEqual(PPGCaptureQuality.assess(frames() + [invalid]), .invalidFrame)
         }
     }
+
+    func testDiagnosticsSummaryAndReasonCodes() throws {
+        let input = frames().map { frame in
+            PPGCameraFrame(timestamp: frame.timestamp, redLevel: frame.redLevel,
+                           clippedFraction: 0.02, greenLevel: 0.3, blueLevel: 0.2,
+                           contact: true)
+        }
+        let summary = try XCTUnwrap(PPGCaptureQuality.diagnostics(input))
+        XCTAssertEqual(summary.frameCount, input.count)
+        XCTAssertEqual(summary.contactFraction, 1, accuracy: 0.001)
+        XCTAssertEqual(summary.meanGreen, 0.3, accuracy: 0.001)
+        XCTAssertEqual(summary.meanClippedFraction, 0.02, accuracy: 0.001)
+        XCTAssertEqual(PPGCaptureQuality.Result.readyForAnalysis.code, "Q-OK")
+        XCTAssertEqual(PPGCaptureQuality.Result.excessiveClipping.code, "Q-CLIP")
+        XCTAssertNil(PPGCaptureQuality.diagnostics([]))
+    }
 }
