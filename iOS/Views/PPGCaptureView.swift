@@ -15,7 +15,7 @@ struct PPGCaptureView: View {
     var body: some View {
         Form {
             Section("智能把脉 · 相机 PPG 实验功能") {
-                Text("将指腹轻轻覆盖后置广角镜头和补光灯，保持静止。开启低亮度补光后约 12 秒自动结束。如有不适或发热，请立即停止。")
+                Text("将指腹轻轻覆盖后置广角镜头和补光灯，保持静止。开始后先稳定补光与曝光约 2 秒，再采集约 12 秒自动结束。如有不适或发热，请立即停止。")
                 statusContent
                 if state.stage.isBusy {
                     Button("停止采集", role: .cancel) { capture.stop() }
@@ -67,6 +67,29 @@ struct PPGCaptureView: View {
                     Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。约 12 秒记录不报告可靠的 PRV/HRV 或压力评分。")
                         .font(.footnote)
                     Text("本次结果仅在当前页面显示，离开或重测不保留历史。")
+                        .font(.footnote)
+                }
+            }
+
+            if let diagnostics = state.diagnostics {
+                Section("采集诊断 · 脱敏摘要") {
+                    LabeledContent("指尖覆盖", value: diagnostics.contactFraction.formatted(.percent.precision(.fractionLength(0))))
+                    LabeledContent("红/绿/蓝均值", value: "\(diagnostics.meanRed.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanGreen.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanBlue.formatted(.number.precision(.fractionLength(2))))")
+                    LabeledContent("饱和像素", value: diagnostics.meanClippedFraction.formatted(.percent.precision(.fractionLength(1))))
+                    LabeledContent("采样", value: "\(diagnostics.frameCount) 帧 · \(diagnostics.framesPerSecond.formatted(.number.precision(.fractionLength(0)))) 帧/秒")
+                    if let torchLevel = state.torchLevel {
+                        LabeledContent("补光档位", value: torchLevel.formatted(.number.precision(.fractionLength(2))))
+                    }
+                    if let peakCount = state.peakCount {
+                        LabeledContent("检出光学峰", value: "\(peakCount) 个")
+                    }
+                    if let intervalCV = state.intervalCV {
+                        LabeledContent("峰间距变异系数", value: intervalCV.formatted(.percent.precision(.fractionLength(1))))
+                    }
+                    if let rejectCode = state.rejectCode {
+                        LabeledContent("拒测原因码", value: rejectCode)
+                    }
+                    Text("仅为通道统计与质量诊断，不含图像，不作健康结论。")
                         .font(.footnote)
                 }
             }
