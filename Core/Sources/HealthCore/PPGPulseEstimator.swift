@@ -17,15 +17,21 @@ public enum PPGPulseEstimator {
         public let peakCount: Int
         public let intervalMedian: TimeInterval?
         public let intervalCV: Double?
+        /// Channel that produced this diagnosis: "red", "green" or "blue".
+        public let channel: String
     }
 
     public static func estimate(_ frames: [PPGCameraFrame]) -> Estimate? {
         diagnose(frames).estimate
     }
 
-    /// Peaks are local maxima of inverted optical intensity after removing its
-    /// slow baseline and smoothing camera noise. Filter coefficients use the
-    /// actual presentation-time differences, including at variable frame rates.
+    /// Each color channel is detrended (linear trend removed, then slow
+    /// baseline tracking), normalized by its mean level so channels are
+    /// comparable, and peak-detected independently. The channel with the
+    /// strongest relative pulsation is tried first; acceptance bars are the
+    /// same for every channel. Fingertip recordings often pulsate more
+    /// strongly in green than in red, while red drifts with pressure and
+    /// illumination, so a single fixed channel misses valid recordings.
     ///
     /// Acceptance requires one contiguous stable heartbeat segment: every
     /// interval inside the segment stays within the same range and consistency
@@ -34,45 +40,93 @@ public enum PPGPulseEstimator {
     /// segment, but an interior missing or extra beat still rejects the
     /// recording instead of being deleted.
     public static func diagnose(_ frames: [PPGCameraFrame]) -> Diagnosis {
-        func reject(_ code: String, peaks: Int = 0,
-                    median: TimeInterval? = nil, cv: Double? = nil) -> Diagnosis {
-            Diagnosis(estimate: nil, reasonCode: code, peakCount: peaks,
-                      intervalMedian: median, intervalCV: cv)
-        }
         guard PPGCaptureQuality.assess(frames) == .readyForAnalysis,
-              let first = frames.first, let last = frames.last else {
-            return reject("E-QUALITY")
+              frames.first != nil, frames.last != nil else {
+            return Diagnosis(estimate: nil, reasonCode: "E-QUALITY", peakCount: 0,
+                             intervalMedian: nil, intervalCV: nil, channel: "red")
         }
+        let channels: [(name: String, values: [Double])] = [
+            ("red", frames.map(\.redLevel)),
+            ("green", frames.map(\.greenLevel)),
+            ("blue", frames.map(\.blueLevel))
+        ]
+        var attempts: [(swing: Double, diagnosis: Diagnosis)] = []
+        for channel in channels {
+            let mean = channel.values.reduce(0, +) / Double(max(1, channel.values.count))
+            guard mean > 0.02 else { continue }
+            let samples = Self.detrendedSamples(frames: frames, values: channel.values)
+                .map { (time: $0.time, value: $0.value / mean) }
+            let levels = samples.map(\.value).sorted()
+            guard levels.count >= 3 else { continue }
+            let swing = levels[(levels.count - 1) * 9 / 10] - levels[(levels.count - 1) / 10]
+            attempts.append((swing, Self.diagnoseChannel(
+                frames: frames, samples: samples, swing: swing, channel: channel.name)))
+        }
+        let ordered = attempts.sorted { $0.swing > $1.swing }
+        if let accepted = ordered.first(where: { $0.diagnosis.estimate != nil }) {
+            return accepted.diagnosis
+        }
+        if let best = ordered.max(by: { $0.diagnosis.peakCount < $1.diagnosis.peakCount }) {
+            return best.diagnosis
+        }
+        return Diagnosis(estimate: nil, reasonCode: "E-SWING", peakCount: 0,
+                         intervalMedian: nil, intervalCV: nil, channel: "red")
+    }
 
-        var baseline = first.redLevel
+    /// Linear trend removal first, so a steady brightness ramp from pressure
+    /// or illumination cannot widen the detection thresholds, then slow
+    /// baseline tracking and light smoothing. Filter coefficients use actual
+    /// presentation-time differences, including at variable frame rates.
+    private static func detrendedSamples(frames: [PPGCameraFrame],
+                                         values: [Double]) -> [(time: TimeInterval, value: Double)] {
+        guard let first = frames.first else { return [] }
+        let times = frames.map { $0.timestamp - first.timestamp }
+        let count = Double(frames.count)
+        let meanTime = times.reduce(0, +) / count
+        let meanValue = values.reduce(0, +) / count
+        let denominator = times.reduce(0) { $0 + ($1 - meanTime) * ($1 - meanTime) }
+        let slope = denominator > 0
+            ? zip(times, values).reduce(0) { $0 + ($1.0 - meanTime) * ($1.1 - meanValue) } / denominator
+            : 0
+        let detrended = zip(times, values).map { $0.1 - slope * ($0.0 - meanTime) }
+
+        var baseline = detrended.first ?? 0
         var smoothed = 0.0
         var previousTime = first.timestamp
         var samples: [(time: TimeInterval, value: Double)] = []
-        for frame in frames.dropFirst() {
+        for (frame, value) in zip(frames.dropFirst(), detrended.dropFirst()) {
             let dt = frame.timestamp - previousTime
-            baseline += (1 - exp(-dt / 0.5)) * (frame.redLevel - baseline)
-            smoothed += (1 - exp(-dt / 0.06)) * (baseline - frame.redLevel - smoothed)
+            baseline += (1 - exp(-dt / 0.5)) * (value - baseline)
+            smoothed += (1 - exp(-dt / 0.06)) * (baseline - value - smoothed)
             previousTime = frame.timestamp
             if frame.timestamp - first.timestamp >= 1 {
                 samples.append((frame.timestamp, smoothed))
             }
         }
+        return samples
+    }
 
-        // Thresholds from the whole window first. If that fails, retry with
-        // thresholds from the later window only, so a large-amplitude settling
-        // or adjustment head cannot mask the stable pulse that follows. The
-        // acceptance bars below are identical for both passes.
+    private static func diagnoseChannel(frames: [PPGCameraFrame],
+                                        samples: [(time: TimeInterval, value: Double)],
+                                        swing: Double, channel: String) -> Diagnosis {
+        func reject(_ code: String, peaks: Int = 0,
+                    median: TimeInterval? = nil, cv: Double? = nil) -> Diagnosis {
+            Diagnosis(estimate: nil, reasonCode: code, peakCount: peaks,
+                      intervalMedian: median, intervalCV: cv, channel: channel)
+        }
+        guard let first = frames.first, let last = frames.last else {
+            return reject("E-QUALITY")
+        }
+        // Relative swing gate on the DC-normalized signal (0.2% modulation).
+        guard swing >= 0.002 else { return reject("E-SWING") }
+
+        // Thresholds from the whole window first. If that finds more peaks
+        // with thresholds from the later window only, use those, so a
+        // large-amplitude settling head cannot mask the stable pulse.
         let tail = samples.filter { $0.time - first.timestamp >= 3 }
         var times = Self.peakTimes(samples: samples, thresholdSamples: samples)
         let retry = Self.peakTimes(samples: samples, thresholdSamples: tail)
         if retry.count > times.count { times = retry }
-        guard !times.isEmpty else {
-            let levels = samples.map(\.value).sorted()
-            let swing = levels.count >= 3
-                ? levels[(levels.count - 1) * 9 / 10] - levels[(levels.count - 1) / 10] : 0
-            return reject(swing >= 0.001 ? "E-PEAKS" : "E-SWING")
-        }
-
         guard times.count >= 2 else { return reject("E-PEAKS", peaks: times.count) }
         let intervals = zip(times.dropFirst(), times).map { $0.0 - $0.1 }
 
@@ -114,9 +168,8 @@ public enum PPGPulseEstimator {
         return Diagnosis(
             estimate: Estimate(beatsPerMinute: 60 / median, intervals: segmentIntervals),
             reasonCode: "E-OK", peakCount: times.count,
-            intervalMedian: median, intervalCV: cv)
+            intervalMedian: median, intervalCV: cv, channel: channel)
     }
-
 
     /// Hysteresis peak detection: each excursion must cross both thresholds.
     /// An isolated spike or multiple local maxima during a single excursion
@@ -128,9 +181,9 @@ public enum PPGPulseEstimator {
         let p10 = levels[(levels.count - 1) / 10]
         let p90 = levels[(levels.count - 1) * 9 / 10]
         let swing = p90 - p10
-        guard swing >= 0.001 else { return [] }
-        let lower = p10 + swing * 0.3
-        let upper = p10 + swing * 0.7
+        guard swing >= 0.002 else { return [] }
+        let lower = p10 + swing * 0.25
+        let upper = p10 + swing * 0.6
         var peak: (time: TimeInterval, value: Double)?
         var times: [TimeInterval] = []
         var armed = false
