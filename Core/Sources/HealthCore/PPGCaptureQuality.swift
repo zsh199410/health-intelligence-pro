@@ -13,12 +13,48 @@ public struct PPGCameraFrame {
     /// Optional for scalar-only recordings. No images or pixel locations are retained.
     public let spatialContrast: SIMD2<Double>?
 
+    /// Mean green/blue intensity normalized to 0...1, for coverage diagnostics.
+    public let greenLevel: Double
+    public let blueLevel: Double
+    /// Whether this frame passed the red-dominant fingertip contact heuristic.
+    public let contact: Bool
+
     public init(timestamp: TimeInterval, redLevel: Double, clippedFraction: Double,
-                spatialContrast: SIMD2<Double>? = nil) {
+                spatialContrast: SIMD2<Double>? = nil,
+                greenLevel: Double = 0, blueLevel: Double = 0, contact: Bool = false) {
         self.timestamp = timestamp
         self.redLevel = redLevel
         self.clippedFraction = clippedFraction
         self.spatialContrast = spatialContrast
+        self.greenLevel = greenLevel
+        self.blueLevel = blueLevel
+        self.contact = contact
+    }
+}
+
+/// Desensitized acquisition summary for review. Channel means and fractions
+/// only; no images, pixel locations or health conclusions.
+public struct PPGDiagnostics: Equatable {
+    public let frameCount: Int
+    public let duration: TimeInterval
+    public let framesPerSecond: Double
+    public let meanRed: Double
+    public let meanGreen: Double
+    public let meanBlue: Double
+    public let meanClippedFraction: Double
+    public let contactFraction: Double
+
+    public init(frameCount: Int, duration: TimeInterval, framesPerSecond: Double,
+                meanRed: Double, meanGreen: Double, meanBlue: Double,
+                meanClippedFraction: Double, contactFraction: Double) {
+        self.frameCount = frameCount
+        self.duration = duration
+        self.framesPerSecond = framesPerSecond
+        self.meanRed = meanRed
+        self.meanGreen = meanGreen
+        self.meanBlue = meanBlue
+        self.meanClippedFraction = meanClippedFraction
+        self.contactFraction = contactFraction
     }
 }
 
@@ -34,6 +70,34 @@ public enum PPGCaptureQuality {
         case flatSignal
         case unstableContact
         case readyForAnalysis
+
+        /// Stable rejection reason code for desensitized review summaries.
+        public var code: String {
+            switch self {
+            case .invalidFrame: return "Q-INV"
+            case .insufficientDuration: return "Q-DUR"
+            case .irregularTiming: return "Q-TIME"
+            case .excessiveClipping: return "Q-CLIP"
+            case .flatSignal: return "Q-FLAT"
+            case .unstableContact: return "Q-CONTACT"
+            case .readyForAnalysis: return "Q-OK"
+            }
+        }
+    }
+
+    public static func diagnostics(_ frames: [PPGCameraFrame]) -> PPGDiagnostics? {
+        guard let first = frames.first, let last = frames.last, !frames.isEmpty else { return nil }
+        let count = Double(frames.count)
+        let duration = max(0, last.timestamp - first.timestamp)
+        return PPGDiagnostics(
+            frameCount: frames.count,
+            duration: duration,
+            framesPerSecond: duration > 0 ? Double(frames.count - 1) / duration : 0,
+            meanRed: frames.reduce(0) { $0 + $1.redLevel } / count,
+            meanGreen: frames.reduce(0) { $0 + $1.greenLevel } / count,
+            meanBlue: frames.reduce(0) { $0 + $1.blueLevel } / count,
+            meanClippedFraction: frames.reduce(0) { $0 + $1.clippedFraction } / count,
+            contactFraction: Double(frames.filter { $0.contact }.count) / count)
     }
 
     /// Expects frames in capture order, with timestamps taken from the camera.
