@@ -5,16 +5,32 @@ import HealthCore
 /// Session, capture state and sample callbacks are confined to one serial queue.
 /// Presentation snapshots are published on the main thread.
 final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    @Published private(set) var message = "等待开始采集"
-    @Published private(set) var busy = false
+    static let duration: TimeInterval = 12
 
-    @Published private(set) var waveform: [PPGCameraFrame] = []
-    @Published private(set) var estimate: PPGPulseEstimator.Estimate?
+    enum Stage: Equatable {
+        case idle, requestingPermission, preparing, acquiring, completed, stopped, failed
 
-    @Published private(set) var acquisitionWindow: ClosedRange<Date>?
+        var isBusy: Bool {
+            self == .requestingPermission || self == .preparing || self == .acquiring
+        }
+    }
+
+    /// Publish a coherent snapshot, so a new attempt cannot display an old
+    /// estimate beside new frames or report success before hardware teardown.
+    struct Snapshot {
+        let stage: Stage
+        let message: String
+        var elapsed: TimeInterval = 0
+        var waveform: [PPGCameraFrame] = []
+        var estimate: PPGPulseEstimator.Estimate?
+        var acquisitionWindow: ClosedRange<Date>?
+    }
+
+    @Published private(set) var snapshot = Snapshot(stage: .idle, message: "等待开始采集")
+    var busy: Bool { snapshot.stage.isBusy }
 
     private var clockAnchor: (pts: TimeInterval, date: Date)?
-    private var lastPreviewTime: Double?
+    private var startedAt: TimeInterval?
     private var contactFrames = 0
     private let queue = DispatchQueue(label: "health.ppg.capture")
     private var captureID: UUID?
@@ -29,13 +45,10 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             let id = UUID()
             self.captureID = id
             self.contactFrames = 0
-            self.lastPreviewTime = nil
-            DispatchQueue.main.async {
-                self.acquisitionWindow = nil
-                self.waveform = []
-                self.estimate = nil
-            }
-            self.publish("等待相机权限", busy: true)
+            self.frames.removeAll()
+            self.clockAnchor = nil
+            self.startedAt = nil
+            self.publish(Snapshot(stage: .requestingPermission, message: "等待相机权限"))
             AVCaptureDevice.requestAccess(for: .video) { allowed in
                 self.queue.async {
                     guard self.captureID == id else { return }
@@ -43,6 +56,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                         self.finish("相机权限未开启，请在系统设置中允许访问后重试。")
                         return
                     }
+                    self.publish(Snapshot(stage: .preparing, message: "正在准备后置相机与补光灯"))
                     self.configure(id: id)
                 }
             }
@@ -51,7 +65,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
 
     func stop() {
         queue.async {
-            if self.captureID != nil { self.finish("采集已停止") }
+            if self.captureID != nil {
+                self.finish("采集已停止，本次未生成结果。", stage: .stopped)
+            }
         }
     }
 
@@ -96,33 +112,73 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             let pts = CMClockGetTime(clock).seconds
             if pts.isFinite { clockAnchor = (pts, Date()) }
         }
-        publish("采集中，请保持手指静止。", busy: true)
-        queue.asyncAfter(deadline: .now() + 12) { [weak self] in
-            guard let self, self.captureID == id else { return }
-            if let anchor = self.clockAnchor, let first = self.frames.first, let last = self.frames.last,
-               last.timestamp >= first.timestamp {
-                let start = anchor.date.addingTimeInterval(first.timestamp - anchor.pts)
-                let end = anchor.date.addingTimeInterval(last.timestamp - anchor.pts)
-                DispatchQueue.main.async { self.acquisitionWindow = start...end }
-            }
-            let quality = PPGCaptureQuality.assess(self.frames)
-            guard quality == .readyForAnalysis else { self.finish(self.description(for: quality)); return }
-            guard Double(self.contactFrames) >= 0.90 * Double(self.frames.count) else {
-                self.finish("指尖覆盖信号不稳定，请调整位置后重测。")
-                return
-            }
-            guard let estimate = PPGPulseEstimator.estimate(self.frames) else {
-                self.finish("未提取到足够稳定的脉搏间期，请保持静止后重测。")
-                return
-            }
-            DispatchQueue.main.async { self.estimate = estimate }
-            self.finish("已完成本次光学采集。")
+        startedAt = ProcessInfo.processInfo.systemUptime
+        publish(Snapshot(stage: .acquiring, message: "采集中，请保持手指静止。"))
+        scheduleTick(id: id)
+    }
+
+    /// Monotonic elapsed time is a progress indication, not signal quality.
+    /// The timer also checks conditions when no camera frames arrive.
+    private func scheduleTick(id: UUID) {
+        queue.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            self?.tick(id: id)
         }
+    }
+
+    private func tick(id: UUID) {
+        guard captureID == id, let startedAt else { return }
+        guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
+            finish("设备温度升高，采集已停止。")
+            return
+        }
+        guard session?.isRunning == true, session?.isInterrupted == false else {
+            finish("相机采集被中断，请重新测量。")
+            return
+        }
+        let elapsed = max(0, ProcessInfo.processInfo.systemUptime - startedAt)
+        if elapsed >= Self.duration {
+            complete()
+            return
+        }
+
+        let visible: [PPGCameraFrame]
+        if let timestamp = frames.last?.timestamp {
+            visible = Array(frames.filter { timestamp - $0.timestamp <= 4 })
+        } else {
+            visible = []
+        }
+        publish(Snapshot(stage: .acquiring, message: "采集中，请保持手指静止。",
+                         elapsed: elapsed, waveform: visible))
+        scheduleTick(id: id)
+    }
+
+    private func complete() {
+        let quality = PPGCaptureQuality.assess(frames)
+        guard quality == .readyForAnalysis else { finish(description(for: quality)); return }
+        guard Double(contactFrames) >= 0.90 * Double(frames.count) else {
+            finish("指尖覆盖信号不稳定，请调整位置后重测。")
+            return
+        }
+        guard let estimate = PPGPulseEstimator.estimate(frames) else {
+            finish("未提取到足够稳定的脉搏间期，请保持静止后重测。")
+            return
+        }
+        var window: ClosedRange<Date>?
+        if let anchor = clockAnchor, let first = frames.first, let last = frames.last {
+            let start = anchor.date.addingTimeInterval(first.timestamp - anchor.pts)
+            let end = anchor.date.addingTimeInterval(last.timestamp - anchor.pts)
+            if end >= start { window = start...end }
+        }
+        // Capture the whole actual time-stamped window, not the four-second
+        // preview. Only an accepted experimental result retains its frames.
+        finish("本次信号通过实验初筛。", stage: .completed,
+               waveform: frames, estimate: estimate, window: window)
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
-        guard output === self.output else { return }
+        guard output === self.output, captureID != nil, let startedAt,
+              ProcessInfo.processInfo.systemUptime - startedAt < Self.duration else { return }
         guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
             finish("设备温度升高，采集已停止。")
             return
@@ -161,6 +217,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         let vertical = Double(topSum) / Double(topCount) - Double(sum - topSum) / Double(count - topCount)
         let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         guard timestamp.isFinite else { finish("相机帧时间异常，请重测。"); return }
+        // Exclude queued frames that predate the start of illumination when
+        // the session clock is available.
+        if let anchor = clockAnchor, timestamp < anchor.pts { return }
         // A red-dominant, illuminated ROI is a contact heuristic, not a
         // validated classifier. Aggregate only channel statistics on-device.
         if sum > count * 40 && Double(sum) > 1.25 * Double(max(green, blue)) {
@@ -170,16 +229,15 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                                      redLevel: Double(sum) / Double(255 * count),
                                      clippedFraction: Double(clipped) / Double(count),
                                      spatialContrast: SIMD2(horizontal, vertical) / 510))
-        if lastPreviewTime == nil || timestamp - (lastPreviewTime ?? timestamp) >= 0.2 {
-            lastPreviewTime = timestamp
-            let visible = Array(frames.filter { timestamp - $0.timestamp <= 4 })
-            DispatchQueue.main.async { self.waveform = visible }
-        }
     }
 
-    private func finish(_ message: String) {
+    private func finish(_ message: String, stage: Stage = .failed,
+                        waveform: [PPGCameraFrame] = [],
+                        estimate: PPGPulseEstimator.Estimate? = nil,
+                        window: ClosedRange<Date>? = nil) {
         captureID = nil
         clockAnchor = nil
+        startedAt = nil
         if let camera, camera.isTorchActive, (try? camera.lockForConfiguration()) != nil {
             camera.torchMode = .off
             camera.unlockForConfiguration()
@@ -190,14 +248,13 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         output = nil
         camera = nil
         frames.removeAll()
-        publish(message, busy: false)
+        publish(Snapshot(stage: stage, message: message,
+                         elapsed: stage == .completed ? Self.duration : 0,
+                         waveform: waveform, estimate: estimate, acquisitionWindow: window))
     }
 
-    private func publish(_ message: String, busy: Bool) {
-        DispatchQueue.main.async {
-            self.message = message
-            self.busy = busy
-        }
+    private func publish(_ snapshot: Snapshot) {
+        DispatchQueue.main.async { self.snapshot = snapshot }
     }
 
     private func description(for result: PPGCaptureQuality.Result) -> String {

@@ -1,54 +1,87 @@
 import SwiftUI
 import Charts
+import HealthCore
 
 struct PPGCaptureView: View {
     @Environment(\.scenePhase) private var phase
     @StateObject private var capture = PPGCameraCapture()
     @State private var showingGuide = false
 
+    private var state: PPGCameraCapture.Snapshot { capture.snapshot }
+    private var timeStyle: Date.FormatStyle {
+        .dateTime.year().month().day().hour().minute().second().locale(Locale(identifier: "zh_CN"))
+    }
+
     var body: some View {
         Form {
-            Section("相机采集 · 实验功能") {
-                Text("将指腹轻轻覆盖后置广角镜头和补光灯，保持静止。开始后将开启低亮度补光，约 12 秒自动结束。如有不适，请立即停止。")
-                Text("画面仅在本机提取亮度变化，随后释放。结果是实验性光学估算；手指移动、环境光和相机设置会影响读数。")
-                    .font(.footnote)
-                PPGPhoneBackDiagramView(placement: .correct, showLabels: true)
-                    .frame(maxWidth: .infinity)
-                Button("查看完整放置指南") { showingGuide = true }
-                if capture.busy {
+            Section("智能把脉 · 相机 PPG 实验功能") {
+                Text("将指腹轻轻覆盖后置广角镜头和补光灯，保持静止。开启低亮度补光后约 12 秒自动结束。如有不适或发热，请立即停止。")
+                statusContent
+                if state.stage.isBusy {
                     Button("停止采集", role: .cancel) { capture.stop() }
+                        .accessibilityIdentifier("ppg-stop")
                 } else {
-                    Button("开始采集") { capture.start() }
+                    Button(state.stage == .idle ? "开始采集" : "重新测量") { capture.start() }
+                        .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
+                        .disabled(phase != .active)
                 }
-                Text(capture.message).accessibilityLabel("采集状态，\(capture.message)")
+                if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
+                    PPGPhoneBackDiagramView(placement: .correct, showLabels: true)
+                        .frame(maxWidth: .infinity)
+                }
+                Button("查看完整放置指南") { showingGuide = true }
+                    .disabled(state.stage.isBusy)
                 Button("放置示意图") { showingGuide = true }
+                    .disabled(state.stage.isBusy)
+                Text("画面仅在本机提取亮度变化，随后释放。手指移动、环境光和相机设置会影响读数。")
+                    .font(.footnote)
             }
-            if let first = capture.waveform.first {
-                Section("指尖光学波形") {
-                    Chart(capture.waveform, id: \.timestamp) { frame in
-                        LineMark(
-                            x: .value("时间（秒）", frame.timestamp - first.timestamp),
-                            y: .value("红通道亮度", frame.redLevel)
-                        )
-                    }
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .chartXAxisLabel("窗口内时间（秒）")
-                    .frame(height: 130)
-                    .accessibilityLabel("最近四秒的相机红通道亮度")
-                }
-            }
-            if let estimate = capture.estimate, let shortest = estimate.intervals.min(),
-               let longest = estimate.intervals.max() {
-                Section("本次脉搏 · 实验估算") {
-                    LabeledContent("脉率", value: "\(Int(estimate.beatsPerMinute.rounded())) 次/分")
-                    LabeledContent("有效间期", value: "\(estimate.intervals.count) 个")
-                    LabeledContent("峰间距", value: "\(Int((shortest * 1000).rounded()))–\(Int((longest * 1000).rounded())) 毫秒")
-                    Text("峰间距取自指尖光学信号。与心电 R–R 间期的差异包括脉搏传导时间变化；这段短记录仅供采集研究。")
+
+            if !state.waveform.isEmpty {
+                Section(state.stage == .completed ? "本次完整指尖光学波形" : "实时指尖光学波形") {
+                    PPGOpticalTracePlot(frames: state.waveform)
+                    Text(state.stage == .completed
+                         ? "本次采集的全部相机采样点，按实际帧时间绘制。"
+                         : "最近约 4 秒的相机采样点；不代表质量已通过。")
                         .font(.footnote)
                 }
             }
-            PPGWatchContextView(acquisition: capture.acquisitionWindow)
-                .id(capture.acquisitionWindow)
+
+            if state.stage == .completed, let estimate = state.estimate,
+               let shortest = estimate.intervals.min(), let longest = estimate.intervals.max(),
+               let first = state.waveform.first, let last = state.waveform.last {
+                Section("本次脉搏 · 实验估算") {
+                    LabeledContent("光学脉率", value: "\(Int(estimate.beatsPerMinute.rounded())) 次/分")
+                        .accessibilityIdentifier("ppg-pulse-result")
+                    LabeledContent("有效光学峰间距", value: "\(estimate.intervals.count) 个")
+                    LabeledContent("峰间距范围", value: "\(Int((shortest * 1000).rounded()))–\(Int((longest * 1000).rounded())) 毫秒")
+                    LabeledContent("实际采样时长", value: "\((last.timestamp - first.timestamp).formatted(.number.precision(.fractionLength(1)))) 秒")
+                    LabeledContent("来源", value: "本机后置广角相机 · PPG")
+                    if let window = state.acquisitionWindow {
+                        Text("采集时间：\(window.lowerBound.formatted(timeStyle)) – \(window.upperBound.formatted(timeStyle))")
+                            .font(.footnote)
+                    } else {
+                        Text("绝对采集时间未能对齐；不进行时段匹配。")
+                            .font(.footnote)
+                    }
+                    Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。约 12 秒记录不报告可靠的 PRV/HRV 或压力评分。")
+                        .font(.footnote)
+                    Text("本次结果仅在当前页面显示，离开或重测不保留历史。")
+                        .font(.footnote)
+                }
+            }
+
+            Section("信号质量与口径") {
+                Text("采集结束后检查有效时长、帧时序与连续性、曝光、亮度变化、指尖覆盖及峰间距稳定性。任一门禁失败不生成脉率；没有结果不等于正常或异常。")
+                Text("采集进度仅表示经过的时间，不是信号质量百分比。现有门槛为实验性，仍需实际设备记录验证。")
+                    .font(.footnote)
+                Text("PPG 是光学脉搏波；PRV 是由光学脉搏间距计算的变异性；HealthKit HRV（SDNN）与 ECG 电信号均为独立记录，不与本次短测等同。")
+                    .font(.footnote)
+            }
+            if !state.stage.isBusy {
+                PPGWatchContextView(acquisition: state.acquisitionWindow)
+                    .id(state.acquisitionWindow)
+            }
         }
         .navigationTitle("指尖脉搏信号")
         .sheet(isPresented: $showingGuide) {
@@ -63,8 +96,91 @@ struct PPGCaptureView: View {
             }
         }
         .onDisappear { capture.stop() }
-        .onChange(of: phase) { _, phase in
-            if phase == .background { capture.stop() }
+        .onChange(of: phase) { _, next in
+            // The camera-permission sheet can itself make the scene inactive.
+            // Do not cancel that prompt, but stop actual acquisition on interruption.
+            if next == .background || (next == .inactive &&
+                (state.stage == .acquiring || state.stage == .preparing)) {
+                capture.stop()
+            }
         }
+    }
+
+    @ViewBuilder
+    private var statusContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(state.message).accessibilityLabel("采集状态，\(state.message)")
+            switch state.stage {
+            case .requestingPermission, .preparing:
+                ProgressView()
+                Text("相机尚未开始计时，可以停止。").font(.footnote)
+            case .acquiring:
+                ProgressView(value: state.elapsed, total: PPGCameraCapture.duration)
+                    .accessibilityLabel("采集时间进度")
+                Text("剩余约 \(max(0, Int(ceil(PPGCameraCapture.duration - state.elapsed)))) 秒")
+                    .font(.subheadline.monospacedDigit())
+                Text("轻放指腹并保持静止，质量将在结束后评估。").font(.footnote)
+            case .completed:
+                Label("实验初筛通过", systemImage: "checkmark.circle")
+                    .foregroundStyle(HealthTheme.teal)
+            case .stopped, .failed:
+                Text("本次无有效结果。请按提示调整后重测。").font(.footnote)
+            case .idle:
+                Text("尚未测量，不显示估算值。").font(.footnote)
+            }
+        }
+        .accessibilityIdentifier("ppg-capture-status")
+    }
+}
+
+/// Display real optical intensity, not a generated pulse or ECG. Preserve
+/// timestamp gaps rather than connecting non-contiguous camera frames.
+private struct PPGOpticalTracePlot: View {
+    let frames: [PPGCameraFrame]
+
+    private var runs: [[PPGCameraFrame]] {
+        var result: [[PPGCameraFrame]] = []
+        var current: [PPGCameraFrame] = []
+        for frame in frames {
+            guard frame.timestamp.isFinite, frame.redLevel.isFinite else {
+                if !current.isEmpty { result.append(current); current = [] }
+                continue
+            }
+            if let last = current.last,
+               frame.timestamp <= last.timestamp || frame.timestamp - last.timestamp > 0.15 {
+                result.append(current)
+                current = []
+            }
+            current.append(frame)
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
+    var body: some View {
+        let origin = frames.first?.timestamp ?? 0
+        let segments = runs
+        Chart {
+            ForEach(Array(segments.enumerated()), id: \.offset) { segment in
+                ForEach(Array(segment.element.enumerated()), id: \.offset) { item in
+                    if segment.element.count == 1 {
+                        PointMark(x: .value("时间（秒）", item.element.timestamp - origin),
+                                  y: .value("红通道相对亮度", item.element.redLevel))
+                    } else {
+                        LineMark(x: .value("时间（秒）", item.element.timestamp - origin),
+                                 y: .value("红通道相对亮度", item.element.redLevel),
+                                 series: .value("连续片段", segment.offset))
+                    }
+                }
+            }
+        }
+        .foregroundStyle(HealthTheme.teal)
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartXAxisLabel("窗口内时间（秒）")
+        .frame(height: 160)
+        .accessibilityLabel("相机红通道相对亮度，\(frames.count) 个采样点，\(segments.count) 个连续片段")
+        Text("采样 \(frames.count) 点 · 连续片段 \(segments.count) 段 · 相对亮度（无量纲）")
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 }

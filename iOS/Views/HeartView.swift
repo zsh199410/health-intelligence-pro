@@ -38,6 +38,29 @@ struct HeartView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("ecg-center-entry")
                     NavigationLink {
+                        PPGCaptureView()
+                    } label: {
+                        HealthCard {
+                            HStack(alignment: .center, spacing: 12) {
+                                Image(systemName: "waveform")
+                                    .font(.title2)
+                                    .foregroundStyle(HealthTheme.teal)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("智能把脉").font(.headline)
+                                        .foregroundStyle(HealthTheme.ink)
+                                    Text("指尖 PPG · 约 12 秒 · 实验功能")
+                                        .font(.caption).foregroundStyle(HealthTheme.muted)
+                                }
+                                Spacer(minLength: 4)
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("ppg-heart-entry")
+                    NavigationLink {
                         CardiovascularRecoveryView()
                     } label: {
                         HealthCard {
