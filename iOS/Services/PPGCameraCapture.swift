@@ -37,6 +37,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         var torchLevel: Float?
         var peakCount: Int?
         var intervalCV: Double?
+        var channel: String?
     }
 
     @Published private(set) var snapshot = Snapshot(stage: .idle, message: "等待开始采集")
@@ -100,7 +101,25 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         let output = AVCaptureVideoDataOutput()
         output.alwaysDiscardsLateVideoFrames = true
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        if session.canSetSessionPreset(.vga640x480) { session.sessionPreset = .vga640x480 }
+        // Prefer a 60 fps format at modest resolution: peak timing precision
+        // matters more than pixels for a fingertip region average. Fall back
+        // to the VGA preset when no such format exists.
+        let fastFormat = camera.formats.first { format in
+            let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            return dimensions.width <= 1280
+                && format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 60 }
+        }
+        if let fastFormat {
+            session.sessionPreset = .inputPriority
+            if (try? camera.lockForConfiguration()) != nil {
+                camera.activeFormat = fastFormat
+                camera.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 60)
+                camera.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 60)
+                camera.unlockForConfiguration()
+            }
+        } else if session.canSetSessionPreset(.vga640x480) {
+            session.sessionPreset = .vga640x480
+        }
         guard session.canAddInput(input) else { finish("无法连接相机输入。"); return }
         session.addInput(input)
         guard session.canAddOutput(output) else { finish("无法读取相机画面。"); return }
@@ -132,9 +151,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         // Adapt torch to the actual fingertip brightness, then lock exposure,
         // white balance and focus so auto adjustments cannot drift the signal
         // during the analysis window. Unsupported modes stay automatic.
-        queue.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.adaptTorch(id: id) }
-        queue.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.adaptTorch(id: id) }
-        queue.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.lockCameraSettings(id: id) }
+        queue.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.adaptTorch(id: id) }
+        queue.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.adaptTorch(id: id) }
+        queue.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.lockCameraSettings(id: id) }
     }
 
     private func adaptTorch(id: UUID) {
@@ -240,7 +259,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         guard let estimate = diagnosis.estimate else {
             finish("未提取到足够稳定的脉搏间期，请保持静止后重测。",
                    diagnostics: diagnostics, rejectCode: diagnosis.reasonCode,
-                   peakCount: diagnosis.peakCount, intervalCV: diagnosis.intervalCV)
+                   peakCount: diagnosis.peakCount, intervalCV: diagnosis.intervalCV,
+                   channel: diagnosis.channel)
             return
         }
         var window: ClosedRange<Date>?
@@ -254,7 +274,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         finish("本次信号通过实验初筛。", stage: .completed,
                waveform: analysis, estimate: estimate, window: window,
                diagnostics: diagnostics, peakCount: diagnosis.peakCount,
-               intervalCV: diagnosis.intervalCV)
+               intervalCV: diagnosis.intervalCV, channel: diagnosis.channel)
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
@@ -321,7 +341,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                         diagnostics: PPGDiagnostics? = nil,
                         rejectCode: String? = nil,
                         peakCount: Int? = nil,
-                        intervalCV: Double? = nil) {
+                        intervalCV: Double? = nil,
+                        channel: String? = nil) {
         captureID = nil
         clockAnchor = nil
         startedAt = nil
@@ -339,7 +360,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                          elapsed: stage == .completed ? Self.duration : 0,
                          waveform: waveform, estimate: estimate, acquisitionWindow: window,
                          diagnostics: diagnostics, rejectCode: rejectCode,
-                         torchLevel: torchLevel, peakCount: peakCount, intervalCV: intervalCV))
+                         torchLevel: torchLevel, peakCount: peakCount,
+                         intervalCV: intervalCV, channel: channel))
     }
 
     private func publish(_ snapshot: Snapshot) {
