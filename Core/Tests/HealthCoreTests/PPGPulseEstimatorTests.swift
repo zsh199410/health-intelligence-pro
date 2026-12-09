@@ -53,4 +53,21 @@ final class PPGPulseEstimatorTests: XCTestCase {
         }
         XCTAssertNil(PPGPulseEstimator.diagnose(missing).estimate)
     }
+
+    func testGreenChannelSelectedWhenRedDrifts() throws {
+        // Red drifts strongly with a weak pulse; green carries a clean pulse.
+        let input = (0..<360).map { i -> PPGCameraFrame in
+            let t = Double(i) / 30
+            return PPGCameraFrame(
+                timestamp: t + 800,
+                redLevel: 0.4 + 0.02 * t + 0.001 * cos(2 * .pi * t / 0.8),
+                clippedFraction: 0,
+                greenLevel: 0.12 + 0.006 * cos(2 * .pi * t / 0.8),
+                blueLevel: 0.13,
+                contact: true)
+        }
+        let diagnosis = PPGPulseEstimator.diagnose(input)
+        XCTAssertEqual(diagnosis.channel, "green")
+        XCTAssertEqual(try XCTUnwrap(diagnosis.estimate).beatsPerMinute, 75, accuracy: 2)
+    }
 }
