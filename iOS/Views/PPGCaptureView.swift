@@ -80,6 +80,9 @@ struct PPGCaptureView: View {
                     if let torchLevel = state.torchLevel {
                         LabeledContent("补光档位", value: torchLevel.formatted(.number.precision(.fractionLength(2))))
                     }
+                    if let channel = state.channel {
+                        LabeledContent("分析通道", value: channel == "green" ? "绿" : channel == "blue" ? "蓝" : "红")
+                    }
                     if let peakCount = state.peakCount {
                         LabeledContent("检出光学峰", value: "\(peakCount) 个")
                     }
