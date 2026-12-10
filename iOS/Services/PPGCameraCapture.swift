@@ -345,8 +345,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
-        guard output === self.output, captureID != nil, let startedAt,
-              ProcessInfo.processInfo.systemUptime - startedAt < Self.totalDuration else { return }
+        guard output === self.output, captureID != nil else { return }
         guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
             finish("设备温度升高，采集已停止。")
             return
