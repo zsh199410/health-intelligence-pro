@@ -96,8 +96,8 @@ public enum PPGPulseEstimator {
         var samples: [(time: TimeInterval, value: Double)] = []
         for (frame, value) in zip(frames.dropFirst(), detrended.dropFirst()) {
             let dt = frame.timestamp - previousTime
-            baseline += (1 - exp(-dt / 0.5)) * (value - baseline)
-            smoothed += (1 - exp(-dt / 0.06)) * (baseline - value - smoothed)
+            baseline += (1 - exp(-dt / 0.35)) * (value - baseline)
+            smoothed += (1 - exp(-dt / 0.04)) * (baseline - value - smoothed)
             previousTime = frame.timestamp
             if frame.timestamp - first.timestamp >= 1 {
                 samples.append((frame.timestamp, smoothed))
