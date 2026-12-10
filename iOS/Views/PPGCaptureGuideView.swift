@@ -17,6 +17,8 @@ enum PPGFingertipPlacement {
 struct PPGPhoneBackDiagramView: View {
     var placement: PPGFingertipPlacement = .correct
     var showLabels: Bool = true
+    @State private var settled = false
+    @State private var pulse = false
 
     var body: some View {
         ZStack {
@@ -34,6 +36,13 @@ struct PPGPhoneBackDiagramView: View {
         }
         .frame(width: 320, height: 400)
         .accessibilityLabel("手机背面示意图：后置广角镜头在左上，闪光灯在右上")
+        .onAppear {
+            guard placement == .correct else { return }
+            withAnimation(.easeInOut(duration: 1.2)) { settled = true }
+            withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true).delay(1.2)) {
+                pulse = true
+            }
+        }
     }
 
     private var phoneBody: some View {
@@ -80,10 +89,17 @@ struct PPGPhoneBackDiagramView: View {
     }
 
     private var flashView: some View {
-        RoundedRectangle(cornerRadius: 6)
-            .fill(Color.yellow.opacity(0.85))
-            .frame(width: 22, height: 12)
-            .position(x: 104, y: 38)
+        ZStack {
+            if placement == .correct {
+                Circle()
+                    .fill(Color.yellow.opacity(pulse ? 0.35 : 0.12))
+                    .frame(width: pulse ? 64 : 44, height: pulse ? 64 : 44)
+            }
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.yellow.opacity(0.85))
+                .frame(width: 22, height: 12)
+        }
+        .position(x: 104, y: 38)
     }
 
     private var lidarView: some View {
@@ -97,7 +113,9 @@ struct PPGPhoneBackDiagramView: View {
     private var fingertip: some View {
         switch placement {
         case .correct:
-            fingertipShape(center: CGPoint(x: 77, y: 44), width: 100, height: 48, rotation: 0, ghost: false)
+            fingertipShape(center: CGPoint(x: 77, y: settled ? 44 : -6), width: 100, height: 48, rotation: 0, ghost: false)
+                .scaleEffect(pulse ? 1.04 : 1.0)
+                .opacity(settled ? 1 : 0.35)
         case .lensOnly:
             fingertipShape(center: CGPoint(x: 50, y: 50), width: 54, height: 50, rotation: 0, ghost: false)
         case .flashOnly:
