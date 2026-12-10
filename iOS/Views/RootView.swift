@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import HealthCore
 
 struct RootView: View {
@@ -8,6 +9,8 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showOnboarding = false
     @State private var selectedTab = 0
+    @State private var updateInfo: UpdateInfo?
+    @State private var downloadedIPA: URL?
 
     /// UI-test launch arguments win; otherwise the stored preference;
     /// otherwise the system. Changing it never reloads cards or resets
@@ -53,6 +56,19 @@ struct RootView: View {
                 onboardingComplete = false
             }
             if onboardingComplete == false { showOnboarding = true }
+            checkForUpdate()
+        }
+        .alert("发现新版本", isPresented: Binding(
+            get: { updateInfo != nil },
+            set: { if $0 == false { updateInfo = nil } }
+        )) {
+            Button("下载安装包") { downloadUpdate() }
+            Button("稍后再说", role: .cancel) { updateInfo = nil }
+        } message: {
+            Text(updateInfo.map { "Build \($0.build)\n\($0.notes)" } ?? "")
+        }
+        .sheet(item: $downloadedIPA) { url in
+            ShareSheet(items: [url])
         }
         .alert("提示", isPresented: Binding(
             get: { health.message != nil },
@@ -61,6 +77,43 @@ struct RootView: View {
             Button("好的", role: .cancel) { health.message = nil }
         } message: { Text(health.message ?? "") }
     }
+    // MARK: - Owner-requested in-app update check (her NAS receiver)
+
+    struct UpdateInfo: Decodable {
+        let build: Int
+        let notes: String
+        let file: String
+    }
+
+    private func updateRequest(_ path: String) -> URLRequest {
+        var request = URLRequest(url: URL(string: "https://ppg.vip668.xin" + path)!)
+        request.setValue("rlQ7G0YNnGVVSgZtbiQ7_wDe_JoWKcCR", forHTTPHeaderField: "X-Report-Key")
+        return request
+    }
+
+    private func checkForUpdate() {
+        let current = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
+        URLSession.shared.dataTask(with: updateRequest("/file?k=version.json")) { data, _, _ in
+            guard let data,
+                  let info = try? JSONDecoder().decode(UpdateInfo.self, from: data),
+                  info.build > current else { return }
+            DispatchQueue.main.async { updateInfo = info }
+        }.resume()
+    }
+
+    private func downloadUpdate() {
+        guard let info = updateInfo else { return }
+        updateInfo = nil
+        URLSession.shared.downloadTask(with: updateRequest("/file?k=" + info.file)) { url, _, _ in
+            guard let url else { return }
+            let dest = FileManager.default.temporaryDirectory
+                .appendingPathComponent(info.file)
+            try? FileManager.default.removeItem(at: dest)
+            guard (try? FileManager.default.moveItem(at: url, to: dest)) != nil else { return }
+            DispatchQueue.main.async { downloadedIPA = dest }
+        }.resume()
+    }
+
 }
 
 /// Applies `.dynamicTypeSize` only when a size is forced (screenshot tests).
@@ -75,4 +128,16 @@ private extension View {
             self
         }
     }
+}
+
+extension URL: @retroactive Identifiable {
+    public var id: String { absoluteString }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
