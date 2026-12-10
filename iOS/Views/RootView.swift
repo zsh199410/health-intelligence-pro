@@ -58,14 +58,29 @@ struct RootView: View {
             if onboardingComplete == false { showOnboarding = true }
             checkForUpdate()
         }
-        .alert("发现新版本", isPresented: Binding(
-            get: { updateInfo != nil },
-            set: { if $0 == false { updateInfo = nil } }
-        )) {
-            Button("下载安装包") { downloadUpdate() }
-            Button("稍后再说", role: .cancel) { updateInfo = nil }
-        } message: {
-            Text(updateInfo.map { "Build \($0.build)\n\($0.notes)" } ?? "")
+        .sheet(item: $updateInfo) { info in
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(spacing: 4) {
+                    Text("发现新版本").font(.headline)
+                    Text("最新版本 2.0.0 (\(info.build))")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                ScrollView {
+                    Text(info.notes)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack {
+                    Button("稍后再说") { updateInfo = nil }
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("立即更新") { downloadUpdate() }
+                        .fontWeight(.semibold)
+                }
+            }
+            .padding(20)
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
         }
         .sheet(item: $downloadedIPA) { url in
             ShareSheet(items: [url])
@@ -79,7 +94,8 @@ struct RootView: View {
     }
     // MARK: - Owner-requested in-app update check (her NAS receiver)
 
-    struct UpdateInfo: Decodable {
+    struct UpdateInfo: Decodable, Identifiable {
+        var id: Int { build }
         let build: Int
         let notes: String
         let file: String
