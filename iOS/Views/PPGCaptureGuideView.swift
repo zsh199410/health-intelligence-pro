@@ -137,12 +137,29 @@ struct PPGPhoneBackDiagramView: View {
     }
 
     private func fingertipShape(center: CGPoint, width: CGFloat, height: CGFloat, rotation: Double, ghost: Bool) -> some View {
-        Capsule()
-            .fill(Color.accentColor.opacity(ghost ? 0.07 : 0.18))
-            .overlay(Capsule().stroke(Color.accentColor.opacity(ghost ? 0.3 : 0.8), lineWidth: 1.5))
-            .frame(width: width, height: height)
-            .rotationEffect(.degrees(rotation))
-            .position(center)
+        ZStack {
+            // Finger body: rounded fingertip tapering to the knuckle.
+            FingerShape()
+                .fill(Color.orange.opacity(ghost ? 0.10 : 0.35))
+            FingerShape()
+                .stroke(Color.orange.opacity(ghost ? 0.35 : 0.9), lineWidth: 1.5)
+            // Nail near the fingertip.
+            Ellipse()
+                .fill(Color.white.opacity(ghost ? 0.25 : 0.75))
+                .frame(width: width * 0.30, height: height * 0.52)
+                .offset(x: -width * 0.30)
+            // Fingerprint arcs on the pad.
+            ForEach(0..<3, id: \.self) { ring in
+                Ellipse()
+                    .stroke(Color.orange.opacity(ghost ? 0.2 : 0.55), lineWidth: 1)
+                    .frame(width: width * (0.34 + CGFloat(ring) * 0.16),
+                           height: height * (0.55 + CGFloat(ring) * 0.18))
+                    .offset(x: -width * 0.08)
+            }
+        }
+        .frame(width: width, height: height)
+        .rotationEffect(.degrees(rotation))
+        .position(center)
     }
 
     private var labels: some View {
@@ -268,5 +285,26 @@ struct PPGCaptureGuideView: View {
             Text(caption)
             Spacer()
         }
+    }
+}
+
+
+/// Side profile of an index finger: round fingertip on the left,
+/// gently tapering shaft to the right.
+struct FingerShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width
+        let h = rect.height
+        path.move(to: CGPoint(x: w * 0.28, y: 0))
+        path.addQuadCurve(to: CGPoint(x: 0, y: h * 0.5),
+                          control: CGPoint(x: 0, y: h * 0.08))
+        path.addQuadCurve(to: CGPoint(x: w * 0.28, y: h),
+                          control: CGPoint(x: 0, y: h * 0.92))
+        path.addLine(to: CGPoint(x: w, y: h * 0.82))
+        path.addQuadCurve(to: CGPoint(x: w, y: h * 0.18),
+                          control: CGPoint(x: w * 1.02, y: h * 0.5))
+        path.closeSubpath()
+        return path
     }
 }
