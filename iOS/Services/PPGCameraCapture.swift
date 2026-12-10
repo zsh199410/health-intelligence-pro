@@ -222,6 +222,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
     private func complete() {
         let analysis = analysisFrames()
         let diagnostics = PPGCaptureQuality.diagnostics(analysis)
+            ?? PPGCaptureQuality.diagnostics(frames)
         let quality = PPGCaptureQuality.assess(analysis)
         guard quality == .readyForAnalysis else {
             finish(description(for: quality), diagnostics: diagnostics, rejectCode: quality.code)
@@ -297,9 +298,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         let vertical = Double(topSum) / Double(topCount) - Double(sum - topSum) / Double(count - topCount)
         let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         guard timestamp.isFinite else { finish("相机帧时间异常，请重测。"); return }
-        // Exclude queued frames that predate the start of illumination when
-        // the session clock is available.
-        if let anchor = clockAnchor, timestamp < anchor.pts { return }
+        // Queued pre-illumination frames fall inside the settle head and are
+        // discarded by analysisFrames(); do not filter by clock anchor, whose
+        // epoch can differ from frame presentation times and drop everything.
         // A red-dominant, illuminated ROI is a contact heuristic, not a
         // validated classifier. Aggregate only channel statistics on-device.
         let contact = sum > count * 40 && Double(sum) > 1.25 * Double(max(green, blue))
