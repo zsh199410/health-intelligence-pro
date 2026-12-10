@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import HealthCore
+import UIKit
 
 /// Session, capture state and sample callbacks are confined to one serial queue.
 /// Presentation snapshots are published on the main thread.
@@ -40,6 +41,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         var channel: String?
     }
 
+    private var lastCovered: Bool?
     @Published private(set) var snapshot = Snapshot(stage: .idle, message: "等待开始采集")
     var busy: Bool { snapshot.stage.isBusy }
 
@@ -221,6 +223,16 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         } else {
             guidance = "覆盖良好，采集中，请保持手指静止。"
         }
+        let covered = contactRatio >= 0.5
+        if lastCovered != covered {
+            if lastCovered != nil {
+                DispatchQueue.main.async {
+                    UINotificationFeedbackGenerator()
+                        .notificationOccurred(covered ? .success : .warning)
+                }
+            }
+            lastCovered = covered
+        }
         publish(Snapshot(
             stage: .acquiring,
             message: guidance,
@@ -342,6 +354,10 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                         peakCount: Int? = nil,
                         intervalCV: Double? = nil,
                         channel: String? = nil) {
+        DispatchQueue.main.async {
+            UINotificationFeedbackGenerator()
+                .notificationOccurred(stage == .completed ? .success : .error)
+        }
         captureID = nil
         clockAnchor = nil
         startedAt = nil
