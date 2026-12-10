@@ -223,7 +223,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             }
             let visible = Array(frames.suffix(96))
             let contrast = recent.isEmpty ? SIMD2<Double>.zero
-                : recent.reduce(SIMD2<Double>.zero) { $0 + $1.spatialContrast }
+                : recent.reduce(SIMD2<Double>.zero) { $0 + ($1.spatialContrast ?? .zero) }
                     / Double(recent.count)
             var hint = "请将指腹盖严镜头和闪光灯，放好后自动开始。"
             if coveredSince != nil {
