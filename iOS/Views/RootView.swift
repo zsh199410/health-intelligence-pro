@@ -11,6 +11,8 @@ struct RootView: View {
     @State private var selectedTab = 0
     @State private var updateInfo: UpdateInfo?
     @State private var downloadedIPA: URL?
+    @State private var pendingShare: URL?
+    @State private var updateStatus: String?
 
     /// UI-test launch arguments win; otherwise the stored preference;
     /// otherwise the system. Changing it never reloads cards or resets
@@ -70,6 +72,9 @@ struct RootView: View {
                     Text(info.notes)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if let updateStatus {
+                    Text(updateStatus).font(.footnote).foregroundStyle(.secondary)
+                }
                 HStack {
                     Button("稍后再说") { updateInfo = nil }
                         .foregroundStyle(.secondary)
@@ -81,6 +86,12 @@ struct RootView: View {
             .padding(20)
             .presentationDetents([.medium])
             .presentationDragIndicator(.visible)
+            .onDisappear {
+                if let pendingShare {
+                    downloadedIPA = pendingShare
+                    self.pendingShare = nil
+                }
+            }
         }
         .sheet(item: $downloadedIPA) { url in
             ShareSheet(items: [url])
@@ -119,14 +130,27 @@ struct RootView: View {
 
     private func downloadUpdate() {
         guard let info = updateInfo else { return }
-        updateInfo = nil
-        URLSession.shared.downloadTask(with: updateRequest("/file?k=" + info.file)) { url, _, _ in
-            guard let url else { return }
+        updateStatus = "正在下载安装包…"
+        URLSession.shared.downloadTask(with: updateRequest("/file?k=" + info.file)) { url, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard let url, error == nil, status == 200 else {
+                DispatchQueue.main.async {
+                    updateStatus = "下载失败（\(status)），请检查网络后重试"
+                }
+                return
+            }
             let dest = FileManager.default.temporaryDirectory
                 .appendingPathComponent(info.file)
             try? FileManager.default.removeItem(at: dest)
-            guard (try? FileManager.default.moveItem(at: url, to: dest)) != nil else { return }
-            DispatchQueue.main.async { downloadedIPA = dest }
+            guard (try? FileManager.default.moveItem(at: url, to: dest)) != nil else {
+                DispatchQueue.main.async { updateStatus = "保存失败，请重试" }
+                return
+            }
+            DispatchQueue.main.async {
+                updateStatus = "下载完成，正在打开分享…"
+                pendingShare = dest
+                updateInfo = nil
+            }
         }.resume()
     }
 
