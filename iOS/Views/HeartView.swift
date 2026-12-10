@@ -38,7 +38,7 @@ struct HeartView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("ecg-center-entry")
                     NavigationLink {
-                        PPGCaptureView()
+                        PulseCenterView()
                     } label: {
                         HealthCard {
                             HStack(alignment: .center, spacing: 12) {
@@ -46,9 +46,9 @@ struct HeartView: View {
                                     .font(.title2)
                                     .foregroundStyle(HealthTheme.teal)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("智能把脉").font(.headline)
+                                    Text("把脉中心").font(.headline)
                                         .foregroundStyle(HealthTheme.ink)
-                                    Text("指尖 PPG · 约 12 秒 · 实验功能")
+                                    Text("完整流程 · 手表手机同测 · 中医风")
                                         .font(.caption).foregroundStyle(HealthTheme.muted)
                                 }
                                 Spacer(minLength: 4)
