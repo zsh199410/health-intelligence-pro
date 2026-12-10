@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Charts
 import HealthCore
 
@@ -10,6 +11,37 @@ struct PPGCaptureView: View {
     private var state: PPGCameraCapture.Snapshot { capture.snapshot }
     private var timeStyle: Date.FormatStyle {
         .dateTime.year().month().day().hour().minute().second().locale(Locale(identifier: "zh_CN"))
+    }
+
+
+    /// Desensitized one-tap report so results can be pasted back without
+    /// screen recording. Contains no health values beyond the experimental
+    /// estimate already shown on this page.
+    private var reportText: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        var lines = ["智能把脉诊断报告 v\(version) (\(build))",
+                     "时间：\(Date().formatted(date: .abbreviated, time: .standard))",
+                     "结果：\(state.message)"]
+        if let estimate = state.estimate {
+            lines.append("实验脉率：\(estimate.beatsPerMinute.formatted(.number.precision(.fractionLength(0)))) 次/分")
+        }
+        if let code = state.rejectCode { lines.append("原因码：\(code)") }
+        if let d = state.diagnostics {
+            lines.append("覆盖：\(d.contactFraction.formatted(.percent.precision(.fractionLength(0))))")
+            lines.append("红/绿/蓝均值：\(d.meanRed.formatted(.number.precision(.fractionLength(2)))) / \(d.meanGreen.formatted(.number.precision(.fractionLength(2)))) / \(d.meanBlue.formatted(.number.precision(.fractionLength(2))))")
+            lines.append("饱和：\(d.meanClippedFraction.formatted(.percent.precision(.fractionLength(1))))")
+            lines.append("采样：\(d.frameCount) 帧 · \(d.framesPerSecond.formatted(.number.precision(.fractionLength(0)))) 帧/秒 · 时长 \(d.duration.formatted(.number.precision(.fractionLength(1)))) 秒")
+        }
+        if let torch = state.torchLevel {
+            lines.append("补光档位：\(torch.formatted(.number.precision(.fractionLength(2))))")
+        }
+        if let channel = state.channel { lines.append("分析通道：\(channel)") }
+        if let peaks = state.peakCount { lines.append("检出峰数：\(peaks)") }
+        if let cv = state.intervalCV {
+            lines.append("峰间距变异系数：\(cv.formatted(.percent.precision(.fractionLength(1))))")
+        }
+        return lines.joined(separator: "\n")
     }
 
     var body: some View {
@@ -71,12 +103,14 @@ struct PPGCaptureView: View {
                 }
             }
 
-            if let diagnostics = state.diagnostics {
+            if state.diagnostics != nil || state.stage == .failed || state.stage == .completed {
                 Section("采集诊断 · 脱敏摘要") {
-                    LabeledContent("指尖覆盖", value: diagnostics.contactFraction.formatted(.percent.precision(.fractionLength(0))))
-                    LabeledContent("红/绿/蓝均值", value: "\(diagnostics.meanRed.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanGreen.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanBlue.formatted(.number.precision(.fractionLength(2))))")
-                    LabeledContent("饱和像素", value: diagnostics.meanClippedFraction.formatted(.percent.precision(.fractionLength(1))))
-                    LabeledContent("采样", value: "\(diagnostics.frameCount) 帧 · \(diagnostics.framesPerSecond.formatted(.number.precision(.fractionLength(0)))) 帧/秒")
+                    if let diagnostics = state.diagnostics {
+                        LabeledContent("指尖覆盖", value: diagnostics.contactFraction.formatted(.percent.precision(.fractionLength(0))))
+                        LabeledContent("红/绿/蓝均值", value: "\(diagnostics.meanRed.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanGreen.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanBlue.formatted(.number.precision(.fractionLength(2))))")
+                        LabeledContent("饱和像素", value: diagnostics.meanClippedFraction.formatted(.percent.precision(.fractionLength(1))))
+                        LabeledContent("采样", value: "\(diagnostics.frameCount) 帧 · \(diagnostics.framesPerSecond.formatted(.number.precision(.fractionLength(0)))) 帧/秒 · \(diagnostics.duration.formatted(.number.precision(.fractionLength(1)))) 秒")
+                    }
                     if let torchLevel = state.torchLevel {
                         LabeledContent("补光档位", value: torchLevel.formatted(.number.precision(.fractionLength(2))))
                     }
@@ -88,6 +122,12 @@ struct PPGCaptureView: View {
                     }
                     if let intervalCV = state.intervalCV {
                         LabeledContent("峰间距变异系数", value: intervalCV.formatted(.percent.precision(.fractionLength(1))))
+                    }
+                    Button("复制诊断报告") {
+                        UIPasteboard.general.string = reportText
+                    }
+                    ShareLink(item: reportText) {
+                        Text("分享诊断报告")
                     }
                     if let rejectCode = state.rejectCode {
                         LabeledContent("拒测原因码", value: rejectCode)
