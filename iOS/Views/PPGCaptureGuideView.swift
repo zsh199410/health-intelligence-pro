@@ -202,12 +202,12 @@ struct PPGCaptureGuideView: View {
                     .bold()
                 PPGPhoneBackDiagramView(placement: .correct, showLabels: true)
                     .frame(maxWidth: .infinity)
-                Text("请将食指指腹轻轻覆盖后置广角镜头和闪光灯，保持静止约 12 秒。")
+                Text("请用两根手指：中指盖住闪光灯，食指指腹轻轻覆盖后置广角镜头，保持静止约 12 秒。")
                     .font(.body)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("同时做到")
                         .font(.headline)
-                    bulletRow(text: "同时覆盖镜头和补光灯", correct: true)
+                    bulletRow(text: "中指盖闪光灯、食指盖镜头，两处都盖严", correct: true)
                     bulletRow(text: "不要按压过重", correct: true)
                     bulletRow(text: "保持手指稳定不移动", correct: true)
                     bulletRow(text: "若提示信号差，请重新放置后再测量", correct: true)
@@ -220,7 +220,7 @@ struct PPGCaptureGuideView: View {
                             .scaleEffect(0.25)
                             .frame(width: 80, height: 100)
                         VStack(alignment: .leading, spacing: 6) {
-                            bulletRow(text: "指腹完整覆盖镜头和闪光灯", correct: true)
+                            bulletRow(text: "两根手指分别盖严闪光灯和镜头", correct: true)
                             bulletRow(text: "手指轻放", correct: true)
                             bulletRow(text: "保持静止", correct: true)
                             bulletRow(text: "约 12 秒自动结束", correct: true)
