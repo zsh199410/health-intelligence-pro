@@ -47,6 +47,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
 
     private var clockAnchor: (pts: TimeInterval, date: Date)?
     private var startedAt: TimeInterval?
+    private var measureStartedAt: TimeInterval?
+    private var coveredSince: TimeInterval?
     private var torchLevel: Float = 0.1
     private let queue = DispatchQueue(label: "health.ppg.capture")
     private var captureID: UUID?
@@ -63,6 +65,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             self.frames.removeAll()
             self.clockAnchor = nil
             self.startedAt = nil
+            self.measureStartedAt = nil
+            self.coveredSince = nil
+            self.lastCovered = nil
             self.torchLevel = 0.1
             self.publish(Snapshot(stage: .requestingPermission, message: "等待相机权限"))
             AVCaptureDevice.requestAccess(for: .video) { allowed in
@@ -129,15 +134,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             if pts.isFinite { clockAnchor = (pts, Date()) }
         }
         startedAt = ProcessInfo.processInfo.systemUptime
-        publish(Snapshot(stage: .acquiring, message: "正在稳定补光与曝光，请保持手指静止。",
+        publish(Snapshot(stage: .acquiring, message: "请将指腹盖严镜头和闪光灯，放好后自动开始。",
                          torchLevel: torchLevel))
         scheduleTick(id: id)
-        // Adapt torch to the actual fingertip brightness, then lock exposure,
-        // white balance and focus so auto adjustments cannot drift the signal
-        // during the analysis window. Unsupported modes stay automatic.
-        queue.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.adaptTorch(id: id) }
-        queue.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.adaptTorch(id: id) }
-        queue.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.lockCameraSettings(id: id) }
     }
 
     private func adaptTorch(id: UUID) {
@@ -195,7 +194,46 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             finish("相机采集被中断，请重新测量。")
             return
         }
-        let totalElapsed = max(0, ProcessInfo.processInfo.systemUptime - startedAt)
+        let now = ProcessInfo.processInfo.systemUptime
+        if measureStartedAt == nil {
+            if now - startedAt > 60 {
+                finish("长时间未盖严，请调整手指位置后重试。")
+                return
+            }
+            let recent = Array(frames.suffix(24))
+            let contactRatio = recent.isEmpty ? 0
+                : Double(recent.filter(\.contact).count) / Double(recent.count)
+            let meanRed = recent.isEmpty ? 0
+                : recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
+            if contactRatio >= 0.9 && meanRed >= 0.3 && meanRed <= 0.85 {
+                if coveredSince == nil { coveredSince = now }
+                if let since = coveredSince, now - since >= 1.0 {
+                    measureStartedAt = now
+                    frames.removeAll()
+                    DispatchQueue.main.async {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                    queue.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.adaptTorch(id: id) }
+                    queue.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.adaptTorch(id: id) }
+                    queue.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.lockCameraSettings(id: id) }
+                }
+            } else {
+                coveredSince = nil
+                if meanRed < 0.3 && contactRatio >= 0.5 { adaptTorch(id: id) }
+            }
+            let visible = Array(frames.suffix(96))
+            publish(Snapshot(
+                stage: .acquiring,
+                message: coveredSince == nil
+                    ? "请将指腹盖严镜头和闪光灯，轻贴勿压，放好后自动开始。"
+                    : "位置良好，保持静止，马上开始…",
+                elapsed: 0,
+                waveform: visible,
+                torchLevel: torchLevel))
+            scheduleTick(id: id)
+            return
+        }
+        let totalElapsed = max(0, now - (measureStartedAt ?? now))
         if totalElapsed >= Self.totalDuration {
             complete()
             return
