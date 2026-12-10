@@ -101,29 +101,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         let output = AVCaptureVideoDataOutput()
         output.alwaysDiscardsLateVideoFrames = true
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        // Prefer a 60 fps format at modest resolution: peak timing precision
-        // matters more than pixels for a fingertip region average. Fall back
-        // to the VGA preset when no such format exists.
-        let fastFormat = camera.formats.first { format in
-            let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
-            return dimensions.width <= 1280
-                && format.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= 60 }
-        }
-        if let fastFormat {
-            session.sessionPreset = .inputPriority
-            if (try? camera.lockForConfiguration()) != nil {
-                camera.activeFormat = fastFormat
-                camera.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 60)
-                camera.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 60)
-                camera.unlockForConfiguration()
-            }
-        } else if session.canSetSessionPreset(.vga640x480) {
-            session.sessionPreset = .vga640x480
-        }
-        guard session.canAddInput(input) else { finish("无法连接相机输入。"); return }
-        session.addInput(input)
-        guard session.canAddOutput(output) else { finish("无法读取相机画面。"); return }
-        session.addOutput(output)
+        if session.canSetSessionPreset(.vga640x480) { session.sessionPreset = .vga640x480 }
         output.setSampleBufferDelegate(self, queue: queue)
         self.session = session
         self.camera = camera
