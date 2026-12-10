@@ -145,9 +145,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         let meanClipped = recent.reduce(0) { $0 + $1.clippedFraction } / Double(recent.count)
         guard let index = Self.torchLevels.firstIndex(of: torchLevel) else { return }
         var next = index
-        if meanClipped > 0.1 || meanRed > 0.75 {
+        if meanClipped > 0.1 || meanRed > 0.78 {
             next = max(0, index - 1)
-        } else if meanRed < 0.25 {
+        } else if meanRed < 0.45 {
             next = min(Self.torchLevels.count - 1, index + 1)
         }
         guard next != index else { return }
@@ -285,8 +285,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         var clipped = 0
         var count = 0
         let pixels = base.assumingMemoryBound(to: UInt8.self)
-        for y in stride(from: height / 4, to: height * 3 / 4, by: 8) {
-            for x in stride(from: width / 4, to: width * 3 / 4, by: 8) {
+        for y in stride(from: height * 3 / 8, to: height * 5 / 8, by: 4) {
+            for x in stride(from: width * 3 / 8, to: width * 5 / 8, by: 4) {
                 let offset = y * rowBytes + x * 4
                 let red = Int(pixels[offset + 2])
                 green += Int(pixels[offset + 1])
