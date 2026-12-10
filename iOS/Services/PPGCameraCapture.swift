@@ -102,6 +102,10 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         output.alwaysDiscardsLateVideoFrames = true
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         if session.canSetSessionPreset(.vga640x480) { session.sessionPreset = .vga640x480 }
+        guard session.canAddInput(input) else { finish("无法连接相机输入。"); return }
+        session.addInput(input)
+        guard session.canAddOutput(output) else { finish("无法读取相机画面。"); return }
+        session.addOutput(output)
         output.setSampleBufferDelegate(self, queue: queue)
         self.session = session
         self.camera = camera
