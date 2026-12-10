@@ -7,6 +7,7 @@ struct PPGCaptureView: View {
     @Environment(\.scenePhase) private var phase
     @StateObject private var capture = PPGCameraCapture()
     @State private var showingGuide = false
+    @State private var uploadStatus: String?
 
     private var state: PPGCameraCapture.Snapshot { capture.snapshot }
     private var timeStyle: Date.FormatStyle {
@@ -41,7 +42,33 @@ struct PPGCaptureView: View {
         if let cv = state.intervalCV {
             lines.append("峰间距变异系数：\(cv.formatted(.percent.precision(.fractionLength(1))))")
         }
+        if let first = state.waveform.first {
+            lines.append("帧序列（相对毫秒,红×1000,绿×1000,蓝×1000,饱和×1000,接触1/0）：")
+            for frame in state.waveform {
+                let ms = Int(((frame.timestamp - first.timestamp) * 1000).rounded())
+                lines.append("\(ms),\(Int((frame.redLevel * 1000).rounded())),\(Int((frame.greenLevel * 1000).rounded())),\(Int((frame.blueLevel * 1000).rounded())),\(Int((frame.clippedFraction * 1000).rounded())),\(frame.contact ? 1 : 0)")
+            }
+        }
         return lines.joined(separator: "\n")
+    }
+
+
+    /// Owner-requested automatic report upload to her own NAS receiver
+    /// (ppg.vip668.xin). Desensitized diagnostics plus frame series only.
+    private func uploadReport() {
+        let text = reportText
+        uploadStatus = "诊断报告上传中…"
+        var request = URLRequest(url: URL(string: "https://ppg.vip668.xin/report")!)
+        request.httpMethod = "POST"
+        request.setValue("rlQ7G0YNnGVVSgZtbiQ7_wDe_JoWKcCR", forHTTPHeaderField: "X-Report-Key")
+        request.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(text.utf8)
+        URLSession.shared.dataTask(with: request) { _, response, _ in
+            let ok = (response as? HTTPURLResponse)?.statusCode == 200
+            DispatchQueue.main.async {
+                uploadStatus = ok ? "诊断报告已自动上传" : "诊断报告上传失败，可点复制手动发送"
+            }
+        }.resume()
     }
 
     var body: some View {
@@ -123,6 +150,9 @@ struct PPGCaptureView: View {
                     if let intervalCV = state.intervalCV {
                         LabeledContent("峰间距变异系数", value: intervalCV.formatted(.percent.precision(.fractionLength(1))))
                     }
+                    if let uploadStatus {
+                        Text(uploadStatus).font(.footnote)
+                    }
                     Button("复制诊断报告") {
                         UIPasteboard.general.string = reportText
                     }
@@ -150,6 +180,11 @@ struct PPGCaptureView: View {
             }
         }
         .navigationTitle("指尖脉搏信号")
+        .onChange(of: state.stage) { _, stage in
+            if stage == .completed || stage == .failed {
+                uploadReport()
+            }
+        }
         .sheet(isPresented: $showingGuide) {
             NavigationStack {
                 PPGCaptureGuideView()
