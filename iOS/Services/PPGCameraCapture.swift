@@ -225,18 +225,19 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             ?? PPGCaptureQuality.diagnostics(frames)
         let quality = PPGCaptureQuality.assess(analysis)
         guard quality == .readyForAnalysis else {
-            finish(description(for: quality), diagnostics: diagnostics, rejectCode: quality.code)
+            finish(description(for: quality), waveform: analysis,
+                   diagnostics: diagnostics, rejectCode: quality.code)
             return
         }
         let contactFraction = diagnostics?.contactFraction ?? 0
         guard contactFraction >= 0.90 else {
-            finish("指尖覆盖信号不稳定，请调整位置后重测。",
+            finish("指尖覆盖信号不稳定，请调整位置后重测。", waveform: analysis,
                    diagnostics: diagnostics, rejectCode: "C-COVERAGE")
             return
         }
         let diagnosis = PPGPulseEstimator.diagnose(analysis)
         guard let estimate = diagnosis.estimate else {
-            finish("未提取到足够稳定的脉搏间期，请保持静止后重测。",
+            finish("未提取到足够稳定的脉搏间期，请保持静止后重测。", waveform: analysis,
                    diagnostics: diagnostics, rejectCode: diagnosis.reasonCode,
                    peakCount: diagnosis.peakCount, intervalCV: diagnosis.intervalCV,
                    channel: diagnosis.channel)
