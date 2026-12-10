@@ -222,11 +222,28 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                 if meanRed < 0.3 && contactRatio >= 0.5 { adaptTorch(id: id) }
             }
             let visible = Array(frames.suffix(96))
+            let contrast = recent.isEmpty ? SIMD2<Double>.zero
+                : recent.reduce(SIMD2<Double>.zero) { $0 + $1.spatialContrast }
+                    / Double(recent.count)
+            var hint = "请将指腹盖严镜头和闪光灯，放好后自动开始。"
+            if coveredSince != nil {
+                hint = "位置良好，保持静止，马上开始…"
+            } else if abs(contrast.x) > 0.04 || abs(contrast.y) > 0.04 {
+                // Brighter side is leaking light; move the fingertip toward it.
+                var moves: [String] = []
+                if contrast.x > 0.04 { moves.append("向左移一点") }
+                if contrast.x < -0.04 { moves.append("向右移一点") }
+                if contrast.y > 0.04 { moves.append("向上移一点") }
+                if contrast.y < -0.04 { moves.append("向下移一点") }
+                hint = moves.joined(separator: "，") + "，盖严漏光的一侧。"
+            } else if contactRatio >= 0.5 && meanRed < 0.3 {
+                hint = "有点暗：手指轻一点，别用力压，补光正在增强。"
+            } else if contactRatio < 0.5 {
+                hint = "还没盖严：指腹完全覆盖镜头和闪光灯，轻贴勿压。"
+            }
             publish(Snapshot(
                 stage: .acquiring,
-                message: coveredSince == nil
-                    ? "请将指腹盖严镜头和闪光灯，轻贴勿压，放好后自动开始。"
-                    : "位置良好，保持静止，马上开始…",
+                message: hint,
                 elapsed: 0,
                 waveform: visible,
                 torchLevel: torchLevel))
