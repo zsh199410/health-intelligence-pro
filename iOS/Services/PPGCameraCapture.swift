@@ -206,9 +206,24 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             visible = []
         }
         let settling = totalElapsed < Self.settleDuration
+        let recent = Array(frames.suffix(24))
+        let contactRatio = recent.isEmpty ? 0
+            : Double(recent.filter(\.contact).count) / Double(recent.count)
+        let meanRed = recent.isEmpty ? 0
+            : recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
+        let guidance: String
+        if contactRatio < 0.5 {
+            guidance = "未盖严：请将指腹完全覆盖镜头和闪光灯。"
+        } else if meanRed < 0.3 {
+            guidance = "信号偏暗：补光正在增强，轻贴勿压。"
+        } else if settling {
+            guidance = "覆盖良好，正在稳定补光与曝光，保持静止。"
+        } else {
+            guidance = "覆盖良好，采集中，请保持手指静止。"
+        }
         publish(Snapshot(
             stage: .acquiring,
-            message: settling ? "正在稳定补光与曝光，请保持手指静止。" : "采集中，请保持手指静止。",
+            message: guidance,
             elapsed: max(0, totalElapsed - Self.settleDuration),
             waveform: visible,
             diagnostics: PPGCaptureQuality.diagnostics(analysisFrames()),
