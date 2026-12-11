@@ -21,6 +21,7 @@ struct PPGCaptureView: View {
     @State private var showingGuide = false
     @State private var uploadStatus: String?
     @State private var archiveStatus: String?
+    @State private var pendingArchiveSave = false
     @State private var showDiagnostics = false
     @State private var showMeasurementNotes = false
 
@@ -114,12 +115,11 @@ struct PPGCaptureView: View {
                         LabeledContent("最大与最小差值", value: "\(spread.formatted(.number.precision(.fractionLength(1)))) 次/分")
                         Text(series.median == nil ? "三轮差异超过实验阈值，保留原值，不生成合并脉率；可整组重测。" : "三轮差异符合实验重复性阈值，不代表临床准确度。")
                             .font(.footnote).foregroundStyle(.secondary)
-                        Button("保存或重试保存整组") {
-                            do { try PulseLocalArchive.precision(series); seriesNotice = "三轮原值及重复性分析已保存。" }
-                            catch { seriesNotice = "整组保存失败，原档案未覆盖。" }
-                        }
+                        Text("三轮原始记录及整组摘要已写入本地档案。").font(.caption).foregroundStyle(.secondary)
                         Button("重新开始三轮") {
-                            series = PulsePrecisionSeries(); seriesNotice = nil; restUntil = nil
+                            series = PulsePrecisionSeries(); seriesNotice = nil
+                            pendingArchiveSave = false
+                            // Keep the last rest deadline even for a new series.
                         }
                     }
                     if let seriesNotice { Text(seriesNotice).font(.footnote).foregroundStyle(.secondary) }
@@ -141,7 +141,7 @@ struct PPGCaptureView: View {
                         .accessibilityIdentifier("ppg-stop")
                 } else {
                     Button {
-                        archiveStatus = nil; uploadStatus = nil; showDiagnostics = false; capture.start()
+                        archiveStatus = nil; uploadStatus = nil; showDiagnostics = false; pendingArchiveSave = false; capture.start()
                     } label: {
                         Label(state.stage == .idle ? "开始采集" : "重新测量", systemImage: "play.circle.fill")
                             .frame(maxWidth: .infinity)
@@ -200,6 +200,10 @@ struct PPGCaptureView: View {
                     Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。本功能不报告可靠的 PRV/HRV 或压力评分。")
                         .font(.footnote)
                     if let archiveStatus { Text(archiveStatus).font(.footnote).foregroundStyle(.secondary) }
+                    if pendingArchiveSave {
+                        Button("重试保存本轮") { saveCapture(isRetry: true) }
+                        Text("重新测量将放弃尚未保存的本轮；精准模式只累计成功落盘的轮次。").font(.caption).foregroundStyle(.secondary)
+                    }
                     Text("本地档案保留通过质量门禁的实际通道亮度序列；不保存视频。旧档案可能只有摘要。").font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -302,12 +306,13 @@ struct PPGCaptureView: View {
         }
     }
 
-    private func saveCapture() {
+    private func saveCapture(isRetry: Bool = false) {
         guard state.stage == .completed, let estimate = state.estimate,
               estimate.beatsPerMinute.isFinite, estimate.beatsPerMinute > 0 else { return }
-        if precision {
+        if precision && !isRetry {
             restUntil = Date().addingTimeInterval(PulsePrecisionSeries.restDuration); clock = Date()
         }
+        pendingArchiveSave = false
         guard let window = state.acquisitionWindow, let peaks = state.peakCount,
               let cv = state.intervalCV, let channel = state.channel,
               let coverage = state.diagnostics?.contactFraction else {
@@ -322,10 +327,10 @@ struct PPGCaptureView: View {
             start: window.lowerBound, end: window.upperBound, peakCount: peaks,
             coefficientOfVariation: cv, channel: channel, coverage: coverage)
         if precision {
-            guard series.append(optical) == .accepted else {
+            var candidate = series
+            guard candidate.append(optical) == .accepted else {
                 seriesNotice = "本轮未满足完整采集或休息要求，请重测。"; return
             }
-            seriesNotice = "本轮已纳入重复性分析。"
         }
         let values = state.waveform.map { frame in
             channel == "green" ? frame.greenLevel : channel == "blue" ? frame.blueLevel : frame.redLevel
@@ -342,15 +347,18 @@ struct PPGCaptureView: View {
         do {
             let features = PulseSignalFeatures(intervalsSeconds: estimate.intervals)
             let validFeatures = features.flatMap { $0.coverage(of: window.upperBound.timeIntervalSince(window.lowerBound)) == nil ? nil : $0 }
-            try PulseLocalArchive.capture(optical, waveform: wave, trace: trace, signalFeatures: validFeatures)
-            if precision && series.isComplete {
-                try PulseLocalArchive.precision(series)
-                seriesNotice = "三轮原值及重复性分析已保存。"
+            if precision {
+                series = try PulseLocalArchive.capturePrecisionRound(optical, prior: series,
+                    waveform: wave, trace: trace, signalFeatures: validFeatures)
+                seriesNotice = series.isComplete ? "三轮原值及重复性分析已保存。" : "本轮已保存并纳入重复性分析。"
+            } else {
+                try PulseLocalArchive.capture(optical, waveform: wave, trace: trace, signalFeatures: validFeatures)
             }
             archiveStatus = "已保存至本地把脉档案。"
         } catch {
-            archiveStatus = "档案保存失败或部分写入未完成；原文件不会被空档案覆盖。"
-            if precision && series.isComplete { seriesNotice = "整组保存未确认，可使用下方重试保存。" }
+            archiveStatus = "档案保存未确认；原文件不会被空档案覆盖。可重试保存。"
+            pendingArchiveSave = true
+            if precision { seriesNotice = "本轮尚未计入三轮进度。" }
         }
     }
 

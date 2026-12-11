@@ -78,6 +78,27 @@ public struct PulseArchive: Codable, Equatable, Sendable {
         return true
     }
 
+    /// Commit a round and (on round three) its complete group in one value
+    /// transaction. The caller persists the new archive before advancing UI.
+    public mutating func recordPrecisionRound(_ optical: PulseMeasurementSession.Optical,
+        prior: PulsePrecisionSeries, waveform: WaveformSummary?, trace: Trace? = nil,
+        signalFeatures: PulseSignalFeatures? = nil) -> PulsePrecisionSeries? {
+        guard !completedPrecisionSeries.contains(where: { $0.id == prior.id }),
+              prior.rounds.allSatisfy({ round in entries.contains(where: { $0.optical == round }) }) else { return nil }
+        var next = PulsePrecisionSeries(id: prior.id)
+        for round in prior.rounds {
+            guard next.append(round) == .accepted else { return nil }
+        }
+        guard next.append(optical) == .accepted else { return nil }
+        var updated = self
+        guard updated.upsertCapture(optical, waveform: waveform, trace: trace, signalFeatures: signalFeatures) else { return nil }
+        if next.isComplete {
+            guard updated.upsertPrecisionSeries(next) else { return nil }
+        }
+        self = updated
+        return next
+    }
+
     @discardableResult public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?, trace: Trace? = nil, signalFeatures: PulseSignalFeatures? = nil) -> Bool {
         guard optical.hasValidMetadata else { return false }
         if let trace {

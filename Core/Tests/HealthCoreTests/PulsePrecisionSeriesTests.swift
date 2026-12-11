@@ -52,4 +52,25 @@ final class PulsePrecisionSeriesTests: XCTestCase {
         archive.remove(try XCTUnwrap(archive.entries.first?.id))
         XCTAssertTrue(archive.completedPrecisionSeries.isEmpty)
     }
+    func testPrecisionRoundTransactionAndMissingPrior() throws {
+        var archive = PulseArchive()
+        let initial = PulsePrecisionSeries()
+        let first = round(76, start: 100)
+        let second = round(78, start: 145)
+        let third = round(74, start: 190)
+        let one = try XCTUnwrap(archive.recordPrecisionRound(first, prior: initial, waveform: nil))
+        XCTAssertEqual(one.rounds.count, 1)
+        XCTAssertTrue(archive.completedPrecisionSeries.isEmpty)
+        let before = archive
+        XCTAssertNil(archive.recordPrecisionRound(first, prior: one, waveform: nil))
+        XCTAssertEqual(archive, before)
+        let two = try XCTUnwrap(archive.recordPrecisionRound(second, prior: one, waveform: nil))
+        let three = try XCTUnwrap(archive.recordPrecisionRound(third, prior: two, waveform: nil))
+        XCTAssertEqual(archive.completedPrecisionSeries, [three])
+        XCTAssertEqual(archive.entries.count, 3)
+        XCTAssertEqual(three.median, 76)
+        var unrelated = PulseArchive()
+        XCTAssertNil(unrelated.recordPrecisionRound(second, prior: one, waveform: nil))
+        XCTAssertTrue(unrelated.entries.isEmpty)
+    }
 }

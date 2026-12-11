@@ -32,6 +32,20 @@ enum PulseLocalArchive {
     static func capture(_ optical: PulseMeasurementSession.Optical, waveform: PulseArchive.WaveformSummary?, trace: PulseArchive.Trace? = nil, signalFeatures: PulseSignalFeatures? = nil) throws {
         try edit { guard $0.upsertCapture(optical, waveform: waveform, trace: trace, signalFeatures: signalFeatures) else { throw ArchiveError.invalidCapture } }
     }
+    static func capturePrecisionRound(_ optical: PulseMeasurementSession.Optical,
+                                      prior: PulsePrecisionSeries,
+                                      waveform: PulseArchive.WaveformSummary?,
+                                      trace: PulseArchive.Trace?,
+                                      signalFeatures: PulseSignalFeatures?) throws -> PulsePrecisionSeries {
+        var committed: PulsePrecisionSeries?
+        try edit {
+            guard let next = $0.recordPrecisionRound(optical, prior: prior, waveform: waveform,
+                trace: trace, signalFeatures: signalFeatures) else { throw ArchiveError.invalidCapture }
+            committed = next
+        }
+        guard let committed else { throw ArchiveError.invalidCapture }
+        return committed
+    }
     static func session(_ session: PulseMeasurementSession, ecgClassification: String?) throws {
         try edit { guard $0.attachSession(session, ecgClassification: ecgClassification) else { throw ArchiveError.incompleteSession } }
     }
