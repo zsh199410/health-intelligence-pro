@@ -208,6 +208,7 @@ struct PPGCaptureGuideView: View {
                     Text("同时做到")
                         .font(.headline)
                     bulletRow(text: "中指盖闪光灯、食指盖镜头，两处都盖严", correct: true)
+                    bulletRow(text: "环境光强时用另一只手遮住镜头周围", correct: true)
                     bulletRow(text: "不要按压过重", correct: true)
                     bulletRow(text: "保持手指稳定不移动", correct: true)
                     bulletRow(text: "若提示信号差，请重新放置后再测量", correct: true)
