@@ -10,6 +10,9 @@ struct PulseAssessmentReportView: View {
     @State private var rows: [String: Row] = [:]
     @State private var baseline: PulseAssessmentBaseline?
     @State private var loading = false
+    @State private var refreshFinished = false
+    @State private var savedSnapshot: PulseAssessmentSnapshot?
+    @State private var saveMessage: String?
     @State private var message: String?
     @State private var store = HKHealthStore()
 
@@ -61,7 +64,9 @@ struct PulseAssessmentReportView: View {
                         if let reason = input.reason { Text(reason).font(.subheadline) }
                     }
                     ForEach(Array(input.rounds.enumerated()),id:\.offset) { i, round in
-                        LabeledContent("第 \(i+1) 轮",value:format(round.rate) + " 次/分")
+                        LabeledContent("第 \(i+1) 轮 · " + (round.hand?.rawValue ?? "未标记"),value:format(round.rate) + " 次/分")
+                        Text(round.start.formatted() + " – " + round.end.formatted()).font(.caption).foregroundStyle(.secondary)
+                        LabeledContent("指尖覆盖 · 峰间距变异", value: round.coverage.formatted(.percent.precision(.fractionLength(1))) + " / " + round.coefficientOfVariation.formatted(.percent.precision(.fractionLength(1))))
                     }
                     if let spread = input.spread { LabeledContent("轮间最大差",value:format(spread) + " 次/分") }
                     Text(input.date.formatted()).font(.caption).foregroundStyle(.secondary)
@@ -94,7 +99,17 @@ struct PulseAssessmentReportView: View {
                     Text("突发胸痛、严重呼吸困难、昏厥或卒中征象应立即寻求急救，不等待把脉。").font(.footnote)
                 }
                 Section("报告与专业资料") {
-                    ShareLink(item:reportText) { Label("分享本次报告",systemImage:"square.and.arrow.up") }.disabled(loading)
+                    Button { saveSnapshot() } label: {
+                        Label(savedSnapshot == nil ? "保存本次报告" : "已保存本次报告", systemImage: "tray.and.arrow.down")
+                    }.disabled(loading || !refreshFinished || savedSnapshot != nil)
+                    .accessibilityIdentifier("pulse-assessment-save")
+                    if let savedSnapshot {
+                        NavigationLink("查看已保存快照") { PulseAssessmentSnapshotView(snapshot: savedSnapshot) }
+                    }
+                    if let saveMessage { Text(saveMessage).font(.caption).foregroundStyle(.secondary) }
+                    Text("保存独立本地副本，可在报告历史中删除。").font(.footnote)
+                    ShareLink(item:reportText) { Label("分享本次报告",systemImage:"square.and.arrow.up") }.disabled(loading || !refreshFinished)
+                    if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText).id(reportText) }
                     NavigationLink("中医体质计分") { ConstitutionStandardScoreView() }
                     NavigationLink("四诊专业记录") { PulseFourExaminationView() }
                     NavigationLink("实际健康记录与趋势") { PulseAdditionalHealthView() }
@@ -104,7 +119,11 @@ struct PulseAssessmentReportView: View {
             .navigationTitle("身体状态报告")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { dismiss() } } }
-            .task { await refresh(authorize:false) }
+            .task {
+                do { savedSnapshot = try PulseAssessmentSnapshotStore.load().records.first { $0.id == input.id } }
+                catch { saveMessage = "历史读取失败，原档案不会被覆盖。" }
+                await refresh(authorize:false)
+            }
         }
     }
     private var summary: [String] {
@@ -122,12 +141,23 @@ struct PulseAssessmentReportView: View {
     }
     private var reportText: String {
         var lines = ["身体状态报告 · \(input.date.formatted())"] + summary
-        if let rate = input.rate { lines.append("本次光学脉率：\(format(rate)) 次/分") }
+        if let rate = input.rate { lines.append("本次实验光学脉率：\(format(rate)) 次/分") }
+        if let reason = input.reason { lines.append(reason) }
+        for (i, round) in input.rounds.enumerated() {
+            lines.append("第 \(i+1) 轮：\(format(round.rate)) 次/分；\(round.hand?.rawValue ?? "未标记")；\(round.start.formatted()) – \(round.end.formatted())；覆盖 \(round.coverage.formatted(.percent.precision(.fractionLength(1))))")
+        }
+        if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
         for (_,keys) in groups {
             for key in keys { lines.append("\(key)：\(rows[key]?.value ?? "—") · \(rows[key]?.detail ?? "尚无记录")") }
         }
         lines.append("时段交集非逐搏同步；无数据不代表正常。未评估器官功能，不作疾病或中医辨证诊断。")
         return lines.joined(separator:"\n")
+    }
+    @MainActor private func saveSnapshot() {
+        guard !loading, refreshFinished, savedSnapshot == nil,
+              let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText) else { return }
+        do { try PulseAssessmentSnapshotStore.save(value); savedSnapshot = value; saveMessage = "本次报告已保存至本地历史。" }
+        catch { saveMessage = "报告保存失败，原档案未覆盖。" }
     }
     private func format(_ x: Double) -> String { x.formatted(.number.precision(.fractionLength(0...2))) }
     private func label(_ s: HKSample) -> String {
@@ -137,12 +167,13 @@ struct PulseAssessmentReportView: View {
     private func row(_ value: String, start: Date, end: Date, source: String, hours: Double, overlap: Bool = false) -> Row? {
         let relation = input.relation(start:start,end:end,recentHours:hours,allowOverlap:overlap)
         guard relation != .invalid else { return nil }
-        return Row(value:value,detail:relation.rawValue + " · " + source + " · " + end.formatted())
+        return Row(value:value,detail:relation.rawValue + " · " + source + " · " + start.formatted() + " – " + end.formatted())
     }
     @MainActor private func refresh(authorize: Bool) async {
         guard !loading else { return }
-        guard HKHealthStore.isHealthDataAvailable() else { message = "当前设备不支持健康数据。"; return }
-        loading = true; defer { loading = false }
+        guard HKHealthStore.isHealthDataAvailable() else { message = "当前设备不支持健康数据。"; refreshFinished = true; return }
+        loading = true; refreshFinished = false
+        defer { loading = false; refreshFinished = !Task.isCancelled }
         let descriptors = metrics
         if authorize {
             var types = Set<HKObjectType>()
@@ -167,7 +198,23 @@ struct PulseAssessmentReportView: View {
             do {
                 let samples = try await query(type,predicate:predicate,limit:m.id == .restingHeartRate ? 201 : 1)
                     .compactMap { $0 as? HKQuantitySample }
-                guard let s = samples.first else { continue }
+                var chosen = samples.first
+                if m.overlap && !input.rounds.isEmpty {
+                    var overlapping: [HKQuantitySample] = []
+                    for round in input.rounds {
+                        let window = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                            predicate, HKQuery.predicateForSamples(withStart: round.start, end: round.end)
+                        ])
+                        let matches = try await query(type, predicate: window, limit: 10).compactMap { $0 as? HKQuantitySample }
+                        overlapping += matches.filter { sample in
+                            let value = sample.quantity.doubleValue(for: m.unit) * m.scale
+                            return value.isFinite && value > 0 && (m.suffix != "%" || value <= 100) &&
+                                input.relation(start: sample.startDate, end: sample.endDate, recentHours: m.hours) == .overlap
+                        }
+                    }
+                    if let best = overlapping.max(by: { $0.endDate < $1.endDate }) { chosen = best }
+                }
+                guard let s = chosen else { continue }
                 let value = s.quantity.doubleValue(for:m.unit)*m.scale
                 guard value.isFinite, value > 0, m.suffix != "%" || value <= 100 else { continue }
                 next[m.name] = row(format(value)+" "+m.suffix,start:s.startDate,end:s.endDate,source:label(s),hours:m.hours,overlap:m.overlap)

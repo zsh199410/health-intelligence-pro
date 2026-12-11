@@ -78,6 +78,10 @@ struct PulseCenterView: View {
                     featureRow("把脉档案", detail: "全部记录、质量字段与心电对照", icon: "chart.xyaxis.line", tint: .blue)
                 }
                 .accessibilityIdentifier("pulse-dashboard-archive")
+                NavigationLink { PulseAssessmentHistoryView() } label: {
+                    featureRow("身体报告历史", detail: "保存快照、回看与 PDF", icon: "doc.text", tint: .indigo)
+                }
+                .accessibilityIdentifier("pulse-assessment-history")
                 if let latest = dashboardArchive.newestFirst.first {
                     NavigationLink { PulseReportView(entry: latest) } label: {
                         featureRow("最近报告", detail: "测量依据、局限与 PDF 导出", icon: "doc.text", tint: .indigo)
