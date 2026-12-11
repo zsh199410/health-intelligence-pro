@@ -62,6 +62,9 @@ struct PulseCenterView: View {
                 flowCard
                 vitalsCard
                 ecgCard
+                NavigationLink { PulseKnowledgeView() } label: {
+                    Label("二十八脉知识库", systemImage: "book")
+                }.buttonStyle(.bordered)
                 NavigationLink { ConstitutionObservationView() } label: {
                     Label("体质辨识 · 自我观察", systemImage: "leaf")
                 }.buttonStyle(.bordered)
