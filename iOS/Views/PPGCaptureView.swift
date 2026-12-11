@@ -74,7 +74,7 @@ struct PPGCaptureView: View {
     var body: some View {
         Form {
             Section("智能把脉 · 相机 PPG 实验功能") {
-                Text("将指腹轻轻覆盖后置广角镜头和补光灯，保持静止。开始后先稳定补光与曝光约 2 秒，再采集约 12 秒自动结束。如有不适或发热，请立即停止。")
+                Text("两根手指：中指盖住闪光灯，食指指腹轻轻覆盖后置广角镜头，保持静止。放好位置震一下自动开始，采集约 12 秒自动结束。如有不适或发热，请立即停止。")
                 statusContent
                 if state.stage.isBusy {
                     Button("停止采集", role: .cancel) { capture.stop() }
@@ -183,6 +183,11 @@ struct PPGCaptureView: View {
         .onChange(of: state.stage) { _, stage in
             if stage == .completed || stage == .failed {
                 uploadReport()
+            }
+            if stage == .completed, let estimate = state.estimate {
+                var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
+                raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])
+                UserDefaults.standard.set(Array(raw.suffix(200)), forKey: "pulseRecords")
             }
         }
         .sheet(isPresented: $showingGuide) {
