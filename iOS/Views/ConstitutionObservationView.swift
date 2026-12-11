@@ -11,9 +11,13 @@ struct ConstitutionObservationView: View {
 
     var body: some View {
         Form {
+            Section("标准计分") {
+                NavigationLink("GB/T 46939-2025 附录 A 计分器") { ConstitutionStandardScoreView() }
+                Text("按正式表格逐项录入分值，不使用光学脉搏替代问卷。").font(.footnote)
+            }
             Section("标准与使用边界") {
                 Text("GB/T 46939-2025 中医体质分类与判定（2026 年 4 月 1 日实施）")
-                Text("正式问卷、计分条款及使用授权待核验。本页为独立自我观察记录，不是国标问卷，不计算体质分、不输出体质判定，也不读取 PPG。").font(.footnote)
+                Text("本页自我观察与标准计分器独立，标准题目原文使用授权仍待确认。本页为独立自我观察记录，不是国标问卷，不计算体质分、不输出体质判定，也不读取 PPG。").font(.footnote)
                 Link("查看国家标准官方页面", destination: source)
             }
             Section("九类观察 · \(answers.count)/9") {
