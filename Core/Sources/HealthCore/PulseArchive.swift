@@ -47,11 +47,12 @@ public struct PulseArchive: Codable, Equatable, Sendable {
         public let optical: PulseMeasurementSession.Optical
         public var waveform: WaveformSummary?
         public var trace: Trace?
+        public var signalFeatures: PulseSignalFeatures?
         public var session: PulseMeasurementSession?
         public var ecgClassification: String?
         public init(id: UUID = UUID(), optical: PulseMeasurementSession.Optical,
-                    waveform: WaveformSummary?, trace: Trace? = nil, session: PulseMeasurementSession? = nil, ecgClassification: String? = nil) {
-            self.id = id; self.optical = optical; self.waveform = waveform; self.trace = trace; self.session = session
+                    waveform: WaveformSummary?, trace: Trace? = nil, signalFeatures: PulseSignalFeatures? = nil, session: PulseMeasurementSession? = nil, ecgClassification: String? = nil) {
+            self.id = id; self.optical = optical; self.waveform = waveform; self.trace = trace; self.signalFeatures = signalFeatures; self.session = session
             self.ecgClassification = ecgClassification
         }
     }
@@ -77,17 +78,22 @@ public struct PulseArchive: Codable, Equatable, Sendable {
         return true
     }
 
-    @discardableResult public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?, trace: Trace? = nil) -> Bool {
+    @discardableResult public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?, trace: Trace? = nil, signalFeatures: PulseSignalFeatures? = nil) -> Bool {
         guard optical.hasValidMetadata else { return false }
         if let trace {
             guard Trace(channel: trace.channel, points: trace.points) != nil,
                   trace.channel == optical.channel else { return false }
         }
+        if let signalFeatures {
+            guard PulseSignalFeatures(intervalsSeconds: signalFeatures.intervalsSeconds) != nil,
+                  signalFeatures.coverage(of: optical.end.timeIntervalSince(optical.start)) != nil else { return false }
+        }
         if let index = entries.firstIndex(where: { $0.optical == optical }) {
             if let waveform { entries[index].waveform = waveform }
             if let trace { entries[index].trace = trace }
+            if let signalFeatures { entries[index].signalFeatures = signalFeatures }
         } else {
-            entries.append(Entry(optical: optical, waveform: waveform, trace: trace))
+            entries.append(Entry(optical: optical, waveform: waveform, trace: trace, signalFeatures: signalFeatures))
         }
         return true
     }

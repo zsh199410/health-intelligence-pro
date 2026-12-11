@@ -26,6 +26,20 @@ public struct PulseReportContent: Equatable, Sendable {
         if let wave = entry.waveform {
             result.append(Section(title: "波形摘要", lines: ["\(wave.frameCount) 帧；\(fmt(wave.duration)) 秒", "所选通道亮度范围：\(String(format: "%.3f", wave.minimum))–\(String(format: "%.3f", wave.maximum))"]))
         } else { result.append(Section(title: "波形摘要", lines: ["未保存，不补造波形。"])) }
+        if let features = entry.signalFeatures {
+            var lines = [
+                "有效连续峰间距：\(features.intervalsSeconds.count) 个",
+                "中位间期：\(fmt(features.medianMilliseconds)) 毫秒",
+                "间期范围：\(fmt(features.minimumMilliseconds))–\(fmt(features.maximumMilliseconds)) 毫秒",
+                "连续分析段：\(fmt(features.segmentDuration)) 秒",
+                "段内间期变异系数：\(fmt(features.coefficientOfVariation * 100))%"
+            ]
+            if let fraction = features.coverage(of: o.end.timeIntervalSince(o.start)) {
+                lines.append("连续分析段占采集窗口：\(fmt(fraction * 100))%")
+            }
+            lines.append("仅描述通过门禁的光学分析段，不反映所有搏动；不等同于 HRV、脉力或中医脉象。")
+            result.append(Section(title: "脉搏信号特征", lines: lines))
+        }
         if let trace = entry.trace {
             result.append(Section(title: "原始亮度序列", lines: ["\(trace.points.count) 个实际采样点；\(trace.channel) 通道；保留时间断点。App 内可回看，PDF 附实际光学曲线，文本仅提供摘要。"]))
         }

@@ -170,6 +170,11 @@ struct PPGCaptureView: View {
             if state.stage == .completed, let estimate = state.estimate,
                let shortest = estimate.intervals.min(), let longest = estimate.intervals.max(),
                let first = state.waveform.first, let last = state.waveform.last {
+                if let features = PulseSignalFeatures(intervalsSeconds: estimate.intervals) {
+                    Section("脉搏信号特征") {
+                        PulseSignalFeaturesView(features: features, duration: state.acquisitionWindow.map { $0.upperBound.timeIntervalSince($0.lowerBound) })
+                    }
+                }
                 Section("本次脉搏 · 实验估算") {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("光学脉率", systemImage: "heart.fill").font(.subheadline).foregroundStyle(.red)
@@ -327,7 +332,9 @@ struct PPGCaptureView: View {
             })
         } else { trace = nil }
         do {
-            try PulseLocalArchive.capture(optical, waveform: wave, trace: trace)
+            let features = PulseSignalFeatures(intervalsSeconds: estimate.intervals)
+            let validFeatures = features.flatMap { $0.coverage(of: window.upperBound.timeIntervalSince(window.lowerBound)) == nil ? nil : $0 }
+            try PulseLocalArchive.capture(optical, waveform: wave, trace: trace, signalFeatures: validFeatures)
             if precision && series.isComplete {
                 try PulseLocalArchive.precision(series)
                 seriesNotice = "三轮原值及重复性分析已保存。"

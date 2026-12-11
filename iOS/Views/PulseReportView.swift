@@ -22,6 +22,11 @@ struct PulseReportView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            if let features = entry.signalFeatures {
+                Section("脉搏信号特征") {
+                    PulseSignalFeaturesView(features: features, duration: entry.optical.end.timeIntervalSince(entry.optical.start))
+                }
+            }
             if let trace = entry.trace {
                 Section("实际光学波形") { PulseStoredTraceView(trace: trace) }
             }
