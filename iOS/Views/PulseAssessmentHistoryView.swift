@@ -7,6 +7,11 @@ struct PulseAssessmentHistoryView: View {
     @State private var records: [PulseAssessmentSnapshot] = []
     @State private var error: String?
     @State private var pendingDelete: UUID?
+
+    private func rateText(_ snapshot: PulseAssessmentSnapshot) -> String {
+        guard let rate = snapshot.rate else { return snapshot.outcomeLabel }
+        return String(format: "%.0f 次/分", rate)
+    }
     var body: some View {
         List {
             if let error { Text(error).foregroundStyle(.secondary) }
@@ -20,7 +25,7 @@ struct PulseAssessmentHistoryView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(snapshot.measuredAt.formatted()).font(.headline)
-                        Text(snapshot.rate.map { $0.formatted(.number.precision(.fractionLength(0...1))) + " 次/分" } ?? snapshot.outcomeLabel)
+                        Text(rateText(snapshot))
                         Text(snapshot.precision ? "精准三轮 · 已保存快照" : "快速测量 · 已保存快照").font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -39,14 +44,14 @@ struct PulseAssessmentHistoryView: View {
                 guard let id = pendingDelete else { return }
                 pendingDelete = nil
                 do { try PulseAssessmentSnapshotStore.delete(id); reload() }
-                catch { error = "删除失败，原档案未覆盖。" }
+                catch { self.error = "删除失败，原档案未覆盖。" }
             }
             Button("取消", role: .cancel) { pendingDelete = nil }
         }
     }
     @MainActor private func reload() {
-        do { records = try PulseAssessmentSnapshotStore.load().records.sorted { $0.measuredAt > $1.measuredAt }; error = nil }
-        catch { records = []; error = "报告读取失败，不覆盖原文件。" }
+        do { records = try PulseAssessmentSnapshotStore.load().records.sorted { $0.measuredAt > $1.measuredAt }; self.error = nil }
+        catch { records = []; self.error = "报告读取失败，不覆盖原文件。" }
     }
 }
 
@@ -81,8 +86,8 @@ struct PulseAssessmentPDFControls: View {
         if let url {
             ShareLink(item: url) { Label("分享 PDF", systemImage: "doc.richtext") }
             Button("删除临时 PDF", role: .destructive) {
-                do { try FileManager.default.removeItem(at: url); self.url = nil; error = nil }
-                catch { error = "临时文件删除失败。" }
+                do { try FileManager.default.removeItem(at: url); self.url = nil; self.error = nil }
+                catch { self.error = "临时文件删除失败。" }
             }
         } else {
             Button { generate() } label: { Label("生成 PDF", systemImage: "doc.text") }
@@ -108,11 +113,11 @@ struct PulseAssessmentPDFControls: View {
                 offset += range.length
             }
         }
-        guard offset == attributed.length, offset > 0 else { error = "分页未完成，未保存不完整 PDF。"; return }
+        guard offset == attributed.length, offset > 0 else { self.error = "分页未完成，未保存不完整 PDF。"; return }
         do {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("PulseAssessment-\(UUID().uuidString).pdf")
             try data.write(to: file, options: [.atomic, .completeFileProtection])
-            url = file; error = nil
+            url = file; self.error = nil
         } catch { self.error = "PDF 生成失败，可分享文字报告。" }
     }
 }
