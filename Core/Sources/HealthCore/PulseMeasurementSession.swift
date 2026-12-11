@@ -25,9 +25,12 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
             self.value = value; self.start = start; self.end = end
             self.source = source; self.sourceLabel = sourceLabel
         }
+        fileprivate var isWellFormed: Bool {
+            value.isFinite && value > 0 && start.timeIntervalSinceReferenceDate.isFinite &&
+            end.timeIntervalSinceReferenceDate.isFinite && end >= start
+        }
         fileprivate func matches(since: Date, now: Date) -> Bool {
-            value.isFinite && value > 0 && source == .appleWatch &&
-            start >= since && end >= start && end <= now
+            isWellFormed && source == .appleWatch && start >= since && end <= now
         }
     }
     public struct Reading: Codable, Equatable, Sendable {
@@ -80,7 +83,7 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
               let current = baseline[metric], current.status != .skipped,
               current.status != .timedOut else { return false }
         guard sample.matches(since: phaseStartedAt, now: now) else {
-            if current.status != .synchronized { baseline[metric] = Reading(status: .outsideSession, sample: sample) }
+            if current.status != .synchronized { baseline[metric] = Reading(status: .outsideSession, sample: sample.isWellFormed ? sample : nil) }
             return false
         }
         if let old = current.sample, current.status == .synchronized, old.end >= sample.end { return false }
@@ -138,7 +141,7 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
         guard phase == .ecg, now >= phaseStartedAt,
               ecg.status == .waiting || ecg.status == .outsideSession else { return false }
         guard sample.matches(since: phaseStartedAt, now: now) else {
-            ecg = Reading(status: .outsideSession, sample: sample); return false
+            ecg = Reading(status: .outsideSession, sample: sample.isWellFormed ? sample : nil); return false
         }
         ecg = Reading(status: .synchronized, sample: sample); return true
     }

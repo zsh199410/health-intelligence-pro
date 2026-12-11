@@ -85,4 +85,12 @@ final class PulseMeasurementSessionTests: XCTestCase {
         XCTAssertFalse(s.beginECG(at: at(53)))
         XCTAssertEqual(s.phase, .cancelled)
     }
+    func testMalformedReferenceIsNotPersisted() throws {
+        var s = PulseMeasurementSession(createdAt: t)
+        XCTAssertTrue(s.beginBaseline(at: at(30)))
+        XCTAssertFalse(s.receiveBaseline(sample(31, 32, value: .nan), for: .heartRate, now: at(35)))
+        XCTAssertNil(s.baseline[.heartRate]?.sample)
+        XCTAssertEqual(s.baseline[.heartRate]?.status, .outsideSession)
+        XCTAssertNoThrow(try JSONEncoder().encode(s))
+    }
 }
