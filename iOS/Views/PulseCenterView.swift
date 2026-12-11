@@ -54,13 +54,13 @@ struct PulseCenterView: View {
                     NavigationLink {
                         PPGCaptureView()
                     } label: {
-                        featureRow("快速把脉", detail: "约 12 秒 · 手机光学脉搏", icon: "waveform.path", tint: .red)
+                        featureRow("快速把脉", detail: "约 12 秒 · 支持左右手标记", icon: "waveform.path", tint: .red)
                     }
                     .accessibilityIdentifier("ppg-center-quick-entry")
                     NavigationLink {
                         PPGCaptureView(precision: true)
                     } label: {
-                        featureRow("精准把脉", detail: "3 × 30 秒 · 实验重复性分析", icon: "timer", tint: .blue)
+                        featureRow("精准把脉", detail: "同侧 3 × 30 秒 · 实验重复性分析", icon: "timer", tint: .blue)
                     }
                     .accessibilityIdentifier("ppg-center-precision-entry")
             }

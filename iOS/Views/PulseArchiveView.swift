@@ -8,6 +8,8 @@ struct PulseArchiveView: View {
     @State private var pendingDelete: UUID?
     @State private var pendingSeriesDelete: UUID?
     @State private var limit = 10
+    @State private var handFilter: PulseMeasurementSession.MeasurementHand?
+    private var filtered: [PulseArchive.Entry] { archive.newestFirst.filter { handFilter == nil || $0.optical.hand == handFilter } }
 
     var body: some View {
         List {
@@ -40,19 +42,30 @@ struct PulseArchiveView: View {
                         Text("30 次").tag(30)
                         Text("全部").tag(Int.max)
                     }.pickerStyle(.segmented)
-                    let recent = Array(archive.newestFirst.prefix(limit))
+                    Picker("测量手筛选", selection: $handFilter) {
+                        Text("全部").tag(nil as PulseMeasurementSession.MeasurementHand?)
+                        ForEach(PulseMeasurementSession.MeasurementHand.allCases, id: \.self) {
+                            Text($0.rawValue).tag(Optional($0))
+                        }
+                    }.pickerStyle(.segmented)
+                    let recent = Array(filtered.prefix(limit))
                     Text("共 \(recent.count) 条有效记录").font(.caption).foregroundStyle(.secondary)
                     Chart(recent) { entry in
                         PointMark(x: .value("时间", entry.optical.start), y: .value("光学脉率", entry.optical.rate))
-                            .foregroundStyle(Color.red)
+                            .foregroundStyle(by: .value("测量手", entry.optical.hand?.rawValue ?? "未标记"))
                     }
                     .chartYAxisLabel("次/分")
                     .frame(height: 180)
-                    Text("实际记录点，不插值，不作诊断。").font(.caption).foregroundStyle(.secondary)
+                    Text("实际记录点，不插值，不作诊断；尽量对照同一只手。").font(.caption).foregroundStyle(.secondary)
                     .accessibilityLabel("最近有效光学脉率趋势，具体数值见下方记录")
                 }
+                Section("左右手独立对照") {
+                    NavigationLink { PulseHandComparisonView(entries: archive.newestFirst) } label: {
+                        Label("选择左手与右手记录", systemImage: "arrow.left.arrow.right")
+                    }
+                }
                 Section("档案") {
-                    ForEach(archive.newestFirst) { entry in
+                    ForEach(filtered) { entry in
                         DisclosureGroup {
                             LabeledContent("测量手（本人标记）", value: entry.optical.hand?.rawValue ?? "未标记")
                             LabeledContent("光学脉率", value: "\(entry.optical.rate.formatted(.number.precision(.fractionLength(1)))) 次/分")

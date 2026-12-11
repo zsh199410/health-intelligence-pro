@@ -188,3 +188,34 @@ struct PPGCaptureGuideView: View {
         .padding(.vertical, 4)
     }
 }
+
+
+/// Correction guidance uses existing capture reasons, not inferred diagnoses.
+struct PPGCorrectionGuide {
+    let title: String
+    let instruction: String
+    let placement: PPGFingertipPlacement?
+    static func forRejection(_ code: String?, message: String) -> Self? {
+        if message.contains("温度") || message.contains("发热") {
+            return .init(title: "先降温", instruction: "移开手指，等待手机和手指恢复舒适后再测。", placement: nil)
+        }
+        if message.contains("中断") || message.contains("权限") {
+            return .init(title: "重新准备", instruction: "检查相机可用性和权限，回到前台后重试。", placement: nil)
+        }
+        switch code {
+        case "Q-CLIP", "C-COVERAGE", "Q-CONTACT":
+            return .init(title: "检查覆盖与漏光", instruction: "两根手指分别盖严主镜头和闪光灯，轻贴，另一只手遮光。", placement: .tilted)
+        case "Q-TIME", "E-SEGMENT", "E-INTERVALS", "E-PEAKS":
+            return .init(title: "重新稳定采集", instruction: "放稳手机和手臂，不换手，不移动；测量失败也可能有其他原因。", placement: .moving)
+        case "Q-FLAT", "E-SWING":
+            return .init(title: "检查指腹接触", instruction: "放松压力，确认食指盖的是实际主镜头。信号偏弱并不等于脉弱。", placement: .pressed)
+        case "P-DURATION", "Q-DUR":
+            return .init(title: "采集时长不足", instruction: "定位成功后保持静止直到自动结束，不要提前移开。", placement: .moving)
+        default:
+            if message.contains("盖严") || message.contains("位置") {
+                return .init(title: "重新放置双指", instruction: "食指盖主镜头、中指盖闪光灯，两处同时轻盖。", placement: .lensOnly)
+            }
+            return nil
+        }
+    }
+}

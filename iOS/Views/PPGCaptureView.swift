@@ -131,7 +131,7 @@ struct PPGCaptureView: View {
             }
             Section("测量手") {
                 Picker("食指所在手", selection: $selectedHand) {
-                    Text("不标记").tag(nil as PulseMeasurementSession.MeasurementHand?)
+                    Text(precision ? "请选择" : "不标记").tag(nil as PulseMeasurementSession.MeasurementHand?)
                     ForEach(PulseMeasurementSession.MeasurementHand.allCases, id: \.self) {
                         Text($0.rawValue).tag(Optional($0))
                     }
@@ -139,7 +139,7 @@ struct PPGCaptureView: View {
                 .pickerStyle(.segmented)
                 .disabled(state.stage.isBusy || (precision && !series.rounds.isEmpty) || pendingArchiveSave)
                 .accessibilityIdentifier("ppg-measurement-hand")
-                Text(precision ? "精准三轮固定同一只手；建议先选左手或右手。" : "标记覆盖主镜头的食指所在手；日常趋势尽量使用同一侧。")
+                Text(precision ? "先选择左手或右手；精准三轮固定同一只手。" : "标记覆盖主镜头的食指所在手；日常趋势尽量使用同一侧。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("测量") {
@@ -164,11 +164,21 @@ struct PPGCaptureView: View {
                     }
                     .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
-                        .disabled(phase != .active || (precision && (resting || series.isComplete)))
+                        .disabled(phase != .active || (precision && (selectedHand == nil || resting || series.isComplete)))
                 }
                 if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
-                    PPGPlacementAnimationView()
-                        .frame(maxWidth: .infinity)
+                    if state.stage == .failed, let correction = PPGCorrectionGuide.forRejection(state.rejectCode, message: state.message) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(correction.title, systemImage: "exclamationmark.circle").font(.headline)
+                            if let placement = correction.placement {
+                                PPGPhoneBackDiagramView(placement: placement)
+                            }
+                            Text(correction.instruction).font(.subheadline)
+                        }
+                    } else {
+                        PPGPlacementAnimationView()
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 Button("查看完整放置指南") { showingGuide = true }
                     .disabled(state.stage.isBusy)
@@ -388,10 +398,20 @@ struct PPGCaptureView: View {
                 ProgressView()
                 Text("相机尚未开始计时，可以停止。").font(.footnote)
             case .acquiring:
-                ProgressView(value: min(max(0, state.elapsed), capture.measurementDuration), total: capture.measurementDuration)
-                    .accessibilityLabel("采集时间进度")
-                Text("剩余约 \(max(0, Int(ceil(capture.measurementDuration - state.elapsed)))) 秒")
-                    .font(.subheadline.monospacedDigit())
+                if state.elapsed > 0 {
+                    ProgressView(value: min(max(0, state.elapsed), capture.measurementDuration), total: capture.measurementDuration)
+                        .accessibilityLabel("采集时间进度")
+                    Text("剩余约 \(max(0, Int(ceil(capture.measurementDuration - state.elapsed)))) 秒")
+                        .font(.subheadline.monospacedDigit())
+                } else {
+                    ProgressView()
+                    Text("正在定位或稳定补光，正式采集计时尚未开始。").font(.subheadline)
+                }
+                if state.message.contains("漏光") || state.message.contains("环境光") {
+                    Label("用另一只手从周边遮光，不要压紧指腹。", systemImage: "sun.max").font(.footnote)
+                } else if state.message.contains("未盖严") || state.message.contains("盖严") {
+                    Label("确认食指盖实际主镜头、中指盖闪光灯。", systemImage: "hand.raised").font(.footnote)
+                }
                 Text("食指、中指分别轻盖镜头和闪光灯；不要换手，必要时另一只手遮光。质量将在结束后评估。").font(.footnote)
             case .completed:
                 Label("实验初筛通过", systemImage: "checkmark.circle")

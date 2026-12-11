@@ -72,6 +72,14 @@ final class PPGCaptureFlowTests: XCTestCase {
         XCTAssertTrue(guide.isHittable)
         guide.tap()
         XCTAssertTrue(app.navigationBars["正确放置手指"].waitForExistence(timeout: 10))
+        let next = app.buttons["ppg-guide-next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        next.tap()
+        XCTAssertFalse(app.descendants(matching: .any)["ppg-pulse-result"].exists)
+        let guideShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        guideShot.name = "ppg-two-finger-animated-guide"
+        guideShot.lifetime = .keepAlways
+        add(guideShot)
         app.buttons["完成"].tap()
 
         let back = app.navigationBars["指尖脉搏信号"].buttons.element(boundBy: 0)
