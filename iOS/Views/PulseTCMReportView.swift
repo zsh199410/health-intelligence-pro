@@ -70,11 +70,11 @@ struct PulseTCMReportView: View {
                 offset += visible.length
             }
         }
-        guard offset == attributed.length else { error = "PDF 分页未完成，未保存不完整文件。"; return }
+        guard offset == attributed.length else { self.error = "PDF 分页未完成，未保存不完整文件。"; return }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("TCMPulse-\(UUID().uuidString).pdf")
         do {
             try data.write(to: url, options: [.atomic, .completeFileProtection])
-            pdf = url; error = nil
-        } catch { error = "PDF 保存失败，可分享文字报告。" }
+            pdf = url; self.error = nil
+        } catch { self.error = "PDF 保存失败，可分享文字报告。" }
     }
 }
