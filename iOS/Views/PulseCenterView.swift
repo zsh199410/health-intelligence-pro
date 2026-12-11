@@ -85,6 +85,20 @@ struct PulseCenterView: View {
                     .accessibilityIdentifier("pulse-dashboard-report")
                 }
             } header: { Text("趋势与报告") }
+            Section("全身健康观测") {
+                NavigationLink {
+                    PulseWholeHealthView(optical: dashboardArchive.newestFirst.first?.optical,
+                                         watch: latestVitals, ecgRate: latestECGRate,
+                                         ecgDate: latestECGDate, ecgSource: latestECGSource)
+                } label: {
+                    featureRow("全身健康观测", detail: "真实指标、主观症状与记录", icon: "figure.stand", tint: .blue)
+                }
+                .accessibilityIdentifier("pulse-whole-health")
+                NavigationLink { PulseOrganKnowledgeView() } label: {
+                    featureRow("五脏六腑", detail: "传统脏腑理论与观察边界", icon: "book.closed", tint: .indigo)
+                }
+                .accessibilityIdentifier("pulse-organ-knowledge")
+            }
             Section("中医健康管理") {
                 NavigationLink { ConstitutionObservationView() } label: {
                     featureRow("体质自我观察", detail: "九类观察 · 非国标判定", icon: "leaf", tint: .green)

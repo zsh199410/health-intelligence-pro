@@ -1,0 +1,161 @@
+import SwiftUI
+import HealthCore
+
+struct PulseOrganKnowledgeView: View {
+    @State private var query = ""
+    var body: some View {
+        List {
+            Section {
+                Label("传统脏腑理论", systemImage: "book").font(.headline)
+                Text("五脏六腑属于中医功能概念体系，与现代医学器官并非逐项等同。手机与手表不能测出脏腑虚实或器官功能。以下是学习与观察指引，不是诊断结果。").font(.footnote)
+            }
+            ForEach(PulseOrganKnowledge.Group.allCases, id: \.self) { group in
+                Section(group.rawValue) {
+                    ForEach(PulseOrganKnowledge.search(query).filter { $0.group == group }) { entry in
+                        NavigationLink {
+                            List {
+                                Section("传统理论") { Text(entry.theory) }
+                                Section("日常自我观察") { Text(entry.observation) }
+                                Section("测量边界") { Text("没有可验证的本脏腑直接测量。不得从指尖脉搏波、HRV、血氧或心电图推断该器官正常或异常。") }
+                            }
+                            .navigationTitle(entry.name)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.name).font(.headline)
+                                Text(entry.theory).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            Section("参考阅读") {
+                Link("中国中医药报 · 脉诊理论发展", destination: URL(string: "https://www.cntcm.com.cn/m/content/202504/25/c273608.html")!)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("五脏六腑")
+        .searchable(text: $query, prompt: "搜索脏腑或传统概念")
+    }
+}
+
+struct PulseWholeHealthView: View {
+    let optical: PulseMeasurementSession.Optical?
+    let watch: [PulseMeasurementSession.Metric: PulseMeasurementSession.Sample]
+    let ecgRate: Double?
+    let ecgDate: Date?
+    let ecgSource: String?
+
+    private let metrics: [(PulseMeasurementSession.Metric, String, String)] = [
+        (.heartRate, "Watch 心率", "次/分"), (.hrvSDNN, "HRV SDNN", "毫秒"),
+        (.oxygenSaturation, "血氧", "%"), (.respiratoryRate, "呼吸频率", "次/分")
+    ]
+    var body: some View {
+        List {
+            Section("心血管与呼吸 · 最近记录") {
+                if let optical {
+                    LabeledContent("光学脉率", value: "\(optical.rate.formatted(.number.precision(.fractionLength(1)))) 次/分")
+                    Text(optical.start.formatted()).font(.caption).foregroundStyle(.secondary)
+                } else { LabeledContent("光学脉率", value: "暂无记录") }
+                ForEach(metrics, id: \.0) { metric, title, unit in
+                    VStack(alignment: .leading, spacing: 4) {
+                        LabeledContent(title, value: watch[metric].map { "\($0.value.formatted(.number.precision(.fractionLength(1)))) \(unit)" } ?? "暂无记录")
+                        if let sample = watch[metric] {
+                            Text(sample.sourceLabel + " · " + sample.end.formatted()).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                LabeledContent("ECG 平均心率", value: ecgRate.map { "\($0.formatted(.number.precision(.fractionLength(1)))) 次/分" } ?? "暂无记录")
+                if let ecgDate { Text((ecgSource ?? "记录来源未显示") + " · " + ecgDate.formatted()).font(.caption).foregroundStyle(.secondary) }
+                Text("此处为进入页面时的最新记录快照，不代表同一时刻或整体健康评分。返回中心刷新。").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("其他健康维度") {
+                NavigationLink("日常症状与感受记录") { PulseWellnessDiaryView() }
+                NavigationLink("九种体质自我观察") { ConstitutionObservationView() }
+                NavigationLink("五脏六腑理论") { PulseOrganKnowledgeView() }
+                NavigationLink("二十八脉知识") { PulseKnowledgeView() }
+                Text("血压、血糖、睡眠、体温、肝肾功能等不能由本次光学脉搏直接推算。未接入的测量不得显示为正常。").font(.footnote)
+            }
+            Section("健康提示") {
+                Text("持续或明显不适需要医学评估；突发胸痛、严重呼吸困难、昏厥或卒中征象应立即寻求急救，不等待把脉结果。").font(.footnote)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("全身健康观测")
+    }
+}
+
+struct PulseWellnessDiaryView: View {
+    private typealias Diary = PulseWellnessDiary
+    @State private var answers: [Diary.Domain: Diary.Response] = [:]
+    @State private var note = ""
+    @State private var records: [Diary.Entry] = []
+    @State private var message: String?
+    @State private var pendingDelete: UUID?
+
+    var body: some View {
+        Form {
+            Section("自我观察 · 非诊断") {
+                Text("选择需要记录的项目，未选即未记录，不视为正常。").font(.footnote)
+                ForEach(Diary.Domain.allCases, id: \.self) { domain in
+                    Picker(domain.rawValue, selection: Binding(get: { answers[domain] }, set: { answers[domain] = $0 })) {
+                        Text("未记录").tag(nil as Diary.Response?)
+                        ForEach(Diary.Response.allCases, id: \.self) { response in
+                            Text(response.rawValue).tag(Optional(response))
+                        }
+                    }
+                }
+                TextField("补充感受（最多 1000 字）", text: $note, axis: .vertical)
+                Button("保存本地记录") { save() }
+                    .disabled(answers.isEmpty && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Section("历史") {
+                if records.isEmpty { Text("暂无记录").foregroundStyle(.secondary) }
+                ForEach(records.reversed()) { record in
+                    DisclosureGroup(record.date.formatted()) {
+                        ForEach(Diary.Domain.allCases, id: \.self) { domain in
+                            if let response = record.responses[domain] { LabeledContent(domain.rawValue, value: response.rawValue) }
+                        }
+                        if !record.note.isEmpty { Text(record.note) }
+                        Button("删除此记录", role: .destructive) { pendingDelete = record.id }
+                    }
+                }
+            }
+        }
+        .navigationTitle("日常健康记录")
+        .task { reload() }
+        .confirmationDialog("删除此本地记录？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
+            Button("删除", role: .destructive) {
+                guard let id = pendingDelete else { return }
+                do { var current = try read(); current.removeAll { $0.id == id }; try write(current); message = "记录已删除。" }
+                catch { message = "删除失败，原记录未覆盖。" }
+                pendingDelete = nil
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        }
+    }
+    private func fileURL() throws -> URL {
+        var folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("PulseWellness", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues(); values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        return folder.appendingPathComponent("diary-v1.json")
+    }
+    private func read() throws -> [Diary.Entry] {
+        do { return try JSONDecoder().decode([Diary.Entry].self, from: Data(contentsOf: fileURL())) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
+    }
+    private func write(_ entries: [Diary.Entry]) throws {
+        try JSONEncoder().encode(entries).write(to: fileURL(), options: [.atomic, .completeFileProtection])
+        records = entries
+    }
+    private func reload() {
+        do { records = try read() }
+        catch { message = "读取失败，不覆盖原记录。" }
+    }
+    private func save() {
+        guard let entry = Diary.Entry(date: Date(), responses: answers, note: note) else { return }
+        do { var current = try read(); current.append(entry); try write(current); answers = [:]; note = ""; message = "本地记录已保存。" }
+        catch { message = "保存失败，原记录未覆盖。" }
+    }
+}
