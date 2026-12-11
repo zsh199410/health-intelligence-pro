@@ -212,8 +212,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             // Ambient light leaking around the fingers raises green/blue
             // far above the torch-only level; owner-verified that shading
             // the camera restores a clean signal in bright rooms.
-            let ambientLeak = contactRatio >= 0.5 && (meanGreen > 0.28 || meanBlue > 0.34)
-            if contactRatio >= 0.9 && meanRed >= 0.3 && meanRed <= 0.85 {
+            let ambientLeak = contactRatio >= 0.5 && (meanGreen > 0.12 || meanBlue > 0.15)
+            if contactRatio >= 0.9 && meanRed >= 0.3 && meanRed <= 0.85 && !ambientLeak {
                 if coveredSince == nil { coveredSince = now }
                 if let since = coveredSince, now - since >= 1.0 {
                     measureStartedAt = now
