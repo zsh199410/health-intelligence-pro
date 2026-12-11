@@ -35,4 +35,21 @@ final class PulsePrecisionSeriesTests: XCTestCase {
         XCTAssertEqual(series.append(round(76, start: 100)), .insufficientRest)
         XCTAssertEqual(series.rounds.count, 1)
     }
+    func testArchiveCompletedSeriesAndDeleteRound() throws {
+        var archive = PulseArchive()
+        var series = PulsePrecisionSeries()
+        XCTAssertFalse(archive.upsertPrecisionSeries(series))
+        for start in [100.0, 145.0, 190.0] {
+            let value = round(76, start: start)
+            XCTAssertEqual(series.append(value), .accepted)
+            XCTAssertTrue(archive.upsertCapture(value, waveform: nil))
+        }
+        XCTAssertTrue(archive.upsertPrecisionSeries(series))
+        XCTAssertTrue(archive.upsertPrecisionSeries(series))
+        XCTAssertEqual(archive.completedPrecisionSeries.count, 1)
+        let restored = try JSONDecoder().decode(PulseArchive.self, from: JSONEncoder().encode(archive))
+        XCTAssertEqual(restored.completedPrecisionSeries, [series])
+        archive.remove(try XCTUnwrap(archive.entries.first?.id))
+        XCTAssertTrue(archive.completedPrecisionSeries.isEmpty)
+    }
 }

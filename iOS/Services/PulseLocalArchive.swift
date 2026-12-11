@@ -35,5 +35,9 @@ enum PulseLocalArchive {
     static func session(_ session: PulseMeasurementSession, ecgClassification: String?) throws {
         try edit { guard $0.attachSession(session, ecgClassification: ecgClassification) else { throw ArchiveError.incompleteSession } }
     }
+    static func precision(_ series: PulsePrecisionSeries) throws {
+        try edit { guard $0.upsertPrecisionSeries(series) else { throw ArchiveError.incompleteSession } }
+    }
+    static func deletePrecision(_ id: UUID) throws { try edit { $0.removePrecisionSeries(id) } }
     static func delete(_ id: UUID) throws { try edit { $0.remove(id) } }
 }

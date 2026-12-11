@@ -111,6 +111,10 @@ struct PPGCaptureView: View {
                         LabeledContent("最大与最小差值", value: "\(spread.formatted(.number.precision(.fractionLength(1)))) 次/分")
                         Text(series.median == nil ? "三轮差异超过实验阈值，保留原值，不生成合并脉率；可整组重测。" : "三轮差异符合实验重复性阈值，不代表临床准确度。")
                             .font(.footnote).foregroundStyle(.secondary)
+                        Button("保存或重试保存整组") {
+                            do { try PulseLocalArchive.precision(series); seriesNotice = "三轮原值及重复性分析已保存。" }
+                            catch { seriesNotice = "整组保存失败，原档案未覆盖。" }
+                        }
                         Button("重新开始三轮") {
                             series = PulsePrecisionSeries(); seriesNotice = nil; restUntil = nil
                         }
@@ -316,8 +320,17 @@ struct PPGCaptureView: View {
         let wave = PulseArchive.WaveformSummary(frameCount: values.count,
             duration: (state.waveform.last?.timestamp ?? 0) - (state.waveform.first?.timestamp ?? 0),
             minimum: values.min() ?? .nan, maximum: values.max() ?? .nan)
-        do { try PulseLocalArchive.capture(optical, waveform: wave); archiveStatus = "已保存至本地把脉档案。" }
-        catch { archiveStatus = "档案保存失败，原档案未覆盖。" }
+        do {
+            try PulseLocalArchive.capture(optical, waveform: wave)
+            if precision && series.isComplete {
+                try PulseLocalArchive.precision(series)
+                seriesNotice = "三轮原值及重复性分析已保存。"
+            }
+            archiveStatus = "已保存至本地把脉档案。"
+        } catch {
+            archiveStatus = "档案保存失败或部分写入未完成；原文件不会被空档案覆盖。"
+            if precision && series.isComplete { seriesNotice = "整组保存未确认，可使用下方重试保存。" }
+        }
     }
 
     @ViewBuilder

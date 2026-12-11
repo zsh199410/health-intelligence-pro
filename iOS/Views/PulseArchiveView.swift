@@ -6,11 +6,30 @@ struct PulseArchiveView: View {
     @State private var archive = PulseArchive()
     @State private var error: String?
     @State private var pendingDelete: UUID?
+    @State private var pendingSeriesDelete: UUID?
     @State private var limit = 10
 
     var body: some View {
         List {
             if let error { Section { Text(error).foregroundStyle(.secondary) } }
+            if !archive.completedPrecisionSeries.isEmpty {
+                Section("精准把脉 · 整组历史") {
+                    ForEach(archive.completedPrecisionSeries) { series in
+                        DisclosureGroup(series.rounds.last?.end.formatted() ?? "时间未知") {
+                            ForEach(Array(series.rounds.enumerated()), id: \.offset) { index, round in
+                                LabeledContent("第 \(index + 1) 轮", value: "\(round.rate.formatted(.number.precision(.fractionLength(1)))) 次/分")
+                            }
+                            LabeledContent("最大差值", value: series.spread.map { "\($0.formatted(.number.precision(.fractionLength(1)))) 次/分" } ?? "—")
+                            LabeledContent("中位数", value: series.median.map { "\($0.formatted(.number.precision(.fractionLength(1)))) 次/分" } ?? "未通过重复性阈值")
+                            Text("仅为实验重复性分析，不代表医学准确度。").font(.footnote)
+                            ShareLink(item: series.rounds.enumerated().map { "第 \($0.offset + 1) 轮：\($0.element.rate.formatted(.number.precision(.fractionLength(1)))) 次/分，\($0.element.start.formatted())" }.joined(separator: "\n") + "\n" + "最大差值：\(series.spread?.formatted(.number.precision(.fractionLength(1))) ?? "—")；中位数：\(series.median?.formatted(.number.precision(.fractionLength(1))) ?? "未生成")；仅为实验重复性分析。") {
+                                Label("分享整组记录", systemImage: "square.and.arrow.up")
+                            }
+                            Button("删除整组摘要", role: .destructive) { pendingSeriesDelete = series.id }
+                        }
+                    }
+                }
+            }
             if archive.entries.isEmpty {
                 Section { ContentUnavailableView("暂无完整把脉档案", systemImage: "waveform.path", description: Text("有效采集且质量字段齐全时保存。旧版仅有脉率的记录仍在中心页。")) }
             } else {
@@ -71,7 +90,16 @@ struct PulseArchiveView: View {
         .navigationTitle("把脉档案")
         .task { reload() }
         .refreshable { reload() }
-        .confirmationDialog("删除此本地档案？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
+        .confirmationDialog("删除整组摘要？单轮档案仍保留。", isPresented: Binding(get: { pendingSeriesDelete != nil }, set: { if !$0 { pendingSeriesDelete = nil } })) {
+            Button("删除摘要", role: .destructive) {
+                guard let id = pendingSeriesDelete else { return }
+                pendingSeriesDelete = nil
+                do { try PulseLocalArchive.deletePrecision(id); reload() }
+                catch { self.error = "删除失败，原档案保留。" }
+            }
+            Button("取消", role: .cancel) { pendingSeriesDelete = nil }
+        }
+        .confirmationDialog("删除此本地档案？关联整组摘要也会移除。", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
             Button("删除", role: .destructive) {
                 guard let id = pendingDelete else { return }
                 pendingDelete = nil
