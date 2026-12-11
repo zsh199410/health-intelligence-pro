@@ -13,7 +13,13 @@ import UIKit
 final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     static let settleDuration: TimeInterval = 2
     static let duration: TimeInterval = 12
-    private static var totalDuration: TimeInterval { settleDuration + duration }
+    let measurementDuration: TimeInterval
+    private var totalDuration: TimeInterval { Self.settleDuration + measurementDuration }
+
+    init(precision: Bool = false) {
+        measurementDuration = precision ? PulsePrecisionSeries.targetDuration : Self.duration
+        super.init()
+    }
     private static let torchLevels: [Float] = [0.05, 0.1, 0.2, 0.35, 0.5]
 
     enum Stage: Equatable {
@@ -261,7 +267,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             return
         }
         let totalElapsed = max(0, now - (measureStartedAt ?? now))
-        if totalElapsed >= Self.totalDuration {
+        if totalElapsed >= totalDuration {
             complete()
             return
         }
@@ -319,6 +325,12 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         let analysis = analysisFrames()
         let diagnostics = PPGCaptureQuality.diagnostics(analysis)
             ?? PPGCaptureQuality.diagnostics(frames)
+        if measurementDuration > Self.duration,
+           (diagnostics?.duration ?? 0) < PulsePrecisionSeries.minimumMeasuredDuration {
+            finish("有效采集不足 29 秒，请重测本轮。", waveform: analysis,
+                   diagnostics: diagnostics, rejectCode: "P-DURATION")
+            return
+        }
         let quality = PPGCaptureQuality.assess(analysis)
         guard quality == .readyForAnalysis else {
             finish(description(for: quality), waveform: analysis,
@@ -436,7 +448,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         camera = nil
         frames.removeAll()
         publish(Snapshot(stage: stage, message: message,
-                         elapsed: stage == .completed ? Self.duration : 0,
+                         elapsed: stage == .completed ? measurementDuration : 0,
                          waveform: waveform, estimate: estimate, acquisitionWindow: window,
                          diagnostics: diagnostics, rejectCode: rejectCode,
                          torchLevel: torchLevel, peakCount: peakCount,

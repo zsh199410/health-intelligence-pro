@@ -5,7 +5,19 @@ import HealthCore
 
 struct PPGCaptureView: View {
     @Environment(\.scenePhase) private var phase
-    @StateObject private var capture = PPGCameraCapture()
+    @StateObject private var capture: PPGCameraCapture
+    private let precision: Bool
+    @State private var series = PulsePrecisionSeries()
+    @State private var seriesNotice: String?
+    @State private var restUntil: Date?
+    @State private var clock = Date()
+
+    init(precision: Bool = false) {
+        self.precision = precision
+        _capture = StateObject(wrappedValue: PPGCameraCapture(precision: precision))
+    }
+
+    private var resting: Bool { restUntil.map { clock < $0 } ?? false }
     @State private var showingGuide = false
     @State private var uploadStatus: String?
     @State private var archiveStatus: String?
@@ -80,6 +92,33 @@ struct PPGCaptureView: View {
 
     var body: some View {
         Form {
+            if precision {
+                Section("三轮精准把脉 · 实验模式") {
+                    ProgressView(value: Double(series.rounds.count), total: 3)
+                    Text("已完成 \(series.rounds.count)/3 轮，每轮 30 秒，轮间休息至少 15 秒。")
+                        .font(.subheadline)
+                    ForEach(Array(series.rounds.enumerated()), id: \.offset) { index, round in
+                        LabeledContent("第 \(index + 1) 轮", value: "\(round.rate.formatted(.number.precision(.fractionLength(1)))) 次/分")
+                    }
+                    if resting, let restUntil {
+                        Text("休息剩余 \(max(0, Int(ceil(restUntil.timeIntervalSince(clock))))) 秒")
+                            .font(.headline.monospacedDigit())
+                    }
+                    if let median = series.median {
+                        LabeledContent("三轮中位数", value: "\(median.formatted(.number.precision(.fractionLength(1)))) 次/分")
+                    }
+                    if let spread = series.spread {
+                        LabeledContent("最大与最小差值", value: "\(spread.formatted(.number.precision(.fractionLength(1)))) 次/分")
+                        Text(series.median == nil ? "三轮差异超过实验阈值，保留原值，不生成合并脉率；可整组重测。" : "三轮差异符合实验重复性阈值，不代表临床准确度。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button("重新开始三轮") {
+                            series = PulsePrecisionSeries(); seriesNotice = nil; restUntil = nil
+                        }
+                    }
+                    if let seriesNotice { Text(seriesNotice).font(.footnote).foregroundStyle(.secondary) }
+                    Text("实验阈值：最大差值不超过 5 次/分；无有效结果则重测，不用其他数据替代。").font(.footnote)
+                }
+            }
             Section("测量") {
                 statusContent
                 if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
@@ -102,7 +141,7 @@ struct PPGCaptureView: View {
                     }
                     .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
-                        .disabled(phase != .active)
+                        .disabled(phase != .active || (precision && (resting || series.isComplete)))
                 }
                 if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
                     PPGPhoneBackDiagramView(placement: .correct, showLabels: true)
@@ -110,7 +149,7 @@ struct PPGCaptureView: View {
                 }
                 Button("查看完整放置指南") { showingGuide = true }
                     .disabled(state.stage.isBusy)
-                Text("约 12 秒采集 · 本机提取亮度变化，不保存视频。")
+                Text("约 \(Int(capture.measurementDuration)) 秒采集 · 本机提取亮度变化，不保存视频。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
 
@@ -146,7 +185,7 @@ struct PPGCaptureView: View {
                         Text("绝对采集时间未能对齐；不进行时段匹配。")
                             .font(.footnote)
                     }
-                    Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。约 12 秒记录不报告可靠的 PRV/HRV 或压力评分。")
+                    Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。本功能不报告可靠的 PRV/HRV 或压力评分。")
                         .font(.footnote)
                     if let archiveStatus { Text(archiveStatus).font(.footnote).foregroundStyle(.secondary) }
                     Text("当前显示真实波形；档案保存波形摘要而非原始波形。").font(.footnote).foregroundStyle(.secondary)
@@ -205,13 +244,24 @@ struct PPGCaptureView: View {
                     .id(state.acquisitionWindow)
             }
         }
-        .navigationTitle("指尖脉搏信号")
+        .navigationTitle(precision ? "精准把脉" : "指尖脉搏信号")
+        .task {
+            guard precision else { return }
+            while !Task.isCancelled {
+                clock = Date()
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: state.stage) { _, stage in
             if stage == .completed || stage == .failed {
                 uploadReport()
             }
             if stage == .completed { saveCapture() }
+            if precision && (stage == .failed || stage == .stopped) {
+                restUntil = Date().addingTimeInterval(PulsePrecisionSeries.restDuration); clock = Date()
+                seriesNotice = "本轮无有效结果，休息后重测。"
+            }
         }
         .sheet(isPresented: $showingGuide) {
             NavigationStack {
@@ -238,9 +288,13 @@ struct PPGCaptureView: View {
     private func saveCapture() {
         guard state.stage == .completed, let estimate = state.estimate,
               estimate.beatsPerMinute.isFinite, estimate.beatsPerMinute > 0 else { return }
+        if precision {
+            restUntil = Date().addingTimeInterval(PulsePrecisionSeries.restDuration); clock = Date()
+        }
         guard let window = state.acquisitionWindow, let peaks = state.peakCount,
               let cv = state.intervalCV, let channel = state.channel,
               let coverage = state.diagnostics?.contactFraction else {
+            if precision { seriesNotice = "本轮时间或质量字段缺失，不能计入三轮。"; return }
             var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
             raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])
             UserDefaults.standard.set(Array(raw.suffix(200)), forKey: "pulseRecords")
@@ -250,6 +304,12 @@ struct PPGCaptureView: View {
         let optical = PulseMeasurementSession.Optical(rate: estimate.beatsPerMinute,
             start: window.lowerBound, end: window.upperBound, peakCount: peaks,
             coefficientOfVariation: cv, channel: channel, coverage: coverage)
+        if precision {
+            guard series.append(optical) == .accepted else {
+                seriesNotice = "本轮未满足完整采集或休息要求，请重测。"; return
+            }
+            seriesNotice = "本轮已纳入重复性分析。"
+        }
         let values = state.waveform.map { frame in
             channel == "green" ? frame.greenLevel : channel == "blue" ? frame.blueLevel : frame.redLevel
         }
@@ -269,9 +329,9 @@ struct PPGCaptureView: View {
                 ProgressView()
                 Text("相机尚未开始计时，可以停止。").font(.footnote)
             case .acquiring:
-                ProgressView(value: min(max(0, state.elapsed), PPGCameraCapture.duration), total: PPGCameraCapture.duration)
+                ProgressView(value: min(max(0, state.elapsed), capture.measurementDuration), total: capture.measurementDuration)
                     .accessibilityLabel("采集时间进度")
-                Text("剩余约 \(max(0, Int(ceil(PPGCameraCapture.duration - state.elapsed)))) 秒")
+                Text("剩余约 \(max(0, Int(ceil(capture.measurementDuration - state.elapsed)))) 秒")
                     .font(.subheadline.monospacedDigit())
                 Text("轻放指腹并保持静止，质量将在结束后评估。").font(.footnote)
             case .completed:

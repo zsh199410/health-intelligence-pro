@@ -57,8 +57,12 @@ struct PulseCenterView: View {
                         featureRow("快速把脉", detail: "约 12 秒 · 手机光学脉搏", icon: "waveform.path", tint: .red)
                     }
                     .accessibilityIdentifier("ppg-center-quick-entry")
-                    featureRow("精准把脉", detail: "3 × 30 秒 · 尚未开放", icon: "timer", tint: .secondary)
-                        .accessibilityLabel("精准把脉，三轮三十秒，尚未开放")
+                    NavigationLink {
+                        PPGCaptureView(precision: true)
+                    } label: {
+                        featureRow("精准把脉", detail: "3 × 30 秒 · 实验重复性分析", icon: "timer", tint: .blue)
+                    }
+                    .accessibilityIdentifier("ppg-center-precision-entry")
             }
             Section("手表最新数据") {
                 latestVitalsCard
