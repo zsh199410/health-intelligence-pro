@@ -99,7 +99,19 @@ struct PulseCenterView: View {
                 }
                 .accessibilityIdentifier("pulse-organ-knowledge")
             }
-            Section("中医健康管理") {
+            Section("中医切诊与四诊") {
+                NavigationLink { PulsePalpationView() } label: {
+                    featureRow("寸关尺 · 三部九候", detail: "双腕六部、浮中沉三层，共18个手工观察位", icon: "hand.raised", tint: .indigo)
+                }
+                .accessibilityIdentifier("pulse-palpation-entry")
+                NavigationLink { PulseFourExaminationView() } label: {
+                    featureRow("四诊合参记录", detail: "望闻问切 · 人工观察与就诊资料", icon: "list.clipboard", tint: .blue)
+                }
+                .accessibilityIdentifier("pulse-four-exam-entry")
+                NavigationLink { ConstitutionStandardScoreView() } label: {
+                    featureRow("九种体质计分", detail: "按 GB/T 46939-2025 表格录入", icon: "leaf", tint: .green)
+                }
+
                 NavigationLink { ConstitutionObservationView() } label: {
                     featureRow("体质自我观察", detail: "九类观察 · 非国标判定", icon: "leaf", tint: .green)
                 }
