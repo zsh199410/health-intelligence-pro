@@ -132,6 +132,9 @@ struct PulseFourExaminationView: View {
     @State private var notes: [TCM.Exam: String] = [:]
     @State private var optical: UUID?
     @State private var palpation: UUID?
+    @State private var constitution: UUID?
+    @State private var constitutions: [ConstitutionStandardScore.Record] = []
+    @State private var conclusion = ""
     @State private var archive = PulseArchive()
     @State private var palpations: [TCM.Palpation] = []
     @State private var records: [TCM.FourExam] = []
@@ -142,12 +145,16 @@ struct PulseFourExaminationView: View {
         Form {
             Section("望闻问切 · 资料汇总") {
                 Text("手动记录真实观察或转录专业人员资料。App 不从舌象、声音、脉率推断证型或处方。").font(.footnote)
-                Picker("资料来源", selection: $observer) { ForEach(TCM.Observer.allCases, id: \.self) { Text($0.rawValue) } }
+                Picker("资料来源", selection: $observer) { ForEach(TCM.Observer.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                 ForEach(TCM.Exam.allCases, id: \.self) { exam in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(exam.rawValue).font(.headline)
                         TextField("记录所见所闻或原始结论", text: Binding(get: { notes[exam] ?? "" }, set: { notes[exam] = $0 }), axis: .vertical)
                     }
+                }
+                if observer == .clinicianReport {
+                    TextField("专业人员辨证结论原文（可选）", text: $conclusion, axis: .vertical)
+                    Text("只转录既有结论，不由 App 生成或核实。").font(.caption).foregroundStyle(.secondary)
                 }
             }
             Section("可选关联记录") {
@@ -159,13 +166,17 @@ struct PulseFourExaminationView: View {
                     Text("不关联").tag(nil as UUID?)
                     ForEach(palpations.reversed().prefix(30)) { item in Text(item.date.formatted()).tag(Optional(item.id)) }
                 }
+                Picker("体质计分记录", selection: $constitution) {
+                    Text("不关联").tag(nil as UUID?)
+                    ForEach(constitutions.reversed().prefix(30)) { item in Text(item.date.formatted()).tag(Optional(item.id)) }
+                }
                 Text("关联表示资料归组，不表示同一时间或诊断一致。").font(.footnote)
                 Button("保存四诊资料") {
-                    guard let item = TCM.FourExam(date: Date(), observer: observer, notes: notes, opticalRecordID: optical, palpationRecordID: palpation) else { message = "请填写实际资料。"; return }
+                    guard let item = TCM.FourExam(date: Date(), observer: observer, notes: notes, opticalRecordID: optical, palpationRecordID: palpation, constitutionRecordID: constitution, professionalConclusion: observer == .clinicianReport ? conclusion : nil) else { message = "请填写实际资料。"; return }
                     do {
                         var current = try PulseTraditionalStore.read(file, as: TCM.FourExam.self)
                         current.append(item); try PulseTraditionalStore.write(current, to: file)
-                        records = current; notes = [:]; optical = nil; palpation = nil; message = "已保存。"
+                        records = current; notes = [:]; optical = nil; palpation = nil; constitution = nil; conclusion = ""; message = "已保存。"
                     } catch { message = "保存失败，原文件未覆盖。" }
                 }
                 if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
@@ -185,15 +196,25 @@ struct PulseFourExaminationView: View {
                         if let id = record.palpationRecordID {
                             Text(palpations.contains(where: { $0.id == id }) ? "已关联人工切诊记录" : "关联切诊记录已移除或无法读取。").font(.caption)
                         }
+                        NavigationLink("查看完整脉诊报告") {
+                            PulseTCMReportView(record: record,
+                                optical: archive.entries.first { $0.id == record.opticalRecordID },
+                                palpation: palpations.first { $0.id == record.palpationRecordID },
+                                constitution: constitutions.first { $0.id == record.constitutionRecordID })
+                        }
                         Button("删除资料", role: .destructive) { pendingDelete = record.id }
                     }
                 }
             }
         }
         .navigationTitle("四诊合参记录")
-        .task {
-            do { archive = try PulseLocalArchive.load(); palpations = try PulseTraditionalStore.read("palpation-v1.json", as: TCM.Palpation.self); records = try PulseTraditionalStore.read(file, as: TCM.FourExam.self) }
-            catch { message = "部分资料读取失败，不覆盖原文件。" }
+        .onAppear {
+            var failed = false
+            do { archive = try PulseLocalArchive.load() } catch { archive = PulseArchive(); failed = true }
+            do { palpations = try PulseTraditionalStore.read("palpation-v1.json", as: TCM.Palpation.self) } catch { palpations = []; failed = true }
+            do { constitutions = try PulseConstitutionScoreStore.read() } catch { constitutions = []; failed = true }
+            do { records = try PulseTraditionalStore.read(file, as: TCM.FourExam.self) } catch { records = []; failed = true }
+            if failed { message = "部分资料读取失败，不覆盖原文件。" }
         }
         .confirmationDialog("删除此四诊资料？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
             Button("删除", role: .destructive) {

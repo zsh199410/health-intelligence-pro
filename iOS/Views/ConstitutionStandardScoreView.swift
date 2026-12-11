@@ -106,19 +106,8 @@ struct ConstitutionStandardScoreView: View {
             Button("取消", role: .cancel) { pendingDelete = nil }
         }
     }
-    private func fileURL() throws -> URL {
-        var folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("ConstitutionStandardScore", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var values = URLResourceValues(); values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
-        return folder.appendingPathComponent("gbt46939-2025.json")
-    }
-    private func read() throws -> [C.Record] {
-        do { return try JSONDecoder().decode([C.Record].self, from: Data(contentsOf: fileURL())) }
-        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError { return [] }
-    }
+    private func read() throws -> [C.Record] { try PulseConstitutionScoreStore.read() }
     private func write(_ entries: [C.Record]) throws {
-        try JSONEncoder().encode(entries).write(to: fileURL(), options: [.atomic, .completeFileProtection])
-        records = entries
+        try PulseConstitutionScoreStore.write(entries); records = entries
     }
 }

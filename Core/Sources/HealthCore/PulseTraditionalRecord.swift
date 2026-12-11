@@ -52,12 +52,18 @@ public enum PulseTraditionalRecord {
         public let notes: [Exam: String]
         public let opticalRecordID: UUID?
         public let palpationRecordID: UUID?
+        public let constitutionRecordID: UUID?
+        public let professionalConclusion: String?
         public init?(id: UUID = UUID(), date: Date, observer: Observer, notes: [Exam: String],
-                     opticalRecordID: UUID?, palpationRecordID: UUID?) {
+                     opticalRecordID: UUID?, palpationRecordID: UUID?, constitutionRecordID: UUID? = nil,
+                     professionalConclusion: String? = nil) {
             let filtered = notes.mapValues { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)) }.filter { !$0.value.isEmpty }
-            guard !filtered.isEmpty || opticalRecordID != nil || palpationRecordID != nil else { return nil }
+            let conclusion = professionalConclusion.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)) }.flatMap { $0.isEmpty ? nil : $0 }
+            guard conclusion == nil || observer == .clinicianReport else { return nil }
+            guard !filtered.isEmpty || opticalRecordID != nil || palpationRecordID != nil || constitutionRecordID != nil || conclusion != nil else { return nil }
             self.id = id; self.date = date; self.observer = observer; self.notes = filtered
             self.opticalRecordID = opticalRecordID; self.palpationRecordID = palpationRecordID
+            self.constitutionRecordID = constitutionRecordID; self.professionalConclusion = conclusion
         }
     }
 }
