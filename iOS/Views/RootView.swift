@@ -13,6 +13,8 @@ struct RootView: View {
     @State private var downloadedIPA: URL?
     @State private var pendingShare: URL?
     @State private var updateStatus: String?
+    @State private var downloadProgress: Double?
+    @State private var activeDownloader: UpdateDownloader?
 
     /// UI-test launch arguments win; otherwise the stored preference;
     /// otherwise the system. Changing it never reloads cards or resets
@@ -75,6 +77,12 @@ struct RootView: View {
                 if let updateStatus {
                     Text(updateStatus).font(.footnote).foregroundStyle(.secondary)
                 }
+                if let downloadProgress {
+                    ProgressView(value: downloadProgress) {
+                        Text("下载中 \(Int(downloadProgress * 100))%")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
                 HStack {
                     Button("稍后再说") { updateInfo = nil }
                         .foregroundStyle(.secondary)
@@ -131,10 +139,15 @@ struct RootView: View {
     private func downloadUpdate() {
         guard let info = updateInfo else { return }
         updateStatus = "正在下载安装包…"
-        URLSession.shared.downloadTask(with: updateRequest("/file?k=" + info.file)) { url, response, error in
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard let url, error == nil, status == 200 else {
+        downloadProgress = 0
+        let downloader = UpdateDownloader()
+        downloader.onProgress = { fraction in
+            DispatchQueue.main.async { downloadProgress = fraction }
+        }
+        downloader.onFinish = { url, status in
+            guard let url, status == 200 else {
                 DispatchQueue.main.async {
+                    downloadProgress = nil
                     updateStatus = "下载失败（\(status)），请检查网络后重试"
                 }
                 return
@@ -143,15 +156,21 @@ struct RootView: View {
                 .appendingPathComponent(info.file)
             try? FileManager.default.removeItem(at: dest)
             guard (try? FileManager.default.moveItem(at: url, to: dest)) != nil else {
-                DispatchQueue.main.async { updateStatus = "保存失败，请重试" }
+                DispatchQueue.main.async {
+                    downloadProgress = nil
+                    updateStatus = "保存失败，请重试"
+                }
                 return
             }
             DispatchQueue.main.async {
+                downloadProgress = 1
                 updateStatus = "下载完成，正在打开分享…"
                 pendingShare = dest
                 updateInfo = nil
             }
-        }.resume()
+        }
+        downloader.start(request: updateRequest("/file?k=" + info.file))
+        activeDownloader = downloader
     }
 
 }
@@ -180,4 +199,43 @@ struct ShareSheet: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+/// Download with progress callbacks for the in-app update sheet.
+final class UpdateDownloader: NSObject, URLSessionDownloadDelegate {
+    var onProgress: ((Double) -> Void)?
+    var onFinish: ((URL?, Int) -> Void)?
+    private var session: URLSession?
+
+    func start(request: URLRequest) {
+        let config = URLSessionConfiguration.default
+        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        session?.downloadTask(with: request).resume()
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        onProgress?(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {
+        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
+        // The temp file is deleted when this returns; hand over a copy.
+        let copy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("update-download-\(UUID().uuidString).ipa")
+        try? FileManager.default.copyItem(at: location, to: copy)
+        onFinish?(copy, status)
+        session.finishTasksAndInvalidate()
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    didCompleteWithError error: Error?) {
+        if error != nil {
+            onFinish?(nil, (task.response as? HTTPURLResponse)?.statusCode ?? 0)
+            session.finishTasksAndInvalidate()
+        }
+    }
 }
