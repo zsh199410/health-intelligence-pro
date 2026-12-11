@@ -50,8 +50,11 @@ struct PPGCaptureView: View {
             lines.append("采样：\(d.frameCount) 帧 · \(d.framesPerSecond.formatted(.number.precision(.fractionLength(0)))) 帧/秒 · 时长 \(d.duration.formatted(.number.precision(.fractionLength(1)))) 秒")
         }
         if let d = state.diagnostics {
-            let leak = d.meanGreen > 0.12 || d.meanBlue > 0.15
-            lines.append("环境光：\(leak ? "偏强，建议遮光后重测" : "正常")")
+            let leak = PulseAmbientQuality.suspected(contactFraction: d.contactFraction, meanGreen: d.meanGreen, meanBlue: d.meanBlue)
+            lines.append("漏光启发式：\(leak ? "疑似漏光，建议遮光后重测" : "未触发（不保证无漏光）")")
+            if let quality = PulseAmbientQuality.assess(state.waveform) {
+                lines.append("疑似漏光帧：\(quality.suspiciousFrameCount)/\(quality.frameCount)；最长连续 \(quality.longestSuspiciousSeconds.formatted(.number.precision(.fractionLength(2)))) 秒")
+            }
         }
         if let torch = state.torchLevel {
             lines.append("补光档位：\(torch.formatted(.number.precision(.fractionLength(2))))")
@@ -214,6 +217,11 @@ struct PPGCaptureView: View {
                         LabeledContent("红/绿/蓝均值", value: "\(diagnostics.meanRed.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanGreen.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanBlue.formatted(.number.precision(.fractionLength(2))))")
                         LabeledContent("饱和像素", value: diagnostics.meanClippedFraction.formatted(.percent.precision(.fractionLength(1))))
                         LabeledContent("采样", value: "\(diagnostics.frameCount) 帧 · \(diagnostics.framesPerSecond.formatted(.number.precision(.fractionLength(0)))) 帧/秒 · \(diagnostics.duration.formatted(.number.precision(.fractionLength(1)))) 秒")
+                    }
+                    if let quality = PulseAmbientQuality.assess(state.waveform) {
+                        LabeledContent("疑似漏光帧占比", value: quality.fraction.formatted(.percent.precision(.fractionLength(1))))
+                        LabeledContent("最长连续疑似漏光", value: quality.longestSuspiciousSeconds.formatted(.number.precision(.fractionLength(2))) + " 秒")
+                        Text("阈值为真机实验启发式，仅用于定位采集问题，不是测量光照强度。").font(.caption).foregroundStyle(.secondary)
                     }
                     if let torchLevel = state.torchLevel {
                         LabeledContent("补光档位", value: torchLevel.formatted(.number.precision(.fractionLength(2))))
