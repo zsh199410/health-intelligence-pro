@@ -72,6 +72,6 @@ struct PulseArchiveView: View {
     }
     private func reload() {
         do { archive = try PulseLocalArchive.load(); error = nil }
-        catch { error = "档案读取失败；不会覆盖原文件。" }
+        catch { self.error = "档案读取失败；不会覆盖原文件。" }
     }
 }
