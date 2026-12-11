@@ -29,6 +29,10 @@ final class PPGCaptureFlowTests: XCTestCase {
 
         entry.tap()
         XCTAssertTrue(app.navigationBars["把脉中心"].waitForExistence(timeout: 10))
+        let centerShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        centerShot.name = "pulse-native-dashboard-light"
+        centerShot.lifetime = .keepAlways
+        add(centerShot)
         let quick = app.buttons["ppg-center-quick-entry"]
         for _ in 0..<5 {
             if quick.exists && quick.isHittable { break }

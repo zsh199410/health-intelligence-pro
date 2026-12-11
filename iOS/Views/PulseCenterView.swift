@@ -1,20 +1,21 @@
 import SwiftUI
 import HealthKit
 import HealthCore
+import Charts
 
-/// 把脉中心：中医风格完整把脉流程。
+/// 把脉中心：系统原生健康数据界面与完整测量流程。
 /// 顺序固定：静坐准备 → 手表现测基线（心率/HRV/血氧/呼吸）→ 手机两指把脉
 /// → 手表心电图 → 同步汇总。基线与心电图实时轮询 HealthKit，
 /// 按样本时间戳判定是否同一次测量，不拿旧数凑。
 struct PulseCenterView: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @ScaledMetric(relativeTo: .headline) private var stepSize = 28.0
-    private var paper: Color { colorScheme == .dark ? Color(red: 0.10, green: 0.14, blue: 0.13) : Color(red: 0.965, green: 0.945, blue: 0.902) }
-    private var ink: Color { colorScheme == .dark ? Color(red: 0.93, green: 0.91, blue: 0.86) : Color(red: 0.169, green: 0.149, blue: 0.125) }
-    private var cinnabar: Color { colorScheme == .dark ? Color(red: 0.86, green: 0.46, blue: 0.40) : Color(red: 0.604, green: 0.165, blue: 0.133) }
-    private var gold: Color { colorScheme == .dark ? Color(red: 0.78, green: 0.65, blue: 0.39) : Color(red: 0.620, green: 0.471, blue: 0.184) }
-    private var celadon: Color { colorScheme == .dark ? Color(red: 0.60, green: 0.80, blue: 0.77) : Color(red: 0.122, green: 0.286, blue: 0.349) }
-    private var cardSurface: Color { colorScheme == .dark ? Color(red: 0.15, green: 0.20, blue: 0.18) : Color(red: 1.0, green: 0.992, blue: 0.965) }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var dashboardArchive = PulseArchive()
+    @State private var dashboardReadFailed = false
+    @State private var confirmLegacyClear = false
+    private var ink: Color { .primary }
+    private var cinnabar: Color { .accentColor }
+    private var gold: Color { .secondary }
+    private var celadon: Color { .primary }
 
     private typealias Session = PulseMeasurementSession
     private typealias Metric = Session.Metric
@@ -56,68 +57,216 @@ struct PulseCenterView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                flowCard
-                vitalsCard
-                ecgCard
-                NavigationLink { PulseKnowledgeView() } label: {
-                    Label("二十八脉知识库", systemImage: "book")
-                }.buttonStyle(.bordered)
-                NavigationLink { ConstitutionObservationView() } label: {
-                    Label("体质辨识 · 自我观察", systemImage: "leaf")
-                }.buttonStyle(.bordered)
-                NavigationLink { PulseArchiveView() } label: {
-                    Label("完整把脉档案与趋势", systemImage: "chart.xyaxis.line")
-                }.buttonStyle(.bordered)
-                recordsCard
-                summaryCard
-                Text("手机光学脉搏不等于中医寸、关、尺切诊；体质辨识走标准化问卷。本页不作疾病诊断，信号质量不够时宁可拒测重测，不硬凑数值。")
-                    .font(.footnote)
-                    .foregroundStyle(ink.opacity(0.65))
+        List {
+            Section {
+                overview
+            } header: {
+                Text("最近测量")
+            } footer: {
+                Text("历史记录不代表当前心率。")
             }
-            .padding(20)
+            if !running {
+                Section("开始测量") {
+                    NavigationLink {
+                        PPGCaptureView()
+                    } label: {
+                        featureRow("快速把脉", detail: "约 12 秒 · 手机光学脉搏", icon: "waveform.path", tint: .red)
+                    }
+                    .accessibilityIdentifier("ppg-center-quick-entry")
+                    Button { startSession() } label: {
+                        featureRow("联合把脉", detail: "Apple Watch 基线、光学脉搏与心电图", icon: "applewatch", tint: .blue)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ppg-center-start")
+                    featureRow("精准把脉", detail: "3 × 30 秒 · 尚未开放", icon: "timer", tint: .secondary)
+                        .accessibilityLabel("精准把脉，三轮三十秒，尚未开放")
+                }
+            }
+            if running || session?.phase == .summary {
+                Section("本次流程") { flowCard }
+                Section("Apple Watch 基线") { vitalsCard }
+                Section("心电图对照") { ecgCard }
+                Section("本次结果") { summaryCard }
+            } else if let status {
+                Section { Text(status).foregroundStyle(.secondary) }
+            }
+            Section {
+                trendPreview
+                NavigationLink { PulseArchiveView() } label: {
+                    featureRow("把脉档案", detail: "全部记录、质量字段与心电对照", icon: "chart.xyaxis.line", tint: .blue)
+                }
+                .accessibilityIdentifier("pulse-dashboard-archive")
+                if let latest = dashboardArchive.newestFirst.first {
+                    NavigationLink { PulseReportView(entry: latest) } label: {
+                        featureRow("最近报告", detail: "测量依据、局限与 PDF 导出", icon: "doc.text", tint: .indigo)
+                    }
+                    .accessibilityIdentifier("pulse-dashboard-report")
+                }
+            } header: { Text("趋势与报告") }
+            Section("中医健康管理") {
+                NavigationLink { ConstitutionObservationView() } label: {
+                    featureRow("体质自我观察", detail: "九类观察 · 非国标判定", icon: "leaf", tint: .green)
+                }
+                .accessibilityIdentifier("pulse-dashboard-constitution")
+                NavigationLink { PulseKnowledgeView() } label: {
+                    featureRow("二十八脉", detail: "传统术语、分类与搜索", icon: "book", tint: .orange)
+                }
+                .accessibilityIdentifier("pulse-dashboard-knowledge")
+            }
+            if !records.isEmpty {
+                Section("旧版简要记录") { recordsCard }
+            }
+            Section {
+                Label("测量说明", systemImage: "info.circle").font(.headline)
+                Text("手机光学脉搏不等于寸关尺切诊。各项为分步测量，不代表同时或逐搏同步。本页不作疾病诊断。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
-        .foregroundStyle(ink)
-        .background(paper.ignoresSafeArea())
+        .listStyle(.insetGrouped)
         .navigationTitle("把脉中心")
-        .toolbarBackground(paper, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(colorScheme, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.large)
+        .onAppear { reloadDashboard() }
+        .refreshable { reloadDashboard() }
         .task { await poll() }
         .task { await tick() }
         .onChange(of: session?.phase) { _, phase in
             guard phase == .summary, let session else { return }
-            do { try PulseLocalArchive.session(session, ecgClassification: ecgClass) }
+            do { try PulseLocalArchive.session(session, ecgClassification: ecgClass); reloadDashboard() }
             catch { status = "完整档案保存失败，旧记录未覆盖。" }
+        }
+        .confirmationDialog("清除旧版简要记录？", isPresented: $confirmLegacyClear, titleVisibility: .visible) {
+            Button("清除", role: .destructive) {
+                UserDefaults.standard.removeObject(forKey: "pulseRecords")
+                status = "旧版简要记录已清除。"
+            }
+            Button("取消", role: .cancel) {}
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("岐黄脉诊")
-                    .font(.system(.largeTitle, design: .serif).weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-                    .foregroundStyle(ink)
-                Text("手表与手机分步测量 · 样本来源与时间核对")
-                    .font(.subheadline)
-                    .foregroundStyle(ink.opacity(0.7))
+    private func reloadDashboard() {
+        do { dashboardArchive = try PulseLocalArchive.load(); dashboardReadFailed = false }
+        catch { dashboardArchive = PulseArchive(); dashboardReadFailed = true }
+    }
+
+    private var overview: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("光学脉率", systemImage: "heart.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.red)
+            if let entry = dashboardArchive.newestFirst.first {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(entry.optical.rate.formatted(.number.precision(.fractionLength(0...1))))
+                            .font(.system(.largeTitle, design: .default).weight(.semibold)).monospacedDigit()
+                        Text("次/分").foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading) {
+                        Text(entry.optical.rate.formatted(.number.precision(.fractionLength(0...1))))
+                            .font(.title.bold()).monospacedDigit()
+                        Text("次/分").foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("pulse-dashboard-latest-rate")
+                Text(entry.optical.start.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption).foregroundStyle(.secondary)
+                Divider()
+                LazyVGrid(columns: dashboardColumns, alignment: .leading, spacing: 16) {
+                    metric("检出峰数", value: "\(entry.optical.peakCount)", unit: "个")
+                    metric("指尖覆盖", value: entry.optical.coverage.formatted(.percent.precision(.fractionLength(0))), unit: "")
+                    metric("峰间距变异", value: entry.optical.coefficientOfVariation.formatted(.percent.precision(.fractionLength(1))), unit: "")
+                    metric("实际采集", value: entry.optical.end.timeIntervalSince(entry.optical.start).formatted(.number.precision(.fractionLength(1))), unit: "秒")
+                }
+                Divider()
+                Text("同一档案的独立对照").font(.subheadline.weight(.semibold))
+                LazyVGrid(columns: dashboardColumns, alignment: .leading, spacing: 12) {
+                    metric("Watch 心率", value: watchRate(entry), unit: watchRate(entry) == "—" ? "" : "次/分")
+                    metric("ECG 心率", value: ecgRate(entry), unit: ecgRate(entry) == "—" ? "" : "次/分")
+                    metric("ECG 绝对差", value: entry.session?.opticalECGDifference?.formatted(.number.precision(.fractionLength(1))) ?? "—", unit: entry.session?.opticalECGDifference == nil ? "" : "次/分")
+                }
+                Text("— 表示无本次有效对照。").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("—").font(.largeTitle.weight(.semibold)).accessibilityHidden(true)
+                Text(dashboardReadFailed ? "档案暂不可读取" : "暂无有效测量")
+                    .font(.headline)
+                    .accessibilityIdentifier("pulse-dashboard-empty")
+                Text(dashboardReadFailed ? "下拉重试，不覆盖原文件。" : "完成有效采集后，最近脉率和质量信息将显示在这里。")
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
-            Spacer()
-            Text("脉")
-                .font(.system(.title2, design: .serif).weight(.bold))
-                .foregroundStyle(.white)
-                .frame(minWidth: 44, minHeight: 44)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var dashboardColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), alignment: .leading), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+    }
+
+    private func metric(_ title: String, value: String, unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(unit.isEmpty ? value : "\(value) \(unit)")
+                .font(.headline).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func watchRate(_ entry: PulseArchive.Entry) -> String {
+        guard let reading = entry.session?.baseline[.heartRate], reading.status == .synchronized,
+              let value = reading.sample?.value else { return "—" }
+        return value.formatted(.number.precision(.fractionLength(1)))
+    }
+
+    private func ecgRate(_ entry: PulseArchive.Entry) -> String {
+        guard let reading = entry.session?.ecg, reading.status == .synchronized,
+              let value = reading.sample?.value else { return "—" }
+        return value.formatted(.number.precision(.fractionLength(1)))
+    }
+
+    private func featureRow(_ title: String, detail: String, icon: String, tint: Color) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: icon)
+                .font(.title2)
+                .foregroundStyle(tint)
+                .frame(width: 34)
                 .accessibilityHidden(true)
-                .background(cinnabar, in: RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var trendPreview: some View {
+        let recent = Array(dashboardArchive.newestFirst.prefix(10))
+        if recent.isEmpty {
+            Label("暂无趋势记录", systemImage: "chart.xyaxis.line")
+                .foregroundStyle(.secondary)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("最近 \(recent.count) 次光学脉率").font(.headline)
+                Chart(recent) { entry in
+                    PointMark(x: .value("采集时间", entry.optical.start), y: .value("脉率", entry.optical.rate))
+                        .foregroundStyle(Color.red)
+                }
+                .chartYAxisLabel("次/分")
+                .frame(height: 130)
+                .accessibilityLabel("最近光学脉率记录，具体数值见把脉档案")
+                Text("仅显示实际记录点，不补齐缺失数据。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
     private var flowCard: some View {
         card {
-            Text("完整把脉顺序").font(.headline).foregroundStyle(celadon)
+            Text("测量进度").font(.headline)
+            ProgressView(value: Double(completedStages), total: 5)
+                .accessibilityLabel("测量阶段进度")
+                .accessibilityValue("\(completedStages) / 5 个阶段")
+            Text("流程进度不代表信号质量。").font(.caption).foregroundStyle(.secondary)
             stepRow(1, "静坐准备", "静坐 30 秒，前臂放桌上，手指保暖")
             stepRow(2, "手表基线", "逐项等待新样本；设备不支持时可明确跳过")
             stepRow(3, "手机两指把脉", "中指盖闪光灯、食指盖镜头")
@@ -163,20 +312,8 @@ struct PulseCenterView: View {
                     session = current
                     status = "已取消，未生成完整报告。"
                 }
-            } else {
-                Button("开始完整把脉") { startSession() }
-                    .accessibilityIdentifier("ppg-center-start")
-                    .buttonStyle(.borderedProminent).tint(cinnabar)
-                NavigationLink {
-                    PPGCaptureView()
-                } label: {
-                    Label("快速把脉 · 独立 12 秒", systemImage: "waveform.path.ecg")
-                        .frame(maxWidth: .infinity)
-                }
-                .accessibilityIdentifier("ppg-center-quick-entry")
-                .buttonStyle(.bordered).tint(celadon)
             }
-            if let status { Text(status).font(.footnote).foregroundStyle(ink.opacity(0.7)) }
+            if let status { Text(status).font(.footnote).foregroundStyle(Color.secondary) }
         }
     }
 
@@ -184,7 +321,7 @@ struct PulseCenterView: View {
         card {
             Text("手表基线 · 逐项同步").font(.headline).foregroundStyle(celadon)
             Text("HRV、血氧和呼吸不保证可即时触发；缺失不等于正常或异常。")
-                .font(.footnote).foregroundStyle(ink.opacity(0.7))
+                .font(.footnote).foregroundStyle(Color.secondary)
             ForEach(vitals) { vital in
                 let reading = session?.baseline[vital.metric]
                 let active = activeVital?.metric == vital.metric
@@ -198,10 +335,10 @@ struct PulseCenterView: View {
                         }
                     }
                     Text(readingLabel(reading, active: active)).font(.caption)
-                        .foregroundStyle(reading?.status == .synchronized ? celadon : ink.opacity(0.7))
+                        .foregroundStyle(reading?.status == .synchronized ? celadon : Color.secondary)
                     if let sample = reading?.sample {
                         Text("\(sample.sourceLabel) · \(timeText(sample.end))")
-                            .font(.caption).foregroundStyle(ink.opacity(0.65))
+                            .font(.caption).foregroundStyle(Color.secondary)
                     }
                     if active {
                         if reading?.status == .timedOut {
@@ -217,7 +354,7 @@ struct PulseCenterView: View {
                         Button("跳过此项") { skipVital(vital.metric) }.buttonStyle(.bordered)
                     }
                 }
-                Divider().overlay(gold.opacity(0.35))
+                Divider().overlay(Color.secondary.opacity(0.15))
             }
         }
     }
@@ -249,7 +386,7 @@ struct PulseCenterView: View {
                 }.buttonStyle(.bordered)
             } else if reading?.status != .synchronized {
                 Text("有效手机把脉完成后，再在手表上测心电图。")
-                    .font(.footnote).foregroundStyle(ink.opacity(0.7))
+                    .font(.footnote).foregroundStyle(Color.secondary)
             }
         }
     }
@@ -315,56 +452,18 @@ struct PulseCenterView: View {
     private var records: [(Date, Double)] {
         let raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
         return raw.compactMap { pair in
-            pair.count == 2 ? (Date(timeIntervalSince1970: pair[0]), pair[1]) : nil
+            pair.count == 2 && pair[0].isFinite && pair[1].isFinite && pair[1] > 0 ? (Date(timeIntervalSince1970: pair[0]), pair[1]) : nil
         }.sorted { $0.0 > $1.0 }
     }
 
     private var recordsCard: some View {
         card {
-            HStack {
-                Text("旧版简要脉率记录")
-                    .font(.headline)
-                    .foregroundStyle(celadon)
-                Spacer()
-                if !records.isEmpty {
-                    Button("清空") {
-                        UserDefaults.standard.removeObject(forKey: "pulseRecords")
-                        status = "把脉记录已清空。"
-                    }
-                    .font(.caption)
-                    .foregroundStyle(cinnabar)
-                }
+            ForEach(Array(records.prefix(10).enumerated()), id: \.offset) { _, record in
+                LabeledContent(record.0.formatted(date: .abbreviated, time: .shortened),
+                               value: "\(record.1.formatted(.number.precision(.fractionLength(0)))) 次/分")
             }
-            if records.isEmpty {
-                Text("完成一次手机把脉后，结果会自动记在这里。")
-                    .font(.subheadline)
-                    .foregroundStyle(ink.opacity(0.7))
-            } else {
-                let recent = Array(records.prefix(10))
-                HStack(alignment: .bottom, spacing: 6) {
-                    ForEach(Array(recent.reversed().enumerated()), id: \.offset) { _, record in
-                        VStack(spacing: 4) {
-                            Text("\(Int(record.1.rounded()))")
-                                .font(.caption2)
-                                .foregroundStyle(ink.opacity(0.7))
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(cinnabar.opacity(0.75))
-                                .frame(width: 18, height: max(10, record.1 - 40))
-                        }
-                    }
-                }
-                ForEach(Array(recent.enumerated()), id: \.offset) { _, record in
-                    HStack {
-                        Text(record.0.formatted(date: .abbreviated, time: .shortened))
-                            .font(.footnote)
-                            .foregroundStyle(ink.opacity(0.65))
-                        Spacer()
-                        Text("\(Int(record.1.rounded())) 次/分")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(ink)
-                    }
-                }
-            }
+            Text("旧记录不含完整质量字段，独立展示。").font(.caption).foregroundStyle(.secondary)
+            Button("清除旧版记录", role: .destructive) { confirmLegacyClear = true }
         }
     }
 
@@ -375,7 +474,7 @@ struct PulseCenterView: View {
                 .foregroundStyle(celadon)
             Text(summaryText)
                 .font(.subheadline)
-                .foregroundStyle(ink.opacity(0.85))
+                .foregroundStyle(Color.primary)
             if let session, session.phase == .summary, let optical = session.optical {
                 NavigationLink("查看与导出综合报告") {
                     let archived = (try? PulseLocalArchive.load())?.entries.first { $0.optical == optical && $0.session?.id == session.id }
@@ -405,27 +504,35 @@ struct PulseCenterView: View {
         return parts.joined(separator: "\n")
     }
 
+    private var completedStages: Int {
+        switch session?.phase {
+        case .baseline: return 1
+        case .optical: return 2
+        case .ecg: return 3
+        case .summary: return 5
+        default: return 0
+        }
+    }
+
     private func stepRow(_ index: Int, _ title: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(index)")
-                .font(.system(.subheadline, design: .serif).weight(.bold))
-                .foregroundStyle(.white)
-                .frame(width: stepSize, height: stepSize)
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: index <= completedStages ? "checkmark.circle.fill" : index == completedStages + 1 && running ? "circle.inset.filled" : "circle")
+                .foregroundStyle(index <= completedStages ? Color.green : index == completedStages + 1 && running ? Color.accentColor : Color.secondary)
+                .font(.title3)
                 .accessibilityHidden(true)
-                .background(celadon, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(ink)
-                Text(detail).font(.footnote).foregroundStyle(ink.opacity(0.65))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(detail).font(.caption).foregroundStyle(.secondary)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(index <= completedStages ? "阶段已结束" : index == completedStages + 1 && running ? "当前阶段" : "待开始")
     }
 
     private func card<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) { content() }
-            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(cardSurface, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(gold.opacity(0.45), lineWidth: 1))
+            .padding(.vertical, 4)
     }
 
     private func timeText(_ date: Date) -> String {
