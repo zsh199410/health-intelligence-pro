@@ -62,6 +62,9 @@ struct PulseCenterView: View {
                 flowCard
                 vitalsCard
                 ecgCard
+                NavigationLink { ConstitutionObservationView() } label: {
+                    Label("体质辨识 · 自我观察", systemImage: "leaf")
+                }.buttonStyle(.bordered)
                 NavigationLink { PulseArchiveView() } label: {
                     Label("完整把脉档案与趋势", systemImage: "chart.xyaxis.line")
                 }.buttonStyle(.bordered)
