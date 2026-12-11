@@ -47,6 +47,7 @@ struct PulseCenterView: View {
                 flowCard
                 vitalsCard
                 ecgCard
+                recordsCard
                 summaryCard
                 Text("手机光学脉搏不等于中医寸、关、尺切诊；体质辨识走标准化问卷。本页不作疾病诊断，信号质量不够时宁可拒测重测，不硬凑数值。")
                     .font(.footnote)
@@ -56,6 +57,9 @@ struct PulseCenterView: View {
         }
         .background(paper.ignoresSafeArea())
         .navigationTitle("把脉中心")
+        .toolbarBackground(paper, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.light, for: .navigationBar)
         .task { await poll() }
     }
 
@@ -179,6 +183,63 @@ struct PulseCenterView: View {
                 Text("暂无心电图记录。把脉后在手表做一次心电图，这里会自动同步。")
                     .font(.subheadline)
                     .foregroundStyle(ink.opacity(0.7))
+            }
+        }
+    }
+
+
+    private var records: [(Date, Double)] {
+        let raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
+        return raw.compactMap { pair in
+            pair.count == 2 ? (Date(timeIntervalSince1970: pair[0]), pair[1]) : nil
+        }.sorted { $0.0 > $1.0 }
+    }
+
+    private var recordsCard: some View {
+        card {
+            HStack {
+                Text("把脉记录")
+                    .font(.headline)
+                    .foregroundStyle(celadon)
+                Spacer()
+                if !records.isEmpty {
+                    Button("清空") {
+                        UserDefaults.standard.removeObject(forKey: "pulseRecords")
+                        status = "把脉记录已清空。"
+                    }
+                    .font(.caption)
+                    .foregroundStyle(cinnabar)
+                }
+            }
+            if records.isEmpty {
+                Text("完成一次手机把脉后，结果会自动记在这里。")
+                    .font(.subheadline)
+                    .foregroundStyle(ink.opacity(0.7))
+            } else {
+                let recent = Array(records.prefix(10))
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(Array(recent.reversed().enumerated()), id: \.offset) { _, record in
+                        VStack(spacing: 4) {
+                            Text("\(Int(record.1.rounded()))")
+                                .font(.caption2)
+                                .foregroundStyle(ink.opacity(0.7))
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(cinnabar.opacity(0.75))
+                                .frame(width: 18, height: max(10, record.1 - 40))
+                        }
+                    }
+                }
+                ForEach(Array(recent.enumerated()), id: \.offset) { _, record in
+                    HStack {
+                        Text(record.0.formatted(date: .abbreviated, time: .shortened))
+                            .font(.footnote)
+                            .foregroundStyle(ink.opacity(0.65))
+                        Spacer()
+                        Text("\(Int(record.1.rounded())) 次/分")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(ink)
+                    }
+                }
             }
         }
     }
