@@ -8,6 +8,8 @@ struct PPGCaptureView: View {
     @StateObject private var capture: PPGCameraCapture
     private let precision: Bool
     @State private var series = PulsePrecisionSeries()
+    @State private var selectedHand: PulseMeasurementSession.MeasurementHand?
+    @State private var attemptHand: PulseMeasurementSession.MeasurementHand?
     @State private var seriesNotice: String?
     @State private var restUntil: Date?
     @State private var clock = Date()
@@ -100,6 +102,7 @@ struct PPGCaptureView: View {
                 Section("三轮精准把脉 · 实验模式") {
                     ProgressView(value: Double(series.rounds.count), total: 3)
                     Text("已完成 \(series.rounds.count)/3 轮，每轮 30 秒，轮间休息至少 15 秒。")
+                    Text("本组测量手：" + (series.rounds.first?.hand?.rawValue ?? selectedHand?.rawValue ?? "未标记")).font(.caption)
                         .font(.subheadline)
                     ForEach(Array(series.rounds.enumerated()), id: \.offset) { index, round in
                         LabeledContent("第 \(index + 1) 轮", value: "\(round.rate.formatted(.number.precision(.fractionLength(1)))) 次/分")
@@ -126,6 +129,19 @@ struct PPGCaptureView: View {
                     Text("实验阈值：最大差值不超过 5 次/分；无有效结果则重测，不用其他数据替代。").font(.footnote)
                 }
             }
+            Section("测量手") {
+                Picker("食指所在手", selection: $selectedHand) {
+                    Text("不标记").tag(nil as PulseMeasurementSession.MeasurementHand?)
+                    ForEach(PulseMeasurementSession.MeasurementHand.allCases, id: \.self) {
+                        Text($0.rawValue).tag(Optional($0))
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(state.stage.isBusy || (precision && !series.rounds.isEmpty) || pendingArchiveSave)
+                .accessibilityIdentifier("ppg-measurement-hand")
+                Text(precision ? "精准三轮固定同一只手；建议先选左手或右手。" : "标记覆盖主镜头的食指所在手；日常趋势尽量使用同一侧。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section("测量") {
                 statusContent
                 if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
@@ -141,7 +157,7 @@ struct PPGCaptureView: View {
                         .accessibilityIdentifier("ppg-stop")
                 } else {
                     Button {
-                        archiveStatus = nil; uploadStatus = nil; showDiagnostics = false; pendingArchiveSave = false; capture.start()
+                        archiveStatus = nil; uploadStatus = nil; showDiagnostics = false; pendingArchiveSave = false; attemptHand = selectedHand; capture.start()
                     } label: {
                         Label(state.stage == .idle ? "开始采集" : "重新测量", systemImage: "play.circle.fill")
                             .frame(maxWidth: .infinity)
@@ -151,7 +167,7 @@ struct PPGCaptureView: View {
                         .disabled(phase != .active || (precision && (resting || series.isComplete)))
                 }
                 if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
-                    PPGPhoneBackDiagramView(placement: .correct, showLabels: true)
+                    PPGPlacementAnimationView()
                         .frame(maxWidth: .infinity)
                 }
                 Button("查看完整放置指南") { showingGuide = true }
@@ -189,6 +205,7 @@ struct PPGCaptureView: View {
                     LabeledContent("有效光学峰间距", value: "\(estimate.intervals.count) 个")
                     LabeledContent("峰间距范围", value: "\(Int((shortest * 1000).rounded()))–\(Int((longest * 1000).rounded())) 毫秒")
                     LabeledContent("实际采样时长", value: "\((last.timestamp - first.timestamp).formatted(.number.precision(.fractionLength(1)))) 秒")
+                    LabeledContent("测量手（本人标记）", value: attemptHand?.rawValue ?? "未标记")
                     LabeledContent("来源", value: "本机后置广角相机 · PPG")
                     if let window = state.acquisitionWindow {
                         Text("采集时间：\(window.lowerBound.formatted(timeStyle)) – \(window.upperBound.formatted(timeStyle))")
@@ -286,7 +303,7 @@ struct PPGCaptureView: View {
         }
         .sheet(isPresented: $showingGuide) {
             NavigationStack {
-                PPGCaptureGuideView()
+                PPGCaptureGuideView(precision: precision)
                     .navigationTitle("正确放置手指")
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -325,7 +342,7 @@ struct PPGCaptureView: View {
         }
         let optical = PulseMeasurementSession.Optical(rate: estimate.beatsPerMinute,
             start: window.lowerBound, end: window.upperBound, peakCount: peaks,
-            coefficientOfVariation: cv, channel: channel, coverage: coverage)
+            coefficientOfVariation: cv, channel: channel, coverage: coverage, hand: attemptHand)
         if precision {
             var candidate = series
             guard candidate.append(optical) == .accepted else {
@@ -375,7 +392,7 @@ struct PPGCaptureView: View {
                     .accessibilityLabel("采集时间进度")
                 Text("剩余约 \(max(0, Int(ceil(capture.measurementDuration - state.elapsed)))) 秒")
                     .font(.subheadline.monospacedDigit())
-                Text("轻放指腹并保持静止，质量将在结束后评估。").font(.footnote)
+                Text("食指、中指分别轻盖镜头和闪光灯；不要换手，必要时另一只手遮光。质量将在结束后评估。").font(.footnote)
             case .completed:
                 Label("实验初筛通过", systemImage: "checkmark.circle")
                     .foregroundStyle(HealthTheme.teal)

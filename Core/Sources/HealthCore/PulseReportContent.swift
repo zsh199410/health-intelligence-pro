@@ -19,6 +19,7 @@ public struct PulseReportContent: Equatable, Sendable {
             "记录 ID：\(entry.id.uuidString)",
             "采集：\(dates.string(from: o.start)) – \(dates.string(from: o.end))",
             "脉率：\(fmt(o.rate)) 次/分",
+            "测量手（本人标记）：\(o.hand?.rawValue ?? "未标记")",
             "实际窗口：\(fmt(o.end.timeIntervalSince(o.start))) 秒",
             "峰数：\(o.peakCount)；峰间距变异系数：\(fmt(o.coefficientOfVariation * 100))%",
             "分析通道：\(o.channel)；指尖覆盖：\(fmt(o.coverage * 100))%"

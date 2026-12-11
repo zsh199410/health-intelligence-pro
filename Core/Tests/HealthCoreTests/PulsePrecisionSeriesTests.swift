@@ -73,4 +73,16 @@ final class PulsePrecisionSeriesTests: XCTestCase {
         XCTAssertNil(unrelated.recordPrecisionRound(second, prior: one, waveform: nil))
         XCTAssertTrue(unrelated.entries.isEmpty)
     }
+    func testPrecisionHandCannotChangeMidSeries() {
+        var series = PulsePrecisionSeries()
+        func handRound(_ start: Double, _ hand: PulseMeasurementSession.MeasurementHand?) -> PulseMeasurementSession.Optical {
+            let date = Date(timeIntervalSince1970: start)
+            return .init(rate: 76, start: date, end: date.addingTimeInterval(30), peakCount: 36, coefficientOfVariation: 0.05, channel: "red", coverage: 0.95, hand: hand)
+        }
+        XCTAssertEqual(series.append(handRound(100, .left)), .accepted)
+        XCTAssertEqual(series.append(handRound(145, .right)), .handMismatch)
+        XCTAssertEqual(series.append(handRound(145, nil)), .handMismatch)
+        XCTAssertEqual(series.append(handRound(145, .left)), .accepted)
+        XCTAssertEqual(series.rounds.count, 2)
+    }
 }

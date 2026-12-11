@@ -19,6 +19,7 @@ struct PulseArchiveView: View {
                             ForEach(Array(series.rounds.enumerated()), id: \.offset) { index, round in
                                 LabeledContent("第 \(index + 1) 轮", value: "\(round.rate.formatted(.number.precision(.fractionLength(1)))) 次/分")
                             }
+                            LabeledContent("测量手", value: series.rounds.first?.hand?.rawValue ?? "未标记")
                             LabeledContent("最大差值", value: series.spread.map { "\($0.formatted(.number.precision(.fractionLength(1)))) 次/分" } ?? "—")
                             LabeledContent("中位数", value: series.median.map { "\($0.formatted(.number.precision(.fractionLength(1)))) 次/分" } ?? "未通过重复性阈值")
                             Text("仅为实验重复性分析，不代表医学准确度。").font(.footnote)
@@ -53,6 +54,7 @@ struct PulseArchiveView: View {
                 Section("档案") {
                     ForEach(archive.newestFirst) { entry in
                         DisclosureGroup {
+                            LabeledContent("测量手（本人标记）", value: entry.optical.hand?.rawValue ?? "未标记")
                             LabeledContent("光学脉率", value: "\(entry.optical.rate.formatted(.number.precision(.fractionLength(1)))) 次/分")
                             LabeledContent("检出峰数", value: "\(entry.optical.peakCount)")
                             LabeledContent("峰间距变异系数", value: entry.optical.coefficientOfVariation.formatted(.percent.precision(.fractionLength(1))))

@@ -13,13 +13,14 @@ public struct PulsePrecisionSeries: Codable, Equatable, Identifiable, Sendable {
     public init(id: UUID = UUID()) { self.id = id; rounds = [] }
 
     public enum Admission: Equatable, Sendable {
-        case accepted, invalid, insufficientDuration, insufficientRest, complete
+        case accepted, invalid, insufficientDuration, insufficientRest, handMismatch, complete
     }
     @discardableResult public mutating func append(_ optical: PulseMeasurementSession.Optical) -> Admission {
         guard rounds.count < Self.roundCount else { return .complete }
         guard optical.hasValidMetadata else { return .invalid }
         guard optical.end.timeIntervalSince(optical.start) >= Self.minimumMeasuredDuration else { return .insufficientDuration }
         if let last = rounds.last, optical.start.timeIntervalSince(last.end) < Self.restDuration { return .insufficientRest }
+        if let first = rounds.first, first.hand != optical.hand { return .handMismatch }
         rounds.append(optical)
         return .accepted
     }

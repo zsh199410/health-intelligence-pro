@@ -37,6 +37,9 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
         public fileprivate(set) var status: Status = .pending
         public fileprivate(set) var sample: Sample?
     }
+    public enum MeasurementHand: String, Codable, CaseIterable, Sendable {
+        case left = "左手", right = "右手"
+    }
     public struct Optical: Codable, Equatable, Sendable {
         public let rate: Double
         public let start: Date
@@ -45,11 +48,13 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
         public let coefficientOfVariation: Double
         public let channel: String
         public let coverage: Double
+        /// Self-reported hand of the index finger covering the camera.
+        public let hand: MeasurementHand?
         public init(rate: Double, start: Date, end: Date, peakCount: Int,
-                    coefficientOfVariation: Double, channel: String, coverage: Double) {
+                    coefficientOfVariation: Double, channel: String, coverage: Double, hand: MeasurementHand? = nil) {
             self.rate = rate; self.start = start; self.end = end; self.peakCount = peakCount
             self.coefficientOfVariation = coefficientOfVariation
-            self.channel = channel; self.coverage = coverage
+            self.channel = channel; self.coverage = coverage; self.hand = hand
         }
         var hasValidMetadata: Bool {
             rate.isFinite && rate > 0 && start.timeIntervalSinceReferenceDate.isFinite &&
