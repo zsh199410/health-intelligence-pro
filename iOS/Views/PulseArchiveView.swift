@@ -45,6 +45,7 @@ struct PulseArchiveView: View {
                                     Text(ecg.sourceLabel + " · " + ecg.end.formatted()).font(.caption)
                                 } else { Text("无本次 ECG 对照").foregroundStyle(.secondary) }
                             }
+                            NavigationLink("查看综合报告") { PulseReportView(entry: entry) }
                             Button("删除此档案", role: .destructive) { pendingDelete = entry.id }
                         } label: {
                             VStack(alignment: .leading) {

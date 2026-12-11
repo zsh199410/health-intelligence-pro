@@ -370,6 +370,11 @@ struct PulseCenterView: View {
             Text(summaryText)
                 .font(.subheadline)
                 .foregroundStyle(ink.opacity(0.85))
+            if let session, session.phase == .summary, let optical = session.optical {
+                NavigationLink("查看与导出综合报告") {
+                    PulseReportView(entry: PulseArchive.Entry(id: session.id, optical: optical, waveform: nil, session: session, ecgClassification: ecgClass))
+                }.buttonStyle(.bordered)
+            }
         }
     }
 
