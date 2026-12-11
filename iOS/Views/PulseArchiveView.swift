@@ -6,6 +6,7 @@ struct PulseArchiveView: View {
     @State private var archive = PulseArchive()
     @State private var error: String?
     @State private var pendingDelete: UUID?
+    @State private var limit = 10
 
     var body: some View {
         List {
@@ -13,13 +14,21 @@ struct PulseArchiveView: View {
             if archive.entries.isEmpty {
                 Section { ContentUnavailableView("暂无完整把脉档案", systemImage: "waveform.path", description: Text("有效采集且质量字段齐全时保存。旧版仅有脉率的记录仍在中心页。")) }
             } else {
-                Section("最近 10 次 · 实际采集时间") {
-                    let recent = Array(archive.newestFirst.prefix(10))
+                Section("趋势 · 实际采集时间") {
+                    Picker("记录范围", selection: $limit) {
+                        Text("10 次").tag(10)
+                        Text("30 次").tag(30)
+                        Text("全部").tag(Int.max)
+                    }.pickerStyle(.segmented)
+                    let recent = Array(archive.newestFirst.prefix(limit))
+                    Text("共 \(recent.count) 条有效记录").font(.caption).foregroundStyle(.secondary)
                     Chart(recent) { entry in
                         PointMark(x: .value("时间", entry.optical.start), y: .value("光学脉率", entry.optical.rate))
+                            .foregroundStyle(Color.red)
                     }
                     .chartYAxisLabel("次/分")
                     .frame(height: 180)
+                    Text("实际记录点，不插值，不作诊断。").font(.caption).foregroundStyle(.secondary)
                     .accessibilityLabel("最近有效光学脉率趋势，具体数值见下方记录")
                 }
                 Section("档案") {
@@ -45,7 +54,7 @@ struct PulseArchiveView: View {
                                     Text(ecg.sourceLabel + " · " + ecg.end.formatted()).font(.caption)
                                 } else { Text("无本次 ECG 对照").foregroundStyle(.secondary) }
                             }
-                            NavigationLink("查看综合报告") { PulseReportView(entry: entry) }
+                            NavigationLink { PulseReportView(entry: entry) } label: { Label("查看综合报告", systemImage: "doc.text") }
                             Button("删除此档案", role: .destructive) { pendingDelete = entry.id }
                         } label: {
                             VStack(alignment: .leading) {
@@ -58,6 +67,7 @@ struct PulseArchiveView: View {
                 }
             }
         }
+        .listStyle(.insetGrouped)
         .navigationTitle("把脉档案")
         .task { reload() }
         .refreshable { reload() }

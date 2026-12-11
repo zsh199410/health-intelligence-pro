@@ -8,6 +8,9 @@ struct PPGCaptureView: View {
     @StateObject private var capture = PPGCameraCapture()
     @State private var showingGuide = false
     @State private var uploadStatus: String?
+    @State private var archiveStatus: String?
+    @State private var showDiagnostics = false
+    @State private var showMeasurementNotes = false
 
     private var state: PPGCameraCapture.Snapshot { capture.snapshot }
     private var timeStyle: Date.FormatStyle {
@@ -77,14 +80,27 @@ struct PPGCaptureView: View {
 
     var body: some View {
         Form {
-            Section("智能把脉 · 相机 PPG 实验功能") {
-                Text("两根手指：中指盖住闪光灯，食指指腹轻轻覆盖后置广角镜头，保持静止。放好位置震一下自动开始，采集约 12 秒自动结束。环境光强时用另一只手遮住镜头周围。如有不适或发热，请立即停止。")
+            Section("测量") {
                 statusContent
+                if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
+                    Label("中指盖闪光灯，食指盖镜头", systemImage: "hand.raised")
+                    Label("环境光强时遮住镜头周围", systemImage: "sun.max")
+                    Text("放稳后自动开始；如有不适或发热，请立即停止。").font(.footnote).foregroundStyle(.secondary)
+                }
                 if state.stage.isBusy {
-                    Button("停止采集", role: .cancel) { capture.stop() }
+                    Button(role: .cancel) { capture.stop() } label: {
+                        Label("停止采集", systemImage: "stop.circle.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                         .accessibilityIdentifier("ppg-stop")
                 } else {
-                    Button(state.stage == .idle ? "开始采集" : "重新测量") { capture.start() }
+                    Button {
+                        archiveStatus = nil; uploadStatus = nil; showDiagnostics = false; capture.start()
+                    } label: {
+                        Label(state.stage == .idle ? "开始采集" : "重新测量", systemImage: "play.circle.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
                         .disabled(phase != .active)
                 }
@@ -94,10 +110,8 @@ struct PPGCaptureView: View {
                 }
                 Button("查看完整放置指南") { showingGuide = true }
                     .disabled(state.stage.isBusy)
-                Button("放置示意图") { showingGuide = true }
-                    .disabled(state.stage.isBusy)
-                Text("画面仅在本机提取亮度变化，随后释放。手指移动、环境光和相机设置会影响读数。")
-                    .font(.footnote)
+                Text("约 12 秒采集 · 本机提取亮度变化，不保存视频。")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
 
             if !state.waveform.isEmpty {
@@ -114,8 +128,13 @@ struct PPGCaptureView: View {
                let shortest = estimate.intervals.min(), let longest = estimate.intervals.max(),
                let first = state.waveform.first, let last = state.waveform.last {
                 Section("本次脉搏 · 实验估算") {
-                    LabeledContent("光学脉率", value: "\(Int(estimate.beatsPerMinute.rounded())) 次/分")
-                        .accessibilityIdentifier("ppg-pulse-result")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("光学脉率", systemImage: "heart.fill").font(.subheadline).foregroundStyle(.red)
+                        Text("\(estimate.beatsPerMinute.formatted(.number.precision(.fractionLength(0)))) 次/分")
+                            .font(.largeTitle.weight(.semibold)).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("ppg-pulse-result")
                     LabeledContent("有效光学峰间距", value: "\(estimate.intervals.count) 个")
                     LabeledContent("峰间距范围", value: "\(Int((shortest * 1000).rounded()))–\(Int((longest * 1000).rounded())) 毫秒")
                     LabeledContent("实际采样时长", value: "\((last.timestamp - first.timestamp).formatted(.number.precision(.fractionLength(1)))) 秒")
@@ -129,13 +148,19 @@ struct PPGCaptureView: View {
                     }
                     Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。约 12 秒记录不报告可靠的 PRV/HRV 或压力评分。")
                         .font(.footnote)
-                    Text("本次结果仅在当前页面显示，离开或重测不保留历史。")
-                        .font(.footnote)
+                    if let archiveStatus { Text(archiveStatus).font(.footnote).foregroundStyle(.secondary) }
+                    Text("当前显示真实波形；档案保存波形摘要而非原始波形。").font(.footnote).foregroundStyle(.secondary)
                 }
             }
 
             if state.diagnostics != nil || state.stage == .failed || state.stage == .completed {
-                Section("采集诊断 · 脱敏摘要") {
+                Section("采集诊断") {
+                    if let rejectCode = state.rejectCode {
+                        Label("拒测原因码：" + rejectCode, systemImage: "exclamationmark.circle")
+                            .foregroundStyle(.secondary)
+                    }
+                    if let uploadStatus { Text(uploadStatus).font(.footnote) }
+                    DisclosureGroup("信号质量详情", isExpanded: $showDiagnostics) {
                     if let diagnostics = state.diagnostics {
                         LabeledContent("指尖覆盖", value: diagnostics.contactFraction.formatted(.percent.precision(.fractionLength(0))))
                         LabeledContent("红/绿/蓝均值", value: "\(diagnostics.meanRed.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanGreen.formatted(.number.precision(.fractionLength(2)))) / \(diagnostics.meanBlue.formatted(.number.precision(.fractionLength(2))))")
@@ -154,8 +179,6 @@ struct PPGCaptureView: View {
                     if let intervalCV = state.intervalCV {
                         LabeledContent("峰间距变异系数", value: intervalCV.formatted(.percent.precision(.fractionLength(1))))
                     }
-                    if let uploadStatus {
-                        Text(uploadStatus).font(.footnote)
                     }
                     Button("复制诊断报告") {
                         UIPasteboard.general.string = reportText
@@ -163,20 +186,19 @@ struct PPGCaptureView: View {
                     ShareLink(item: reportText) {
                         Text("分享诊断报告")
                     }
-                    if let rejectCode = state.rejectCode {
-                        LabeledContent("拒测原因码", value: rejectCode)
-                    }
                     Text("仅为通道统计与质量诊断，不含图像，不作健康结论。")
                         .font(.footnote)
                 }
             }
 
-            Section("信号质量与口径") {
+            Section("测量说明") {
+                DisclosureGroup("信号质量与测量局限", isExpanded: $showMeasurementNotes) {
                 Text("采集结束后检查有效时长、帧时序与连续性、曝光、亮度变化、指尖覆盖及峰间距稳定性。任一门禁失败不生成脉率；没有结果不等于正常或异常。")
                 Text("采集进度仅表示经过的时间，不是信号质量百分比。现有门槛为实验性，仍需实际设备记录验证。")
                     .font(.footnote)
                 Text("PPG 是光学脉搏波；PRV 是由光学脉搏间距计算的变异性；HealthKit HRV（SDNN）与 ECG 电信号均为独立记录，不与本次短测等同。")
                     .font(.footnote)
+                }
             }
             if !state.stage.isBusy {
                 PPGWatchContextView(acquisition: state.acquisitionWindow)
@@ -184,15 +206,12 @@ struct PPGCaptureView: View {
             }
         }
         .navigationTitle("指尖脉搏信号")
+        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: state.stage) { _, stage in
             if stage == .completed || stage == .failed {
                 uploadReport()
             }
-            if stage == .completed, let estimate = state.estimate {
-                var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
-                raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])
-                UserDefaults.standard.set(Array(raw.suffix(200)), forKey: "pulseRecords")
-            }
+            if stage == .completed { saveCapture() }
         }
         .sheet(isPresented: $showingGuide) {
             NavigationStack {
@@ -216,16 +235,41 @@ struct PPGCaptureView: View {
         }
     }
 
+    private func saveCapture() {
+        guard state.stage == .completed, let estimate = state.estimate,
+              estimate.beatsPerMinute.isFinite, estimate.beatsPerMinute > 0 else { return }
+        guard let window = state.acquisitionWindow, let peaks = state.peakCount,
+              let cv = state.intervalCV, let channel = state.channel,
+              let coverage = state.diagnostics?.contactFraction else {
+            var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
+            raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])
+            UserDefaults.standard.set(Array(raw.suffix(200)), forKey: "pulseRecords")
+            archiveStatus = "时间或质量字段缺失，仅保存旧版简要脉率。"
+            return
+        }
+        let optical = PulseMeasurementSession.Optical(rate: estimate.beatsPerMinute,
+            start: window.lowerBound, end: window.upperBound, peakCount: peaks,
+            coefficientOfVariation: cv, channel: channel, coverage: coverage)
+        let values = state.waveform.map { frame in
+            channel == "green" ? frame.greenLevel : channel == "blue" ? frame.blueLevel : frame.redLevel
+        }
+        let wave = PulseArchive.WaveformSummary(frameCount: values.count,
+            duration: (state.waveform.last?.timestamp ?? 0) - (state.waveform.first?.timestamp ?? 0),
+            minimum: values.min() ?? .nan, maximum: values.max() ?? .nan)
+        do { try PulseLocalArchive.capture(optical, waveform: wave); archiveStatus = "已保存至本地把脉档案。" }
+        catch { archiveStatus = "档案保存失败，原档案未覆盖。" }
+    }
+
     @ViewBuilder
     private var statusContent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(state.message).accessibilityLabel("采集状态，\(state.message)")
+            Text(state.message).font(.headline).accessibilityLabel("采集状态，\(state.message)")
             switch state.stage {
             case .requestingPermission, .preparing:
                 ProgressView()
                 Text("相机尚未开始计时，可以停止。").font(.footnote)
             case .acquiring:
-                ProgressView(value: state.elapsed, total: PPGCameraCapture.duration)
+                ProgressView(value: min(max(0, state.elapsed), PPGCameraCapture.duration), total: PPGCameraCapture.duration)
                     .accessibilityLabel("采集时间进度")
                 Text("剩余约 \(max(0, Int(ceil(PPGCameraCapture.duration - state.elapsed)))) 秒")
                     .font(.subheadline.monospacedDigit())

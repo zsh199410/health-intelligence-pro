@@ -36,6 +36,7 @@ struct PulseCenterView: View {
     @State private var latestVitals: [Metric: Session.Sample] = [:]
     @State private var latestECGSource: String?
     @State private var lastRefresh: Date?
+    @State private var isRefreshing = false
     @State private var latestECGRate: Double?
     @State private var latestECGDate: Date?
     @State private var healthStore = HKHealthStore()
@@ -267,7 +268,7 @@ struct PulseCenterView: View {
                     LabeledContent("与最近光学脉率绝对差", value: "\(abs(entry.optical.rate - rate).formatted(.number.precision(.fractionLength(1)))) 次/分")
                     Text("光学采集：\(entry.optical.start.formatted(date: .abbreviated, time: .shortened))")
                         .font(.caption).foregroundStyle(.secondary)
-                    Text("两次记录相隔约 \(Int(abs(date.timeIntervalSince(entry.optical.start)) / 60)) 分钟")
+                    Text("两次记录相隔约 \(Int(abs(date.timeIntervalSince(entry.optical.start)))) 秒")
                         .font(.caption).foregroundStyle(.secondary)
                     Text("独立历史对照，不代表同时测量或准确性验证。")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -333,6 +334,9 @@ struct PulseCenterView: View {
 
     @MainActor
     private func refreshLatest() async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
         var next: [Metric: Session.Sample] = [:]
         for vital in vitals {
             guard !Task.isCancelled else { return }

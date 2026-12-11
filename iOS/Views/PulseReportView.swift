@@ -10,6 +10,18 @@ struct PulseReportView: View {
 
     var body: some View {
         List {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("光学脉率", systemImage: "heart.fill").foregroundStyle(.red).font(.subheadline.weight(.semibold))
+                    Text("\(entry.optical.rate.formatted(.number.precision(.fractionLength(0...1)))) 次/分")
+                        .font(.largeTitle.weight(.semibold)).monospacedDigit()
+                    Text(entry.optical.start.formatted(date: .abbreviated, time: .shortened))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Label(entry.session == nil ? "独立光学记录" : "联合流程档案", systemImage: "info.circle")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
             ForEach(Array(report.sections.enumerated()), id: \.offset) { _, section in
                 Section(section.title) {
                     ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
@@ -28,6 +40,7 @@ struct PulseReportView: View {
                 Text("仅在主动导出时分享，报告不会自动上传。").font(.footnote)
             }
         }
+        .listStyle(.insetGrouped)
         .navigationTitle("综合报告")
     }
 
