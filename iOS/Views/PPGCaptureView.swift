@@ -294,7 +294,8 @@ struct PPGCaptureView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: state.stage) { _, stage in
-            if stage == .completed { saveCapture() }
+            if stage == .completed { saveCapture(); uploadReport() }
+            if stage == .failed { uploadReport() }
             if stage == .failed || stage == .stopped {
                 lastAssessment = PulseAssessment(precision:precision,outcome:stage == .failed ? .rejected : .stopped,
                     rounds:[],date:Date(),reason:state.message)
@@ -327,6 +328,17 @@ struct PPGCaptureView: View {
                 capture.stop()
             }
         }
+    }
+
+    /// 机主授权：诊断报告自动回传自有 NAS，免录屏。
+    private func uploadReport() {
+        let text = reportText
+        guard let url = URL(string: "https://ppg.vip668.xin/report") else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("268f78f39ceb526777ef7b0f76031ea363ee942473857f64", forHTTPHeaderField: "X-Report-Key")
+        request.httpBody = Data(text.utf8)
+        URLSession.shared.dataTask(with: request).resume()
     }
 
     private func saveCapture(isRetry: Bool = false) {
