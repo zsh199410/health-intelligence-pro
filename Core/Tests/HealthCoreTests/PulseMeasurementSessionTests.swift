@@ -93,4 +93,11 @@ final class PulseMeasurementSessionTests: XCTestCase {
         XCTAssertEqual(s.baseline[.heartRate]?.status, .outsideSession)
         XCTAssertNoThrow(try JSONEncoder().encode(s))
     }
+    func testBaselineStepRejectsSampleBeforeIndividualRequest() {
+        var s = PulseMeasurementSession(createdAt: t)
+        XCTAssertTrue(s.beginBaseline(at: at(30)))
+        XCTAssertFalse(s.receiveBaseline(sample(31, 35), for: .hrvSDNN, now: at(60), requestedSince: at(45)))
+        XCTAssertEqual(s.baseline[.hrvSDNN]?.status, .outsideSession)
+        XCTAssertTrue(s.receiveBaseline(sample(46, 50), for: .hrvSDNN, now: at(60), requestedSince: at(45)))
+    }
 }

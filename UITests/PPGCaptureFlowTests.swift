@@ -28,6 +28,15 @@ final class PPGCaptureFlowTests: XCTestCase {
         add(heartShot)
 
         entry.tap()
+        XCTAssertTrue(app.navigationBars["把脉中心"].waitForExistence(timeout: 10))
+        let quick = app.buttons["ppg-center-quick-entry"]
+        for _ in 0..<5 {
+            if quick.exists && quick.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(quick.waitForExistence(timeout: 10))
+        XCTAssertTrue(quick.isHittable)
+        quick.tap()
         XCTAssertTrue(app.navigationBars["指尖脉搏信号"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["ppg-start"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["ppg-stop"].exists)
@@ -50,6 +59,10 @@ final class PPGCaptureFlowTests: XCTestCase {
         let back = app.navigationBars["指尖脉搏信号"].buttons.element(boundBy: 0)
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()
+        XCTAssertTrue(app.navigationBars["把脉中心"].waitForExistence(timeout: 10))
+        let centerBack = app.navigationBars["把脉中心"].buttons.element(boundBy: 0)
+        XCTAssertTrue(centerBack.waitForExistence(timeout: 10))
+        centerBack.tap()
         XCTAssertTrue(app.navigationBars["心脏"].waitForExistence(timeout: 10))
     }
 }

@@ -78,11 +78,12 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
         return true
     }
 
-    @discardableResult public mutating func receiveBaseline(_ sample: Sample, for metric: Metric, now: Date) -> Bool {
+    @discardableResult public mutating func receiveBaseline(_ sample: Sample, for metric: Metric, now: Date, requestedSince: Date? = nil) -> Bool {
         guard phase == .baseline, now >= phaseStartedAt,
               let current = baseline[metric], current.status != .skipped,
               current.status != .timedOut else { return false }
-        guard sample.matches(since: phaseStartedAt, now: now) else {
+        let cutoff = max(phaseStartedAt, requestedSince ?? phaseStartedAt)
+        guard sample.matches(since: cutoff, now: now) else {
             if current.status != .synchronized { baseline[metric] = Reading(status: .outsideSession, sample: sample.isWellFormed ? sample : nil) }
             return false
         }

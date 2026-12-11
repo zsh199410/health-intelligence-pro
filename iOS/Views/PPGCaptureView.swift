@@ -5,6 +5,16 @@ import HealthCore
 
 struct PPGCaptureView: View {
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    private let onBegin: (() -> Void)?
+    private let onRejected: (() -> Void)?
+    private let onAccept: ((PulseMeasurementSession.Optical) -> Bool)?
+    @State private var handoffError = false
+
+    init(onBegin: (() -> Void)? = nil, onRejected: (() -> Void)? = nil,
+         onAccept: ((PulseMeasurementSession.Optical) -> Bool)? = nil) {
+        self.onBegin = onBegin; self.onRejected = onRejected; self.onAccept = onAccept
+    }
     @StateObject private var capture = PPGCameraCapture()
     @State private var showingGuide = false
     @State private var uploadStatus: String?
@@ -80,7 +90,7 @@ struct PPGCaptureView: View {
                     Button("停止采集", role: .cancel) { capture.stop() }
                         .accessibilityIdentifier("ppg-stop")
                 } else {
-                    Button(state.stage == .idle ? "开始采集" : "重新测量") { capture.start() }
+                    Button(state.stage == .idle ? "开始采集" : "重新测量") { handoffError = false; onBegin?(); capture.start() }
                         .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
                         .disabled(phase != .active)
                 }
@@ -125,8 +135,26 @@ struct PPGCaptureView: View {
                     }
                     Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。约 12 秒记录不报告可靠的 PRV/HRV 或压力评分。")
                         .font(.footnote)
-                    Text("本次结果仅在当前页面显示，离开或重测不保留历史。")
+                    Text("有效脉率保存至本地最近记录；原始波形在当前采集页展示。")
                         .font(.footnote)
+                    if let onAccept {
+                        if let window = state.acquisitionWindow, let peaks = state.peakCount,
+                           let cv = state.intervalCV, let channel = state.channel,
+                           let coverage = state.diagnostics?.contactFraction {
+                            Button("使用本次结果并返回") {
+                                let optical = PulseMeasurementSession.Optical(
+                                    rate: estimate.beatsPerMinute, start: window.lowerBound, end: window.upperBound,
+                                    peakCount: peaks, coefficientOfVariation: cv, channel: channel, coverage: coverage)
+                                if onAccept(optical) { dismiss() } else { handoffError = true }
+                            }
+                            .accessibilityIdentifier("ppg-use-session-result")
+                        } else {
+                            Text("采集时间或质量字段缺失，不能纳入本次完整流程，请重测。").font(.footnote)
+                        }
+                        if handoffError {
+                            Text("本次结果未通过会话核验，请重新测量。").font(.footnote)
+                        }
+                    }
                 }
             }
 
@@ -184,6 +212,7 @@ struct PPGCaptureView: View {
             if stage == .completed || stage == .failed {
                 uploadReport()
             }
+            if stage == .failed || stage == .stopped { onRejected?() }
             if stage == .completed, let estimate = state.estimate {
                 var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
                 raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])
