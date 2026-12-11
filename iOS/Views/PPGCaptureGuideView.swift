@@ -177,7 +177,7 @@ struct PPGPhoneBackDiagramView: View {
                 path.addLine(to: CGPoint(x: 192, y: 28))
             }
             .stroke(Color.secondary, lineWidth: 1)
-            Text("闪光灯 · 0.1 亮度补光")
+            Text("闪光灯 · 自适应补光")
                 .font(.caption)
                 .position(x: 252, y: 28)
             Path { path in
