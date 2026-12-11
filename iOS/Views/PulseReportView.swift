@@ -42,7 +42,7 @@ struct PulseReportView: View {
                 func draw(_ line: String, font: UIFont) {
                     let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.black]
                     let value = line as NSString
-                    let size = value.boundingRect(with: CGSize(width: 511, height: .greatestFiniteMagnitude),
+                    let size = value.boundingRect(with: CGSize(width: 511, height: CGFloat.greatestFiniteMagnitude),
                                                   options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attributes, context: nil)
                     let h = ceil(size.height) + 6
                     if y + h > 800 { context.beginPage(); y = 42 }
