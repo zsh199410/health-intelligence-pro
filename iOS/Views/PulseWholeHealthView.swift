@@ -68,12 +68,20 @@ struct PulseWholeHealthView: View {
                 if let ecgDate { Text((ecgSource ?? "记录来源未显示") + " · " + ecgDate.formatted()).font(.caption).foregroundStyle(.secondary) }
                 Text("此处为进入页面时的最新记录快照，不代表同一时刻或整体健康评分。返回中心刷新。").font(.footnote).foregroundStyle(.secondary)
             }
+            Section("实际健康记录") {
+                NavigationLink {
+                    PulseAdditionalHealthView()
+                } label: {
+                    Label("血压、血糖、体温、体成分与睡眠", systemImage: "heart.text.square")
+                }
+                Text("独立读取 Apple 健康已记录数据；不从 PPG 计算。").font(.footnote).foregroundStyle(.secondary)
+            }
             Section("其他健康维度") {
                 NavigationLink("日常症状与感受记录") { PulseWellnessDiaryView() }
                 NavigationLink("九种体质自我观察") { ConstitutionObservationView() }
                 NavigationLink("五脏六腑理论") { PulseOrganKnowledgeView() }
                 NavigationLink("二十八脉知识") { PulseKnowledgeView() }
-                Text("血压、血糖、睡眠、体温、肝肾功能等不能由本次光学脉搏直接推算。未接入的测量不得显示为正常。").font(.footnote)
+                Text("血压、血糖、睡眠、体温、肝肾功能等不能由本次光学脉搏直接推算。肝肾功能需要独立医学检查。未记录的测量不得显示为正常。").font(.footnote)
             }
             Section("健康提示") {
                 Text("持续或明显不适需要医学评估；突发胸痛、严重呼吸困难、昏厥或卒中征象应立即寻求急救，不等待把脉结果。").font(.footnote)
