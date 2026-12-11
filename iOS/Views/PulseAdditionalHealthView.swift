@@ -1,5 +1,7 @@
 import SwiftUI
 import HealthKit
+import Charts
+import HealthCore
 
 /// Explicit, read-only HealthKit lookup; these measurements are not estimates
 /// from optical pulse or an organ-specific diagnostic score.
@@ -27,6 +29,8 @@ struct PulseAdditionalHealthView: View {
         .init(title: "BMI", identifier: .bodyMassIndex, unit: .count(), suffix: "kg/m²", scale: 1),
         .init(title: "去脂体重", identifier: .leanBodyMass, unit: .gramUnit(with: .kilo), suffix: "kg", scale: 1)
     ]
+    @State private var selectedMetric = ""
+    @State private var trends: [String: [PulseHealthTrend.Point]] = [:]
     @State private var readings: [String: Reading] = [:]
     @State private var pressure: Reading?
     @State private var sleep: Reading?
@@ -47,7 +51,7 @@ struct PulseAdditionalHealthView: View {
                 .disabled(reading)
                 if let refreshedAt { Text("最近读取：\(refreshedAt.formatted())").font(.caption).foregroundStyle(.secondary) }
                 if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
-                Text("仅查询近 30 天最新记录。数据可能来自不同设备或手动录入；不代表同时测量，不用于自动疾病判定。").font(.footnote)
+                Text("查询近 30 天，每项最多 200 条记录。数据可能来自不同设备或手动录入；不代表同时测量，不用于自动疾病判定。").font(.footnote)
             }
             Section("循环与代谢") {
                 readingRow("血压（同一相关记录）", pressure)
@@ -59,6 +63,39 @@ struct PulseAdditionalHealthView: View {
             Section("睡眠") {
                 readingRow("最近一段已睡眠记录", sleep)
                 Text("仅展示单段记录，不是当晚总睡眠时长；不合并不同设备的重叠样本。").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("健康趋势 · 最近 30 天") {
+                Picker("选择指标", selection: $selectedMetric) {
+                    Text("请选择").tag("")
+                    ForEach(metrics) { metric in Text(metric.title).tag(metric.id) }
+                }
+                if let metric = metrics.first(where: { $0.id == selectedMetric }) {
+                    let points = trends[metric.id] ?? []
+                    if points.isEmpty {
+                        ContentUnavailableView("暂无可读取趋势", systemImage: "chart.xyaxis.line")
+                    } else {
+                        Chart(points) { point in
+                            PointMark(x: .value("时间", point.end), y: .value(metric.title, point.value))
+                                .foregroundStyle(by: .value("来源", point.source))
+                        }
+                        .chartYAxisLabel(metric.suffix)
+                        .frame(height: 220)
+                        .accessibilityLabel(metric.title + "实际记录散点图")
+                        Text("\(points.count) 条记录 · 按来源区分；不插值、不自动合并不同设备。")
+                            .font(.caption).foregroundStyle(.secondary)
+                        DisclosureGroup("最近 10 条详情") {
+                            ForEach(Array(points.suffix(10).reversed())) { point in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    LabeledContent(point.value.formatted(.number.precision(.fractionLength(0...2))) + " " + metric.suffix, value: point.end.formatted(date: .abbreviated, time: .shortened))
+                                    Text(point.source).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        ShareLink(item: trendText(metric, points: points)) {
+                            Label("分享此指标实际记录", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                } else { Text("选择指标查看真实记录。").foregroundStyle(.secondary) }
             }
             Section("使用边界") {
                 Text("未读取到记录可能是未授权、设备未测量或数据不在查询期内，不代表正常。App 不写入 Apple 健康，不上传本页数据。").font(.footnote)
@@ -96,14 +133,21 @@ struct PulseAdditionalHealthView: View {
         let cutoff = now.addingTimeInterval(-30 * 24 * 3600)
         let predicate = HKQuery.predicateForSamples(withStart: cutoff, end: now, options: [.strictStartDate, .strictEndDate])
         var next: [String: Reading] = [:]
+        var nextTrends: [String: [PulseHealthTrend.Point]] = [:]
         for metric in metrics {
             guard !Task.isCancelled else { return }
-            guard let type = HKObjectType.quantityType(forIdentifier: metric.identifier),
-                  let sample = await newest(type, predicate: predicate) as? HKQuantitySample,
-                  sample.endDate <= now else { continue }
-            let value = sample.quantity.doubleValue(for: metric.unit) * metric.scale
-            guard value.isFinite, value > 0 else { continue }
-            next[metric.id] = Reading(value: value.formatted(.number.precision(.fractionLength(0...2))) + " " + metric.suffix, date: sample.endDate, source: label(sample))
+            guard let type = HKObjectType.quantityType(forIdentifier: metric.identifier) else { continue }
+            let samples = await recent(type, predicate: predicate).compactMap { $0 as? HKQuantitySample }
+            let candidates = samples.compactMap { sample -> PulseHealthTrend.Point? in
+                let value = sample.quantity.doubleValue(for: metric.unit) * metric.scale
+                guard value.isFinite, value > 0 else { return nil }
+                return PulseHealthTrend.Point(id: sample.uuid, start: sample.startDate, end: sample.endDate, value: value, source: label(sample))
+            }
+            let points = PulseHealthTrend.validated(candidates, from: cutoff, through: now)
+            nextTrends[metric.id] = points
+            if let sample = points.last {
+                next[metric.id] = Reading(value: sample.value.formatted(.number.precision(.fractionLength(0...2))) + " " + metric.suffix, date: sample.end, source: sample.source)
+            }
         }
         var nextPressure: Reading?
         if let type = HKObjectType.correlationType(forIdentifier: .bloodPressure),
@@ -133,8 +177,24 @@ struct PulseAdditionalHealthView: View {
             }
         }
         guard !Task.isCancelled else { return }
-        readings = next; pressure = nextPressure; sleep = nextSleep; refreshedAt = Date()
+        readings = next; trends = nextTrends; pressure = nextPressure; sleep = nextSleep; refreshedAt = Date()
         message = "已读取可访问记录。无记录时不推断健康状态。"
+    }
+
+    private func trendText(_ metric: Metric, points: [PulseHealthTrend.Point]) -> String {
+        ([metric.title + " · 近30天实际记录（最多200条）"] + points.map {
+            "\($0.end.formatted()) · \($0.value.formatted(.number.precision(.fractionLength(0...2)))) \(metric.suffix) · \($0.source)"
+        } + ["独立来源记录，不作疾病判断。"]).joined(separator: "\n")
+    }
+
+    private func recent(_ type: HKSampleType, predicate: NSPredicate) async -> [HKSample] {
+        await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: 200,
+                                      sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]) { _, samples, _ in
+                continuation.resume(returning: samples ?? [])
+            }
+            store.execute(query)
+        }
     }
 
     private func newest(_ type: HKSampleType, predicate: NSPredicate) async -> HKSample? {
