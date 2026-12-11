@@ -7,11 +7,14 @@ import HealthCore
 /// → 手表心电图 → 同步汇总。基线与心电图实时轮询 HealthKit，
 /// 按样本时间戳判定是否同一次测量，不拿旧数凑。
 struct PulseCenterView: View {
-    private let paper = Color(red: 0.965, green: 0.945, blue: 0.902)
-    private let ink = Color(red: 0.169, green: 0.149, blue: 0.125)
-    private let cinnabar = Color(red: 0.604, green: 0.165, blue: 0.133)
-    private let gold = Color(red: 0.620, green: 0.471, blue: 0.184)
-    private let celadon = Color(red: 0.122, green: 0.286, blue: 0.349)
+    @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .headline) private var stepSize = 28.0
+    private var paper: Color { colorScheme == .dark ? Color(red: 0.10, green: 0.14, blue: 0.13) : Color(red: 0.965, green: 0.945, blue: 0.902) }
+    private var ink: Color { colorScheme == .dark ? Color(red: 0.93, green: 0.91, blue: 0.86) : Color(red: 0.169, green: 0.149, blue: 0.125) }
+    private var cinnabar: Color { colorScheme == .dark ? Color(red: 0.86, green: 0.46, blue: 0.40) : Color(red: 0.604, green: 0.165, blue: 0.133) }
+    private var gold: Color { colorScheme == .dark ? Color(red: 0.78, green: 0.65, blue: 0.39) : Color(red: 0.620, green: 0.471, blue: 0.184) }
+    private var celadon: Color { colorScheme == .dark ? Color(red: 0.60, green: 0.80, blue: 0.77) : Color(red: 0.122, green: 0.286, blue: 0.349) }
+    private var cardSurface: Color { colorScheme == .dark ? Color(red: 0.15, green: 0.20, blue: 0.18) : Color(red: 1.0, green: 0.992, blue: 0.965) }
 
     private typealias Session = PulseMeasurementSession
     private typealias Metric = Session.Metric
@@ -67,11 +70,12 @@ struct PulseCenterView: View {
             }
             .padding(20)
         }
+        .foregroundStyle(ink)
         .background(paper.ignoresSafeArea())
         .navigationTitle("把脉中心")
         .toolbarBackground(paper, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.light, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
         .task { await poll() }
         .task { await tick() }
     }
@@ -80,7 +84,8 @@ struct PulseCenterView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("岐黄脉诊")
-                    .font(.system(size: 34, weight: .bold, design: .serif))
+                    .font(.system(.largeTitle, design: .serif).weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
                     .foregroundStyle(ink)
                 Text("手表与手机分步测量 · 样本来源与时间核对")
                     .font(.subheadline)
@@ -88,9 +93,10 @@ struct PulseCenterView: View {
             }
             Spacer()
             Text("脉")
-                .font(.system(size: 22, weight: .bold, design: .serif))
+                .font(.system(.title2, design: .serif).weight(.bold))
                 .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityHidden(true)
                 .background(cinnabar, in: RoundedRectangle(cornerRadius: 8))
         }
     }
@@ -382,9 +388,10 @@ struct PulseCenterView: View {
     private func stepRow(_ index: Int, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(index)")
-                .font(.system(size: 15, weight: .bold, design: .serif))
+                .font(.system(.subheadline, design: .serif).weight(.bold))
                 .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
+                .frame(width: stepSize, height: stepSize)
+                .accessibilityHidden(true)
                 .background(celadon, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(ink)
@@ -397,7 +404,7 @@ struct PulseCenterView: View {
         VStack(alignment: .leading, spacing: 12) { content() }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(red: 1.0, green: 0.992, blue: 0.965), in: RoundedRectangle(cornerRadius: 18))
+            .background(cardSurface, in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(gold.opacity(0.45), lineWidth: 1))
     }
 
