@@ -5,18 +5,6 @@ import HealthCore
 
 struct PPGCaptureView: View {
     @Environment(\.scenePhase) private var phase
-    @Environment(\.dismiss) private var dismiss
-    private let onBegin: (() -> Void)?
-    private let onRejected: (() -> Void)?
-    private let onAccept: ((PulseMeasurementSession.Optical) -> Bool)?
-    @State private var handoffError = false
-    @State private var handoffPending = false
-    @State private var archiveStatus: String?
-
-    init(onBegin: (() -> Void)? = nil, onRejected: (() -> Void)? = nil,
-         onAccept: ((PulseMeasurementSession.Optical) -> Bool)? = nil) {
-        self.onBegin = onBegin; self.onRejected = onRejected; self.onAccept = onAccept
-    }
     @StateObject private var capture = PPGCameraCapture()
     @State private var showingGuide = false
     @State private var uploadStatus: String?
@@ -45,6 +33,10 @@ struct PPGCaptureView: View {
             lines.append("红/绿/蓝均值：\(d.meanRed.formatted(.number.precision(.fractionLength(2)))) / \(d.meanGreen.formatted(.number.precision(.fractionLength(2)))) / \(d.meanBlue.formatted(.number.precision(.fractionLength(2))))")
             lines.append("饱和：\(d.meanClippedFraction.formatted(.percent.precision(.fractionLength(1))))")
             lines.append("采样：\(d.frameCount) 帧 · \(d.framesPerSecond.formatted(.number.precision(.fractionLength(0)))) 帧/秒 · 时长 \(d.duration.formatted(.number.precision(.fractionLength(1)))) 秒")
+        }
+        if let d = state.diagnostics {
+            let leak = d.meanGreen > 0.28 || d.meanBlue > 0.34
+            lines.append("环境光：\(leak ? "偏强，建议遮光后重测" : "正常")")
         }
         if let torch = state.torchLevel {
             lines.append("补光档位：\(torch.formatted(.number.precision(.fractionLength(2))))")
@@ -86,13 +78,13 @@ struct PPGCaptureView: View {
     var body: some View {
         Form {
             Section("智能把脉 · 相机 PPG 实验功能") {
-                Text("两根手指：中指盖住闪光灯，食指指腹轻轻覆盖后置广角镜头，保持静止。放好位置震一下自动开始，采集约 12 秒自动结束。如有不适或发热，请立即停止。")
+                Text("两根手指：中指盖住闪光灯，食指指腹轻轻覆盖后置广角镜头，保持静止。放好位置震一下自动开始，采集约 12 秒自动结束。环境光强时用另一只手遮住镜头周围。如有不适或发热，请立即停止。")
                 statusContent
                 if state.stage.isBusy {
                     Button("停止采集", role: .cancel) { capture.stop() }
                         .accessibilityIdentifier("ppg-stop")
                 } else {
-                    Button(state.stage == .idle ? "开始采集" : "重新测量") { archiveStatus = nil; handoffError = false; handoffPending = true; onBegin?(); capture.start() }
+                    Button(state.stage == .idle ? "开始采集" : "重新测量") { capture.start() }
                         .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
                         .disabled(phase != .active)
                 }
@@ -137,28 +129,8 @@ struct PPGCaptureView: View {
                     }
                     Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。约 12 秒记录不报告可靠的 PRV/HRV 或压力评分。")
                         .font(.footnote)
-                    Text("有效脉率保存至本地最近记录；原始波形在当前采集页展示。")
+                    Text("本次结果仅在当前页面显示，离开或重测不保留历史。")
                         .font(.footnote)
-                    if let onAccept {
-                        if handoffPending {
-                            Text("等待新一轮采集结果。").font(.footnote)
-                        } else if let window = state.acquisitionWindow, let peaks = state.peakCount,
-                           let cv = state.intervalCV, let channel = state.channel,
-                           let coverage = state.diagnostics?.contactFraction {
-                            Button("使用本次结果并返回") {
-                                let optical = PulseMeasurementSession.Optical(
-                                    rate: estimate.beatsPerMinute, start: window.lowerBound, end: window.upperBound,
-                                    peakCount: peaks, coefficientOfVariation: cv, channel: channel, coverage: coverage)
-                                if onAccept(optical) { dismiss() } else { handoffError = true }
-                            }
-                            .accessibilityIdentifier("ppg-use-session-result")
-                        } else {
-                            Text("采集时间或质量字段缺失，不能纳入本次完整流程，请重测。").font(.footnote)
-                        }
-                        if handoffError {
-                            Text("本次结果未通过会话核验，请重新测量。").font(.footnote)
-                        }
-                    }
                 }
             }
 
@@ -182,7 +154,6 @@ struct PPGCaptureView: View {
                     if let intervalCV = state.intervalCV {
                         LabeledContent("峰间距变异系数", value: intervalCV.formatted(.percent.precision(.fractionLength(1))))
                     }
-                    if let archiveStatus { Text(archiveStatus).font(.footnote) }
                     if let uploadStatus {
                         Text(uploadStatus).font(.footnote)
                     }
@@ -215,27 +186,9 @@ struct PPGCaptureView: View {
         .navigationTitle("指尖脉搏信号")
         .onChange(of: state.stage) { _, stage in
             if stage == .completed || stage == .failed {
-                handoffPending = false
                 uploadReport()
             }
-            if stage == .stopped { handoffPending = false }
-            if stage == .failed || stage == .stopped { onRejected?() }
             if stage == .completed, let estimate = state.estimate {
-                if let window = state.acquisitionWindow, let peaks = state.peakCount,
-                   let cv = state.intervalCV, let channel = state.channel,
-                   let coverage = state.diagnostics?.contactFraction {
-                    let optical = PulseMeasurementSession.Optical(rate: estimate.beatsPerMinute,
-                        start: window.lowerBound, end: window.upperBound, peakCount: peaks,
-                        coefficientOfVariation: cv, channel: channel, coverage: coverage)
-                    let values = state.waveform.map { frame in
-                        channel == "green" ? frame.greenLevel : channel == "blue" ? frame.blueLevel : frame.redLevel
-                    }
-                    let wave = PulseArchive.WaveformSummary(frameCount: values.count,
-                        duration: (state.waveform.last?.timestamp ?? 0) - (state.waveform.first?.timestamp ?? 0),
-                        minimum: values.min() ?? .nan, maximum: values.max() ?? .nan)
-                    do { try PulseLocalArchive.capture(optical, waveform: wave); archiveStatus = "完整本地档案已保存。"; return }
-                    catch { archiveStatus = "完整档案保存失败，未另存简要副本，原档案未覆盖。"; return }
-                } else { archiveStatus = "质量或时间字段不全，仅保留旧版简要脉率记录。" }
                 var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
                 raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])
                 UserDefaults.standard.set(Array(raw.suffix(200)), forKey: "pulseRecords")
