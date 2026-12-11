@@ -22,6 +22,9 @@ struct PulseReportView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            if let trace = entry.trace {
+                Section("实际光学波形") { PulseStoredTraceView(trace: trace) }
+            }
             ForEach(Array(report.sections.enumerated()), id: \.offset) { _, section in
                 Section(section.title) {
                     ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in

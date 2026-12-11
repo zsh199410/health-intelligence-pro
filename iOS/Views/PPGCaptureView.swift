@@ -192,7 +192,7 @@ struct PPGCaptureView: View {
                     Text("通过实验初筛不代表医学验证或心律正常。峰间距取自光学脉搏波，不是 ECG R–R 间期。本功能不报告可靠的 PRV/HRV 或压力评分。")
                         .font(.footnote)
                     if let archiveStatus { Text(archiveStatus).font(.footnote).foregroundStyle(.secondary) }
-                    Text("当前显示真实波形；档案保存波形摘要而非原始波形。").font(.footnote).foregroundStyle(.secondary)
+                    Text("本地档案保留通过质量门禁的实际通道亮度序列；不保存视频。旧档案可能只有摘要。").font(.footnote).foregroundStyle(.secondary)
                 }
             }
 
@@ -320,8 +320,14 @@ struct PPGCaptureView: View {
         let wave = PulseArchive.WaveformSummary(frameCount: values.count,
             duration: (state.waveform.last?.timestamp ?? 0) - (state.waveform.first?.timestamp ?? 0),
             minimum: values.min() ?? .nan, maximum: values.max() ?? .nan)
+        let trace: PulseArchive.Trace?
+        if let first = state.waveform.first {
+            trace = PulseArchive.Trace(channel: channel, points: zip(state.waveform, values).map {
+                .init(seconds: $0.0.timestamp - first.timestamp, intensity: $0.1)
+            })
+        } else { trace = nil }
         do {
-            try PulseLocalArchive.capture(optical, waveform: wave)
+            try PulseLocalArchive.capture(optical, waveform: wave, trace: trace)
             if precision && series.isComplete {
                 try PulseLocalArchive.precision(series)
                 seriesNotice = "三轮原值及重复性分析已保存。"

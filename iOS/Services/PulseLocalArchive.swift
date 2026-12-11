@@ -29,8 +29,8 @@ enum PulseLocalArchive {
         let data = try JSONEncoder().encode(archive)
         try data.write(to: fileURL(), options: [.atomic, .completeFileProtection])
     }
-    static func capture(_ optical: PulseMeasurementSession.Optical, waveform: PulseArchive.WaveformSummary?) throws {
-        try edit { guard $0.upsertCapture(optical, waveform: waveform) else { throw ArchiveError.invalidCapture } }
+    static func capture(_ optical: PulseMeasurementSession.Optical, waveform: PulseArchive.WaveformSummary?, trace: PulseArchive.Trace? = nil) throws {
+        try edit { guard $0.upsertCapture(optical, waveform: waveform, trace: trace) else { throw ArchiveError.invalidCapture } }
     }
     static func session(_ session: PulseMeasurementSession, ecgClassification: String?) throws {
         try edit { guard $0.attachSession(session, ecgClassification: ecgClassification) else { throw ArchiveError.incompleteSession } }

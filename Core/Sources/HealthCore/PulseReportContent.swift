@@ -26,6 +26,9 @@ public struct PulseReportContent: Equatable, Sendable {
         if let wave = entry.waveform {
             result.append(Section(title: "波形摘要", lines: ["\(wave.frameCount) 帧；\(fmt(wave.duration)) 秒", "所选通道亮度范围：\(String(format: "%.3f", wave.minimum))–\(String(format: "%.3f", wave.maximum))"]))
         } else { result.append(Section(title: "波形摘要", lines: ["未保存，不补造波形。"])) }
+        if let trace = entry.trace {
+            result.append(Section(title: "原始亮度序列", lines: ["\(trace.points.count) 个实际采样点；\(trace.channel) 通道；保留时间断点。App 内可回看，文本/PDF 不嵌入完整曲线。"]))
+        }
         if let session = entry.session, session.phase == .summary {
             let labels: [(PulseMeasurementSession.Metric, String, String)] = [
                 (.heartRate, "心率", "次/分"), (.hrvSDNN, "HRV SDNN", "毫秒"),

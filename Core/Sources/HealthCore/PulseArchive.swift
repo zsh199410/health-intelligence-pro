@@ -15,15 +15,43 @@ public struct PulseArchive: Codable, Equatable, Sendable {
             self.minimum = minimum; self.maximum = maximum
         }
     }
+    /// Real selected-channel intensity samples, relative to the first camera PTS.
+    /// Never stores camera images or invents interpolated samples.
+    public struct Trace: Codable, Equatable, Sendable {
+        public struct Point: Codable, Equatable, Sendable {
+            public let seconds: Double
+            public let intensity: Double
+            public init(seconds: Double, intensity: Double) { self.seconds = seconds; self.intensity = intensity }
+        }
+        public let channel: String
+        public let points: [Point]
+        public init?(channel: String, points: [Point]) {
+            guard ["red", "green", "blue"].contains(channel), (2...4096).contains(points.count),
+                  points.first?.seconds == 0,
+                  points.allSatisfy({ $0.seconds.isFinite && $0.seconds >= 0 && $0.intensity.isFinite && (0...1).contains($0.intensity) }),
+                  zip(points.dropFirst(), points).allSatisfy({ $0.0.seconds > $0.1.seconds }) else { return nil }
+            self.channel = channel; self.points = points
+        }
+        public var segments: [[Point]] {
+            var result: [[Point]] = []
+            for point in points {
+                if let previous = result.last?.last, point.seconds - previous.seconds <= 0.15 {
+                    result[result.count - 1].append(point)
+                } else { result.append([point]) }
+            }
+            return result
+        }
+    }
     public struct Entry: Codable, Equatable, Identifiable, Sendable {
         public let id: UUID
         public let optical: PulseMeasurementSession.Optical
         public var waveform: WaveformSummary?
+        public var trace: Trace?
         public var session: PulseMeasurementSession?
         public var ecgClassification: String?
         public init(id: UUID = UUID(), optical: PulseMeasurementSession.Optical,
-                    waveform: WaveformSummary?, session: PulseMeasurementSession? = nil, ecgClassification: String? = nil) {
-            self.id = id; self.optical = optical; self.waveform = waveform; self.session = session
+                    waveform: WaveformSummary?, trace: Trace? = nil, session: PulseMeasurementSession? = nil, ecgClassification: String? = nil) {
+            self.id = id; self.optical = optical; self.waveform = waveform; self.trace = trace; self.session = session
             self.ecgClassification = ecgClassification
         }
     }
@@ -37,7 +65,7 @@ public struct PulseArchive: Codable, Equatable, Sendable {
     }
 
     @discardableResult public mutating func upsertPrecisionSeries(_ value: PulsePrecisionSeries) -> Bool {
-        guard value.isComplete else { return false }
+        guard value.isComplete, value.rounds.allSatisfy({ round in entries.contains(where: { $0.optical == round }) }) else { return false }
         var verified = PulsePrecisionSeries(id: value.id)
         for round in value.rounds {
             guard verified.append(round) == .accepted else { return false }
@@ -49,12 +77,17 @@ public struct PulseArchive: Codable, Equatable, Sendable {
         return true
     }
 
-    @discardableResult public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?) -> Bool {
+    @discardableResult public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?, trace: Trace? = nil) -> Bool {
         guard optical.hasValidMetadata else { return false }
+        if let trace {
+            guard Trace(channel: trace.channel, points: trace.points) != nil,
+                  trace.channel == optical.channel else { return false }
+        }
         if let index = entries.firstIndex(where: { $0.optical == optical }) {
             if let waveform { entries[index].waveform = waveform }
+            if let trace { entries[index].trace = trace }
         } else {
-            entries.append(Entry(optical: optical, waveform: waveform))
+            entries.append(Entry(optical: optical, waveform: waveform, trace: trace))
         }
         return true
     }

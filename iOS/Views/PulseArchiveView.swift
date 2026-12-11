@@ -73,6 +73,12 @@ struct PulseArchiveView: View {
                                     Text(ecg.sourceLabel + " · " + ecg.end.formatted()).font(.caption)
                                 } else { Text("无本次 ECG 对照").foregroundStyle(.secondary) }
                             }
+                            if let trace = entry.trace {
+                                NavigationLink("查看历史波形") {
+                                    List { Section("光学亮度序列") { PulseStoredTraceView(trace: trace) } }
+                                        .navigationTitle("历史波形")
+                                }
+                            }
                             NavigationLink { PulseReportView(entry: entry) } label: { Label("查看综合报告", systemImage: "doc.text") }
                             Button("删除此档案", role: .destructive) { pendingDelete = entry.id }
                         } label: {
