@@ -205,6 +205,14 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                 : Double(recent.filter(\.contact).count) / Double(recent.count)
             let meanRed = recent.isEmpty ? 0
                 : recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
+            let meanGreen = recent.isEmpty ? 0
+                : recent.reduce(0) { $0 + $1.greenLevel } / Double(recent.count)
+            let meanBlue = recent.isEmpty ? 0
+                : recent.reduce(0) { $0 + $1.blueLevel } / Double(recent.count)
+            // Ambient light leaking around the fingers raises green/blue
+            // far above the torch-only level; owner-verified that shading
+            // the camera restores a clean signal in bright rooms.
+            let ambientLeak = contactRatio >= 0.5 && (meanGreen > 0.28 || meanBlue > 0.34)
             if contactRatio >= 0.9 && meanRed >= 0.3 && meanRed <= 0.85 {
                 if coveredSince == nil { coveredSince = now }
                 if let since = coveredSince, now - since >= 1.0 {
@@ -228,6 +236,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             var hint = "请将指腹盖严镜头和闪光灯，放好后自动开始。"
             if coveredSince != nil {
                 hint = "位置良好，保持静止，马上开始…"
+            } else if ambientLeak {
+                hint = "环境光太强：用另一只手遮住镜头周围，或到暗一点的地方再测。"
             } else if abs(contrast.x) > 0.04 || abs(contrast.y) > 0.04 {
                 // Brighter side is leaking light; move the fingertip toward it.
                 var moves: [String] = []
