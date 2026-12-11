@@ -42,6 +42,9 @@ struct PulseCenterView: View {
     @State private var ecgClass: String?
     @State private var status: String?
     @State private var readRequested = false
+    @State private var latestVitals: [Metric: (value: Double, date: Date)] = [:]
+    @State private var latestECGRate: Double?
+    @State private var latestECGDate: Date?
     @State private var healthStore = HKHealthStore()
     private let baselineTimeout: TimeInterval = 90
     private let ecgTimeout: TimeInterval = 120
@@ -73,21 +76,13 @@ struct PulseCenterView: View {
                         featureRow("快速把脉", detail: "约 12 秒 · 手机光学脉搏", icon: "waveform.path", tint: .red)
                     }
                     .accessibilityIdentifier("ppg-center-quick-entry")
-                    Button { startSession() } label: {
-                        featureRow("联合把脉", detail: "Apple Watch 基线、光学脉搏与心电图", icon: "applewatch", tint: .blue)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("ppg-center-start")
                     featureRow("精准把脉", detail: "3 × 30 秒 · 尚未开放", icon: "timer", tint: .secondary)
                         .accessibilityLabel("精准把脉，三轮三十秒，尚未开放")
                 }
             }
-            if running || session?.phase == .summary {
-                Section("本次流程") { flowCard }
-                Section("Apple Watch 基线") { vitalsCard }
-                Section("心电图对照") { ecgCard }
-                Section("本次结果") { summaryCard }
-            } else if let status {
+            Section("手表最新数据") { latestVitalsCard }
+            Section("最新心电图") { latestECGCard }
+            if let status {
                 Section { Text(status).foregroundStyle(.secondary) }
             }
             Section {
@@ -256,6 +251,47 @@ struct PulseCenterView: View {
                 .accessibilityLabel("最近光学脉率记录，具体数值见把脉档案")
                 Text("仅显示实际记录点，不补齐缺失数据。")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+
+    private var latestVitalsCard: some View {
+        card {
+            ForEach(vitals) { vital in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(vital.name).foregroundStyle(ink)
+                    Spacer()
+                    if let item = latestVitals[vital.metric] {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(item.value.formatted(.number.precision(.fractionLength(0...1)))) \(vital.unit)")
+                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                            Text(timeText(item.date)).font(.caption).foregroundStyle(Color.secondary)
+                        }
+                    } else {
+                        Text("暂无记录").font(.caption).foregroundStyle(Color.secondary)
+                    }
+                }
+                Divider().overlay(Color.secondary.opacity(0.15))
+            }
+            Text("直接取手表最新一条记录，不等待、不凑数；时间越近对照越准。")
+                .font(.footnote).foregroundStyle(Color.secondary)
+        }
+    }
+
+    private var latestECGCard: some View {
+        card {
+            if let rate = latestECGRate, let date = latestECGDate {
+                LabeledContent("平均心率", value: "\(rate.formatted(.number.precision(.fractionLength(0)))) 次/分")
+                Text(timeText(date)).font(.caption).foregroundStyle(Color.secondary)
+                if let ecgClass { Text("Apple 系统分类：\(ecgClass)").font(.footnote) }
+                if let entry = dashboardArchive.newestFirst.first {
+                    Text("与最近把脉相差 \(abs(entry.optical.rate - rate).formatted(.number.precision(.fractionLength(1)))) 次/分")
+                        .font(.footnote)
+                }
+            } else {
+                Text("暂无心电图记录。在手表上测一次，这里自动显示最新一条。")
+                    .font(.footnote).foregroundStyle(Color.secondary)
             }
         }
     }
@@ -562,7 +598,7 @@ struct PulseCenterView: View {
     @MainActor
     private func poll() async {
         while !Task.isCancelled {
-            if session?.phase == .baseline || session?.phase == .ecg {
+            if true {
                 if HKHealthStore.isHealthDataAvailable() {
                     if !readRequested {
                         var read: Set<HKObjectType> = [HKObjectType.electrocardiogramType()]
@@ -574,10 +610,27 @@ struct PulseCenterView: View {
                             readRequested = true
                         } catch { status = "健康访问请求失败；可重试或跳过。" }
                     }
-                    if !Task.isCancelled, readRequested { await refresh() }
+                    if !Task.isCancelled, readRequested { await refreshLatest() }
                 } else { status = "当前设备无法读取健康记录；可跳过。" }
             }
             do { try await Task.sleep(for: .seconds(5)) } catch { return }
+        }
+    }
+
+    @MainActor
+    private func refreshLatest() async {
+        for vital in vitals {
+            guard let type = HKQuantityType.quantityType(forIdentifier: vital.identifier) else { continue }
+            if let sample = await latest(store: healthStore, type: type) {
+                let value = sample.quantity.doubleValue(for: unit(for: vital.identifier)) * vital.scale
+                latestVitals[vital.metric] = (value, sample.endDate)
+            }
+        }
+        if let ecg = await latestECG(store: healthStore),
+           let rate = ecg.averageHeartRate?.doubleValue(for: HKUnit.count().unitDivided(by: .minute())) {
+            latestECGRate = rate
+            latestECGDate = ecg.startDate
+            ecgClass = classificationText(ecg.classification)
         }
     }
 
