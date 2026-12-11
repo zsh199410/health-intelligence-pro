@@ -50,7 +50,7 @@ struct PPGCaptureView: View {
             lines.append("采样：\(d.frameCount) 帧 · \(d.framesPerSecond.formatted(.number.precision(.fractionLength(0)))) 帧/秒 · 时长 \(d.duration.formatted(.number.precision(.fractionLength(1)))) 秒")
         }
         if let d = state.diagnostics {
-            let leak = d.meanGreen > 0.28 || d.meanBlue > 0.34
+            let leak = d.meanGreen > 0.12 || d.meanBlue > 0.15
             lines.append("环境光：\(leak ? "偏强，建议遮光后重测" : "正常")")
         }
         if let torch = state.torchLevel {
