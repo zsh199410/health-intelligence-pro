@@ -4,7 +4,7 @@ import HealthCore
 /// All call sites run on the UI thread. Never replace an unreadable archive with
 /// an empty one. No cloud/NAS upload or HealthKit writes are performed here.
 enum PulseLocalArchive {
-    enum ArchiveError: Error { case unsupportedVersion, incompleteSession }
+    enum ArchiveError: Error { case unsupportedVersion, incompleteSession, invalidCapture }
     private static func fileURL() throws -> URL {
         let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         var directory = folder.appendingPathComponent("PulseArchive", isDirectory: true)
@@ -30,7 +30,7 @@ enum PulseLocalArchive {
         try data.write(to: fileURL(), options: [.atomic, .completeFileProtection])
     }
     static func capture(_ optical: PulseMeasurementSession.Optical, waveform: PulseArchive.WaveformSummary?) throws {
-        try edit { $0.upsertCapture(optical, waveform: waveform) }
+        try edit { guard $0.upsertCapture(optical, waveform: waveform) else { throw ArchiveError.invalidCapture } }
     }
     static func session(_ session: PulseMeasurementSession, ecgClassification: String?) throws {
         try edit { guard $0.attachSession(session, ecgClassification: ecgClassification) else { throw ArchiveError.incompleteSession } }

@@ -51,8 +51,9 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
             self.coefficientOfVariation = coefficientOfVariation
             self.channel = channel; self.coverage = coverage
         }
-        fileprivate var hasValidMetadata: Bool {
-            rate.isFinite && rate > 0 && end > start && peakCount > 0 &&
+        var hasValidMetadata: Bool {
+            rate.isFinite && rate > 0 && start.timeIntervalSinceReferenceDate.isFinite &&
+            end.timeIntervalSinceReferenceDate.isFinite && end > start && peakCount > 0 &&
             coefficientOfVariation.isFinite && coefficientOfVariation >= 0 &&
             !channel.isEmpty && coverage.isFinite && coverage > 0 && coverage <= 1
         }

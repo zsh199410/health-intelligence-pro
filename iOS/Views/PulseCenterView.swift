@@ -378,7 +378,8 @@ struct PulseCenterView: View {
                 .foregroundStyle(ink.opacity(0.85))
             if let session, session.phase == .summary, let optical = session.optical {
                 NavigationLink("查看与导出综合报告") {
-                    PulseReportView(entry: PulseArchive.Entry(id: session.id, optical: optical, waveform: nil, session: session, ecgClassification: ecgClass))
+                    let archived = (try? PulseLocalArchive.load())?.entries.first { $0.optical == optical && $0.session?.id == session.id }
+                    PulseReportView(entry: archived ?? PulseArchive.Entry(id: session.id, optical: optical, waveform: nil, session: session, ecgClassification: ecgClass))
                 }.buttonStyle(.bordered)
             }
         }

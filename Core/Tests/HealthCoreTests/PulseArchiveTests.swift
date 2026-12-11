@@ -23,4 +23,11 @@ final class PulseArchiveTests: XCTestCase {
         XCTAssertNil(PulseArchive.WaveformSummary(frameCount: 2, duration: .nan, minimum: 0, maximum: 1))
         XCTAssertTrue(archive.entries.isEmpty)
     }
+    func testInvalidCaptureCannotEnterArchive() {
+        let t = Date()
+        let bad = PulseMeasurementSession.Optical(rate: .nan, start: t, end: t.addingTimeInterval(12), peakCount: 13, coefficientOfVariation: 0.08, channel: "green", coverage: 0.95)
+        var archive = PulseArchive()
+        XCTAssertFalse(archive.upsertCapture(bad, waveform: nil))
+        XCTAssertTrue(archive.entries.isEmpty)
+    }
 }

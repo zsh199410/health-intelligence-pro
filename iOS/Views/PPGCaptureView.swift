@@ -92,7 +92,7 @@ struct PPGCaptureView: View {
                     Button("停止采集", role: .cancel) { capture.stop() }
                         .accessibilityIdentifier("ppg-stop")
                 } else {
-                    Button(state.stage == .idle ? "开始采集" : "重新测量") { handoffError = false; handoffPending = true; onBegin?(); capture.start() }
+                    Button(state.stage == .idle ? "开始采集" : "重新测量") { archiveStatus = nil; handoffError = false; handoffPending = true; onBegin?(); capture.start() }
                         .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
                         .disabled(phase != .active)
                 }
@@ -233,8 +233,8 @@ struct PPGCaptureView: View {
                     let wave = PulseArchive.WaveformSummary(frameCount: values.count,
                         duration: (state.waveform.last?.timestamp ?? 0) - (state.waveform.first?.timestamp ?? 0),
                         minimum: values.min() ?? .nan, maximum: values.max() ?? .nan)
-                    do { try PulseLocalArchive.capture(optical, waveform: wave); archiveStatus = "完整本地档案已保存。" }
-                    catch { archiveStatus = "完整档案保存失败，原档案未覆盖。" }
+                    do { try PulseLocalArchive.capture(optical, waveform: wave); archiveStatus = "完整本地档案已保存。"; return }
+                    catch { archiveStatus = "完整档案保存失败，未另存简要副本，原档案未覆盖。"; return }
                 } else { archiveStatus = "质量或时间字段不全，仅保留旧版简要脉率记录。" }
                 var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
                 raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])

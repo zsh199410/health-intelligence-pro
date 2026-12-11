@@ -31,16 +31,18 @@ public struct PulseArchive: Codable, Equatable, Sendable {
     public private(set) var entries: [Entry]
     public init() { schemaVersion = 1; entries = [] }
 
-    public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?) {
+    @discardableResult public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?) -> Bool {
+        guard optical.hasValidMetadata else { return false }
         if let index = entries.firstIndex(where: { $0.optical == optical }) {
             if let waveform { entries[index].waveform = waveform }
         } else {
             entries.append(Entry(optical: optical, waveform: waveform))
         }
+        return true
     }
     @discardableResult public mutating func attachSession(_ session: PulseMeasurementSession, ecgClassification: String?) -> Bool {
         guard session.phase == .summary, let optical = session.optical else { return false }
-        upsertCapture(optical, waveform: nil)
+        guard upsertCapture(optical, waveform: nil) else { return false }
         guard let index = entries.firstIndex(where: { $0.optical == optical }) else { return false }
         entries[index].session = session
         entries[index].ecgClassification = session.ecg.status == .synchronized ? ecgClassification : nil
