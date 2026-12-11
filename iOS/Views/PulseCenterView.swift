@@ -274,7 +274,7 @@ struct PulseCenterView: View {
 
     private func beginCapture(id: UUID) {
         guard var current = session, current.id == id, current.phase == .optical else { return }
-        if current.opticalStatus == .rejected { _ = current.retryOptical(at: Date()); session = current }
+        if current.beginOpticalAttempt(at: Date()) { session = current }
     }
 
     private func rejectCapture(id: UUID) {
@@ -457,6 +457,9 @@ struct PulseCenterView: View {
             guard !Task.isCancelled, var current = session, current.id == initial.id,
                   activeVital?.metric == vital.metric, requestedAt == cutoff,
                   current.baseline[vital.metric]?.status != .timedOut else { return }
+            if Date().timeIntervalSince(cutoff) >= baselineTimeout {
+                current.timeoutBaseline(vital.metric); session = current; return
+            }
             if let sample {
                 let value = sample.quantity.doubleValue(for: unit(for: vital.identifier)) * vital.scale
                 let reference = referenceSample(sample, value: value)
@@ -469,6 +472,9 @@ struct PulseCenterView: View {
             guard !Task.isCancelled, var current = session, current.id == initial.id,
                   current.phase == .ecg, current.phaseStartedAt == initial.phaseStartedAt,
                   current.ecg.status != .timedOut else { return }
+            if Date().timeIntervalSince(current.phaseStartedAt) >= ecgTimeout {
+                current.timeoutECG(); session = current; return
+            }
             if let ecg, let rate = ecg.averageHeartRate?.doubleValue(for: HKUnit.count().unitDivided(by: .minute())) {
                 if current.receiveECG(referenceSample(ecg, value: rate), now: Date()) {
                     ecgClass = classificationText(ecg.classification)

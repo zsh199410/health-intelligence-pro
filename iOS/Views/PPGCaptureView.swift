@@ -10,6 +10,7 @@ struct PPGCaptureView: View {
     private let onRejected: (() -> Void)?
     private let onAccept: ((PulseMeasurementSession.Optical) -> Bool)?
     @State private var handoffError = false
+    @State private var handoffPending = false
 
     init(onBegin: (() -> Void)? = nil, onRejected: (() -> Void)? = nil,
          onAccept: ((PulseMeasurementSession.Optical) -> Bool)? = nil) {
@@ -90,7 +91,7 @@ struct PPGCaptureView: View {
                     Button("停止采集", role: .cancel) { capture.stop() }
                         .accessibilityIdentifier("ppg-stop")
                 } else {
-                    Button(state.stage == .idle ? "开始采集" : "重新测量") { handoffError = false; onBegin?(); capture.start() }
+                    Button(state.stage == .idle ? "开始采集" : "重新测量") { handoffError = false; handoffPending = true; onBegin?(); capture.start() }
                         .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
                         .disabled(phase != .active)
                 }
@@ -138,7 +139,9 @@ struct PPGCaptureView: View {
                     Text("有效脉率保存至本地最近记录；原始波形在当前采集页展示。")
                         .font(.footnote)
                     if let onAccept {
-                        if let window = state.acquisitionWindow, let peaks = state.peakCount,
+                        if handoffPending {
+                            Text("等待新一轮采集结果。").font(.footnote)
+                        } else if let window = state.acquisitionWindow, let peaks = state.peakCount,
                            let cv = state.intervalCV, let channel = state.channel,
                            let coverage = state.diagnostics?.contactFraction {
                             Button("使用本次结果并返回") {
@@ -210,8 +213,10 @@ struct PPGCaptureView: View {
         .navigationTitle("指尖脉搏信号")
         .onChange(of: state.stage) { _, stage in
             if stage == .completed || stage == .failed {
+                handoffPending = false
                 uploadReport()
             }
+            if stage == .stopped { handoffPending = false }
             if stage == .failed || stage == .stopped { onRejected?() }
             if stage == .completed, let estimate = state.estimate {
                 var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []

@@ -126,6 +126,17 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
         return true
     }
 
+    /// Reset the capture time boundary before every new camera attempt, including
+    /// when a completed but unaccepted capture is replaced by a new attempt.
+    @discardableResult public mutating func beginOpticalAttempt(at now: Date) -> Bool {
+        guard phase == .optical, opticalStatus == .waiting || opticalStatus == .rejected,
+              now >= phaseStartedAt else { return false }
+        phaseStartedAt = now
+        optical = nil
+        opticalStatus = .waiting
+        return true
+    }
+
     @discardableResult public mutating func retryOptical(at now: Date) -> Bool {
         guard phase == .optical, opticalStatus == .rejected, now >= phaseStartedAt else { return false }
         phaseStartedAt = now; opticalStatus = .waiting; return true

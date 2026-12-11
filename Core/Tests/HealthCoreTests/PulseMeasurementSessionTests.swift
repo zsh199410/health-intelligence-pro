@@ -100,4 +100,11 @@ final class PulseMeasurementSessionTests: XCTestCase {
         XCTAssertEqual(s.baseline[.hrvSDNN]?.status, .outsideSession)
         XCTAssertTrue(s.receiveBaseline(sample(46, 50), for: .hrvSDNN, now: at(60), requestedSince: at(45)))
     }
+    func testNewOpticalAttemptCannotAcceptPriorCompletedCapture() {
+        var s = baselineComplete()
+        XCTAssertTrue(s.beginOpticalAttempt(at: at(53)))
+        XCTAssertFalse(s.receiveOptical(optical(), qualityPassed: true, now: at(55)))
+        XCTAssertNil(s.optical)
+        XCTAssertEqual(s.opticalStatus, .rejected)
+    }
 }
