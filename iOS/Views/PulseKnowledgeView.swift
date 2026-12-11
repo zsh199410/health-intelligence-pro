@@ -38,7 +38,7 @@ struct PulseKnowledgeView: View {
                 }
             }
             Section("参考资料") {
-                Text("传统脉学术语参考；现代检索摘要采用独立表述，不提供疾病映射。")
+                Text("此库采用含疾脉的28项体系。部分资料列大脉而非疾脉；大脉强调指下脉体较大，疾脉强调至数，不能混为一谈。现代检索摘要采用独立表述，不提供疾病映射。")
                     .font(.footnote)
                 Link("中国医药信息查询平台 · 二十八脉", destination: URL(string: "https://m.dayi.org.cn/term/800046")!)
                 Link("福建省中医药科学院 · 脉诊学习资料", destination: URL(string: "https://fjszyy.com/zhmz_ny.php?classid=6&infoid=1715&yid=632")!)

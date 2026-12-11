@@ -64,6 +64,32 @@ struct PulseCenterView: View {
                     }
                     .accessibilityIdentifier("ppg-center-precision-entry")
             }
+            Section("中医切诊与四诊") {
+                NavigationLink { PulsePalpationView() } label: {
+                    featureRow("寸关尺 · 三部九候", detail: "双腕六部、浮中沉三层，共18个手工观察位", icon: "hand.raised", tint: .indigo)
+                }
+                .accessibilityIdentifier("pulse-palpation-entry")
+                NavigationLink { PulseFourExaminationView() } label: {
+                    featureRow("四诊合参记录", detail: "望闻问切 · 人工观察与就诊资料", icon: "list.clipboard", tint: .blue)
+                }
+                .accessibilityIdentifier("pulse-four-exam-entry")
+                NavigationLink { ConstitutionStandardScoreView() } label: {
+                    featureRow("九种体质计分", detail: "按 GB/T 46939-2025 表格录入", icon: "leaf", tint: .green)
+                }
+
+                NavigationLink { ConstitutionObservationView() } label: {
+                    featureRow("体质自我观察", detail: "九类观察 · 非国标判定", icon: "leaf", tint: .green)
+                }
+                .accessibilityIdentifier("pulse-dashboard-constitution")
+                NavigationLink { PulseKnowledgeView() } label: {
+                    featureRow("二十八脉", detail: "传统术语、分类与搜索", icon: "book", tint: .orange)
+                }
+                .accessibilityIdentifier("pulse-dashboard-knowledge")
+                NavigationLink { PulseOrganKnowledgeView() } label: {
+                    featureRow("五脏六腑", detail: "传统脏腑理论与观察边界", icon: "book.closed", tint: .indigo)
+                }
+                .accessibilityIdentifier("pulse-organ-knowledge")
+            }
             Section("手表最新数据") {
                 latestVitalsCard
                 if let lastRefresh { Text("最近读取：\(lastRefresh.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.secondary) }
@@ -94,32 +120,6 @@ struct PulseCenterView: View {
                     featureRow("全身健康观测", detail: "真实指标、主观症状与记录", icon: "figure.stand", tint: .blue)
                 }
                 .accessibilityIdentifier("pulse-whole-health")
-                NavigationLink { PulseOrganKnowledgeView() } label: {
-                    featureRow("五脏六腑", detail: "传统脏腑理论与观察边界", icon: "book.closed", tint: .indigo)
-                }
-                .accessibilityIdentifier("pulse-organ-knowledge")
-            }
-            Section("中医切诊与四诊") {
-                NavigationLink { PulsePalpationView() } label: {
-                    featureRow("寸关尺 · 三部九候", detail: "双腕六部、浮中沉三层，共18个手工观察位", icon: "hand.raised", tint: .indigo)
-                }
-                .accessibilityIdentifier("pulse-palpation-entry")
-                NavigationLink { PulseFourExaminationView() } label: {
-                    featureRow("四诊合参记录", detail: "望闻问切 · 人工观察与就诊资料", icon: "list.clipboard", tint: .blue)
-                }
-                .accessibilityIdentifier("pulse-four-exam-entry")
-                NavigationLink { ConstitutionStandardScoreView() } label: {
-                    featureRow("九种体质计分", detail: "按 GB/T 46939-2025 表格录入", icon: "leaf", tint: .green)
-                }
-
-                NavigationLink { ConstitutionObservationView() } label: {
-                    featureRow("体质自我观察", detail: "九类观察 · 非国标判定", icon: "leaf", tint: .green)
-                }
-                .accessibilityIdentifier("pulse-dashboard-constitution")
-                NavigationLink { PulseKnowledgeView() } label: {
-                    featureRow("二十八脉", detail: "传统术语、分类与搜索", icon: "book", tint: .orange)
-                }
-                .accessibilityIdentifier("pulse-dashboard-knowledge")
             }
             if !records.isEmpty {
                 Section("旧版简要记录") { recordsCard }

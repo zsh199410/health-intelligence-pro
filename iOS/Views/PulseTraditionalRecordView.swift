@@ -40,15 +40,16 @@ struct PulsePalpationView: View {
             Section("双腕寸关尺 · 人工记录") {
                 Text("传统切诊涉及每腕寸关尺及不同按压深度。手机相机和 Watch 不具备压力/部位传感器；这里只记录人工观察或专业人员结论，不提供自行诊断。").font(.footnote)
                 Picker("观察来源", selection: $observer) {
-                    ForEach(TCM.Observer.allCases, id: \.self) { Text($0.rawValue) }
-                }
+                    ForEach(TCM.Observer.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.disabled(!draft.isEmpty)
+                Text("已记录位置后固定观察来源；保存后可新建另一种来源的记录。").font(.caption).foregroundStyle(.secondary)
                 ProgressView(value: Double(draft.count), total: 18)
                 Text("已记录 \(draft.count)/18 个位置，未填不代表正常。").font(.caption)
             }
             Section("选择位置") {
-                Picker("手腕", selection: $side) { ForEach(TCM.Side.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
-                Picker("部位", selection: $position) { ForEach(TCM.Position.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
-                Picker("层次", selection: $depth) { ForEach(TCM.Depth.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
+                Picker("手腕", selection: $side) { ForEach(TCM.Side.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                Picker("部位", selection: $position) { ForEach(TCM.Position.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                Picker("层次", selection: $depth) { ForEach(TCM.Depth.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
                 Picker("指下感受", selection: $felt) {
                     Text("未记录").tag(nil as TCM.Felt?)
                     ForEach(TCM.Felt.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
@@ -108,9 +109,7 @@ struct PulsePalpationView: View {
         }
         .navigationTitle("寸关尺切诊")
         .onChange(of: site) { _, _ in loadSite() }
-        .onChange(of: observer) { _, value in
-            if value == .selfObservation { draft = [:]; loadSite(); message = "已切换为本人观察，原草稿已清除以免混淆来源。" }
-        }
+        .onChange(of: observer) { _, _ in loadSite() }
         .task { do { records = try PulseTraditionalStore.read(file, as: TCM.Palpation.self) } catch { message = "历史读取失败。" } }
         .confirmationDialog("删除此切诊记录？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
             Button("删除", role: .destructive) {

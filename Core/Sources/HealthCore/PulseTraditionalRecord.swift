@@ -37,7 +37,8 @@ public enum PulseTraditionalRecord {
         public let observer: Observer
         public let sites: [Site: Observation]
         public init?(id: UUID = UUID(), date: Date, observer: Observer, sites: [Site: Observation]) {
-            guard !sites.isEmpty, sites.count <= 18 else { return nil }
+            guard !sites.isEmpty, sites.count <= 18,
+                  observer == .clinicianReport || sites.values.allSatisfy({ $0.terms.isEmpty }) else { return nil }
             self.id = id; self.date = date; self.observer = observer; self.sites = sites
         }
     }
