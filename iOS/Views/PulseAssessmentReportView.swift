@@ -1,0 +1,247 @@
+import SwiftUI
+import HealthKit
+import HealthCore
+
+/// Read-only observation report, automatically populated from existing
+/// HealthKit samples. No new Watch measurement or cloud upload is required.
+struct PulseAssessmentReportView: View {
+    let input: PulseAssessment
+    @Environment(\.dismiss) private var dismiss
+    @State private var rows: [String: Row] = [:]
+    @State private var baseline: PulseAssessmentBaseline?
+    @State private var loading = false
+    @State private var message: String?
+    @State private var store = HKHealthStore()
+
+    private struct Row {
+        let value: String
+        let detail: String
+        var available = true
+    }
+    private struct Metric {
+        let name: String
+        let id: HKQuantityTypeIdentifier
+        let unit: HKUnit
+        let suffix: String
+        var scale: Double = 1
+        var hours: Double = 24
+        var overlap = false
+    }
+    private var metrics: [Metric] {
+        let bpm = HKUnit.count().unitDivided(by:.minute())
+        return [
+            .init(name:"心率",id:.heartRate,unit:bpm,suffix:"次/分",overlap:true),
+            .init(name:"静息心率",id:.restingHeartRate,unit:bpm,suffix:"次/分",hours:36),
+            .init(name:"HRV SDNN",id:.heartRateVariabilitySDNN,unit:.secondUnit(with:.milli),suffix:"毫秒",hours:36,overlap:true),
+            .init(name:"呼吸频率",id:.respiratoryRate,unit:bpm,suffix:"次/分",overlap:true),
+            .init(name:"血氧",id:.oxygenSaturation,unit:.percent(),suffix:"%",scale:100,overlap:true),
+            .init(name:"睡眠腕温",id:.appleSleepingWristTemperature,unit:.degreeCelsius(),suffix:"°C",hours:36),
+            .init(name:"体温",id:.bodyTemperature,unit:.degreeCelsius(),suffix:"°C"),
+            .init(name:"血糖",id:.bloodGlucose,unit:HKUnit(from:"mg/dL"),suffix:"mmol/L",scale:1/18.01559),
+            .init(name:"体重",id:.bodyMass,unit:.gramUnit(with:.kilo),suffix:"kg",hours:168),
+            .init(name:"体脂率",id:.bodyFatPercentage,unit:.percent(),suffix:"%",scale:100,hours:168)
+        ]
+    }
+    private let groups: [(String,[String])] = [
+        ("心脏与循环",["心率","静息心率","HRV SDNN","ECG 平均心率","血压"]),
+        ("呼吸与体温",["呼吸频率","血氧","睡眠腕温","体温"]),
+        ("睡眠与活动",["最近睡眠会话","当日步数"]),
+        ("代谢与体成分",["血糖","体重","体脂率"])
+    ]
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Label("本次身体观测",systemImage:"heart.text.square").font(.headline).foregroundStyle(.teal)
+                    if let rate = input.rate {
+                        Text(format(rate) + " 次/分").font(.largeTitle.weight(.semibold)).monospacedDigit()
+                        Text(input.precision ? "三轮实验光学脉率中位数" : "本次实验光学脉率")
+                    } else {
+                        Text(input.outcome == .inconsistent ? "三轮差异较大" : "本次无有效脉率").font(.title2.bold())
+                        if let reason = input.reason { Text(reason).font(.subheadline) }
+                    }
+                    ForEach(Array(input.rounds.enumerated()),id:\.offset) { i, round in
+                        LabeledContent("第 \(i+1) 轮",value:format(round.rate) + " 次/分")
+                    }
+                    if let spread = input.spread { LabeledContent("轮间最大差",value:format(spread) + " 次/分") }
+                    Text(input.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                    Text("实验初筛通过不代表医学准确性认证，也不代表心律正常。").font(.footnote)
+                }
+                Section("身体状态摘要 · 本机规则") {
+                    ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
+                    if loading { ProgressView("读取已有健康记录…") }
+                    if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
+                    Button("授权或重新读取健康记录") { Task { await refresh(authorize:true) } }.disabled(loading)
+                    Text("所有独立读数保留实际时间与来源。时间重叠不代表逐搏同步，不等待手表产生新样本。").font(.footnote)
+                }
+                ForEach(groups,id:\.0) { group in
+                    Section(group.0) {
+                        ForEach(group.1,id:\.self) { key in
+                            VStack(alignment:.leading,spacing:5) {
+                                LabeledContent(key,value:rows[key]?.value ?? (loading ? "读取中" : "—"))
+                                if let row = rows[key] { Text(row.detail).font(.caption).foregroundStyle(.secondary) }
+                                if key == "静息心率", let baseline {
+                                    Text("同来源历史 \(baseline.days) 日中位数 \(format(baseline.median))；差值 \(format(baseline.difference)) 次/分。")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section("需要其他资料的身体信息") {
+                    Text("肝肾功能、血液成分及器官疾病需要实际化验或医学检查。缺少证据时不作正常或异常判断。")
+                    Text("中医体质须独立量表评估，脏腑辨证须专业资料；不从光学脉搏自动推断。")
+                    Text("突发胸痛、严重呼吸困难、昏厥或卒中征象应立即寻求急救，不等待把脉。").font(.footnote)
+                }
+                Section("报告与专业资料") {
+                    ShareLink(item:reportText) { Label("分享本次报告",systemImage:"square.and.arrow.up") }.disabled(loading)
+                    NavigationLink("中医体质计分") { ConstitutionStandardScoreView() }
+                    NavigationLink("四诊专业记录") { PulseFourExaminationView() }
+                    NavigationLink("实际健康记录与趋势") { PulseAdditionalHealthView() }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("身体状态报告")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { dismiss() } } }
+            .task { await refresh(authorize:false) }
+        }
+    }
+    private var summary: [String] {
+        var lines = [input.rate != nil ? "本次已获得实验光学脉率。" : "本次无有效合并脉率；历史健康记录不替代本次结果。"]
+        if let baseline {
+            lines.append("最近静息心率与同来源历史日中位数相差 \(format(baseline.difference)) 次/分；原因不能由这一差值确定。")
+        } else { lines.append("静息心率同来源基线不足或尚未读取，暂不比较。") }
+        if let sleep = rows["最近睡眠会话"], sleep.available { lines.append("最近睡眠记录 \(sleep.value)，不能仅据时长判断恢复程度。") }
+        if !loading {
+            let count = groups.flatMap { $0.1 }.filter { rows[$0]?.available != true }.count
+            if count > 0 { lines.append("\(count) 项尚无可用读数；缺失不等于正常。") }
+        }
+        lines.append("睡眠、活动、疲劳和测量环境都可能影响指标，持续变化需结合实际情况评估。")
+        return lines
+    }
+    private var reportText: String {
+        var lines = ["身体状态报告 · \(input.date.formatted())"] + summary
+        if let rate = input.rate { lines.append("本次光学脉率：\(format(rate)) 次/分") }
+        for (_,keys) in groups {
+            for key in keys { lines.append("\(key)：\(rows[key]?.value ?? "—") · \(rows[key]?.detail ?? "尚无记录")") }
+        }
+        lines.append("时段交集非逐搏同步；无数据不代表正常。未评估器官功能，不作疾病或中医辨证诊断。")
+        return lines.joined(separator:"\n")
+    }
+    private func format(_ x: Double) -> String { x.formatted(.number.precision(.fractionLength(0...2))) }
+    private func label(_ s: HKSample) -> String {
+        let parts = [s.sourceRevision.source.name,s.device?.name,s.device?.hardwareVersion].compactMap { $0 }
+        return parts.joined(separator:" · ") + (s.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true ? " · 手动录入" : "")
+    }
+    private func row(_ value: String, start: Date, end: Date, source: String, hours: Double, overlap: Bool = false) -> Row? {
+        let relation = input.relation(start:start,end:end,recentHours:hours,allowOverlap:overlap)
+        guard relation != .invalid else { return nil }
+        return Row(value:value,detail:relation.rawValue + " · " + source + " · " + end.formatted())
+    }
+    @MainActor private func refresh(authorize: Bool) async {
+        guard !loading else { return }
+        guard HKHealthStore.isHealthDataAvailable() else { message = "当前设备不支持健康数据。"; return }
+        loading = true; defer { loading = false }
+        let descriptors = metrics
+        if authorize {
+            var types = Set<HKObjectType>()
+            for m in descriptors { if let type = HKObjectType.quantityType(forIdentifier:m.id) { types.insert(type) } }
+            for id in [HKQuantityTypeIdentifier.bloodPressureSystolic,.bloodPressureDiastolic,.stepCount] {
+                if let type = HKObjectType.quantityType(forIdentifier:id) { types.insert(type) }
+            }
+            if let sleep = HKObjectType.categoryType(forIdentifier:.sleepAnalysis) { types.insert(sleep) }
+            types.insert(HKObjectType.electrocardiogramType())
+            do { try await store.requestAuthorization(toShare:[],read:types) }
+            catch { message = "健康访问请求未完成，仍可查看本次光学记录。"; return }
+        }
+        let cutoff = input.date.addingTimeInterval(-31*86400)
+        let predicate = HKQuery.predicateForSamples(withStart:cutoff,end:input.date,options:[.strictStartDate,.strictEndDate])
+        var next: [String: Row] = [:]
+        var newBaseline: PulseAssessmentBaseline?
+        let failed = Row(value:"—",detail:"读取失败",available:false)
+        let missing = Row(value:"—",detail:"暂无可读取记录",available:false)
+        for m in descriptors {
+            guard !Task.isCancelled else { return }
+            guard let type = HKObjectType.quantityType(forIdentifier:m.id) else { continue }
+            do {
+                let samples = try await query(type,predicate:predicate,limit:m.id == .restingHeartRate ? 201 : 1)
+                    .compactMap { $0 as? HKQuantitySample }
+                guard let s = samples.first else { continue }
+                let value = s.quantity.doubleValue(for:m.unit)*m.scale
+                guard value.isFinite, value > 0, m.suffix != "%" || value <= 100 else { continue }
+                next[m.name] = row(format(value)+" "+m.suffix,start:s.startDate,end:s.endDate,source:label(s),hours:m.hours,overlap:m.overlap)
+                if m.id == .restingHeartRate, samples.count <= 200,
+                   input.date.timeIntervalSince(s.endDate) <= m.hours*3600,
+                   let device = s.device?.localIdentifier, !device.isEmpty,
+                   s.metadata?[HKMetadataKeyWasUserEntered] as? Bool != true {
+                    let points = samples.filter {
+                        $0.device?.localIdentifier == device &&
+                        $0.sourceRevision.source.bundleIdentifier == s.sourceRevision.source.bundleIdentifier &&
+                        $0.sourceRevision.version == s.sourceRevision.version &&
+                        $0.metadata?[HKMetadataKeyWasUserEntered] as? Bool != true
+                    }.map { p in PulseHealthTrend.Point(id:p.uuid,start:p.startDate,end:p.endDate,
+                        value:p.quantity.doubleValue(for:m.unit)*m.scale,source:label(p)) }
+                    let current = PulseHealthTrend.Point(id:s.uuid,start:s.startDate,end:s.endDate,value:value,source:label(s))
+                    newBaseline = PulseAssessmentBaseline(current:current,prior:points)
+                }
+            } catch { next[m.name] = failed }
+        }
+        if let type = HKObjectType.correlationType(forIdentifier:.bloodPressure),
+           let sys = HKObjectType.quantityType(forIdentifier:.bloodPressureSystolic),
+           let dia = HKObjectType.quantityType(forIdentifier:.bloodPressureDiastolic) {
+            do {
+                if let c = try await query(type,predicate:predicate,limit:1).first as? HKCorrelation,
+                   c.objects(for:sys).count == 1,c.objects(for:dia).count == 1,
+                   let s = c.objects(for:sys).first as? HKQuantitySample,
+                   let d = c.objects(for:dia).first as? HKQuantitySample {
+                    let a = s.quantity.doubleValue(for:.millimeterOfMercury()), b = d.quantity.doubleValue(for:.millimeterOfMercury())
+                    if a.isFinite,b.isFinite,a>0,b>0 {
+                        next["血压"] = row(format(a)+"/"+format(b)+" mmHg",start:c.startDate,end:c.endDate,source:label(c)+" · 同一血压记录",hours:24)
+                    }
+                }
+            } catch { next["血压"] = failed }
+        }
+        do {
+            let samples = try await query(HKObjectType.electrocardiogramType(),predicate:predicate,limit:1)
+            if let e = samples.first as? HKElectrocardiogram, let q = e.averageHeartRate {
+                let rate = q.doubleValue(for:HKUnit.count().unitDivided(by:.minute()))
+                if rate.isFinite,rate>0 { next["ECG 平均心率"] = row(format(rate)+" 次/分",start:e.startDate,end:e.endDate,source:label(e),hours:24,overlap:true) }
+            }
+        } catch { next["ECG 平均心率"] = failed }
+        do {
+            let intervals = try await HealthKitRepository().sleepIntervals(through:input.date)
+            if let session = SleepSession.latest(from:intervals) {
+                let minutes = SleepCalculator.summarize(session.intervals).totalAsleepMinutes
+                if minutes>0 { next["最近睡眠会话"] = row("\(minutes) 分钟",start:session.window.lowerBound,end:session.window.upperBound,source:"HealthKit · 睡眠会话汇总",hours:36) }
+            }
+        } catch { next["最近睡眠会话"] = failed }
+        if let type = HKObjectType.quantityType(forIdentifier:.stepCount) {
+            let start = Calendar.current.startOfDay(for:input.date)
+            let p = HKQuery.predicateForSamples(withStart:start,end:input.date,options:[.strictStartDate,.strictEndDate])
+            do {
+                let steps: Double? = try await withCheckedThrowingContinuation { continuation in
+                    store.execute(HKStatisticsQuery(quantityType:type,quantitySamplePredicate:p,options:.cumulativeSum) { _,result,error in
+                        if let error { continuation.resume(throwing:error) }
+                        else { continuation.resume(returning:result?.sumQuantity()?.doubleValue(for:.count())) }
+                    })
+                }
+                if let steps, steps.isFinite,steps>=0 {
+                    next["当日步数"] = row(format(steps)+" 步",start:start,end:input.date,source:"HealthKit · 截止报告时间日累计",hours:36)
+                }
+            } catch { next["当日步数"] = failed }
+        }
+        guard !Task.isCancelled else { return }
+        for key in groups.flatMap({ $0.1 }) where next[key] == nil { next[key] = missing }
+        rows = next; baseline = newBaseline; message = "已读取可访问记录，不要求手表补测。"
+    }
+    private func query(_ type: HKSampleType,predicate: NSPredicate,limit: Int) async throws -> [HKSample] {
+        try await withCheckedThrowingContinuation { continuation in
+            store.execute(HKSampleQuery(sampleType:type,predicate:predicate,limit:limit,
+                sortDescriptors:[NSSortDescriptor(key:HKSampleSortIdentifierEndDate,ascending:false)]) { _,samples,error in
+                if let error { continuation.resume(throwing:error) }
+                else { continuation.resume(returning:samples ?? []) }
+            })
+        }
+    }
+}

@@ -21,7 +21,8 @@ struct PPGCaptureView: View {
 
     private var resting: Bool { restUntil.map { clock < $0 } ?? false }
     @State private var showingGuide = false
-    @State private var uploadStatus: String?
+    @State private var assessment: PulseAssessment?
+    @State private var lastAssessment: PulseAssessment?
     @State private var archiveStatus: String?
     @State private var pendingArchiveSave = false
     @State private var showDiagnostics = false
@@ -78,24 +79,6 @@ struct PPGCaptureView: View {
     }
 
 
-    /// Owner-requested automatic report upload to her own NAS receiver
-    /// (ppg.vip668.xin). Desensitized diagnostics plus frame series only.
-    private func uploadReport() {
-        let text = reportText
-        uploadStatus = "诊断报告上传中…"
-        var request = URLRequest(url: URL(string: "https://ppg.vip668.xin/report")!)
-        request.httpMethod = "POST"
-        request.setValue("rlQ7G0YNnGVVSgZtbiQ7_wDe_JoWKcCR", forHTTPHeaderField: "X-Report-Key")
-        request.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(text.utf8)
-        URLSession.shared.dataTask(with: request) { _, response, _ in
-            let ok = (response as? HTTPURLResponse)?.statusCode == 200
-            DispatchQueue.main.async {
-                uploadStatus = ok ? "诊断报告已自动上传" : "诊断报告上传失败，可点复制手动发送"
-            }
-        }.resume()
-    }
-
     var body: some View {
         Form {
             if precision {
@@ -120,7 +103,7 @@ struct PPGCaptureView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                         Text("三轮原始记录及整组摘要已写入本地档案。").font(.caption).foregroundStyle(.secondary)
                         Button("重新开始三轮") {
-                            series = PulsePrecisionSeries(); seriesNotice = nil
+                            series = PulsePrecisionSeries(); seriesNotice = nil; lastAssessment = nil
                             pendingArchiveSave = false
                             // Keep the last rest deadline even for a new series.
                         }
@@ -157,7 +140,7 @@ struct PPGCaptureView: View {
                         .accessibilityIdentifier("ppg-stop")
                 } else {
                     Button {
-                        archiveStatus = nil; uploadStatus = nil; showDiagnostics = false; pendingArchiveSave = false; attemptHand = selectedHand; capture.start()
+                        archiveStatus = nil; lastAssessment = nil; showDiagnostics = false; pendingArchiveSave = false; attemptHand = selectedHand; capture.start()
                     } label: {
                         Label(state.stage == .idle ? "开始采集" : "重新测量", systemImage: "play.circle.fill")
                             .frame(maxWidth: .infinity)
@@ -176,7 +159,7 @@ struct PPGCaptureView: View {
                             Text(correction.instruction).font(.subheadline)
                         }
                     } else {
-                        PPGPlacementAnimationView()
+                        PPGPlacementAnimationView(identifierPrefix: "ppg-inline-guide")
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -184,6 +167,15 @@ struct PPGCaptureView: View {
                     .disabled(state.stage.isBusy)
                 Text("约 \(Int(capture.measurementDuration)) 秒采集 · 本机提取亮度变化，不保存视频。")
                     .font(.footnote).foregroundStyle(.secondary)
+            }
+
+            if let lastAssessment {
+                Section("身体状态报告") {
+                    Button { assessment = lastAssessment } label: {
+                        Label("查看本次身体状态",systemImage:"heart.text.square")
+                    }
+                    .accessibilityIdentifier("pulse-assessment-result")
+                }
             }
 
             if !state.waveform.isEmpty {
@@ -241,7 +233,7 @@ struct PPGCaptureView: View {
                         Label("拒测原因码：" + rejectCode, systemImage: "exclamationmark.circle")
                             .foregroundStyle(.secondary)
                     }
-                    if let uploadStatus { Text(uploadStatus).font(.footnote) }
+                    Text("诊断仅保留本机，需主动复制或分享。").font(.footnote)
                     DisclosureGroup("信号质量详情", isExpanded: $showDiagnostics) {
                     if let diagnostics = state.diagnostics {
                         LabeledContent("指尖覆盖", value: diagnostics.contactFraction.formatted(.percent.precision(.fractionLength(0))))
@@ -302,14 +294,18 @@ struct PPGCaptureView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: state.stage) { _, stage in
-            if stage == .completed || stage == .failed {
-                uploadReport()
-            }
             if stage == .completed { saveCapture() }
+            if stage == .failed || stage == .stopped {
+                lastAssessment = PulseAssessment(precision:precision,outcome:stage == .failed ? .rejected : .stopped,
+                    rounds:[],date:Date(),reason:state.message)
+            }
             if precision && (stage == .failed || stage == .stopped) {
                 restUntil = Date().addingTimeInterval(PulsePrecisionSeries.restDuration); clock = Date()
                 seriesNotice = "本轮无有效结果，休息后重测。"
             }
+        }
+        .sheet(item: $assessment) { snapshot in
+            PulseAssessmentReportView(input:snapshot)
         }
         .sheet(isPresented: $showingGuide) {
             NavigationStack {
@@ -382,6 +378,13 @@ struct PPGCaptureView: View {
                 try PulseLocalArchive.capture(optical, waveform: wave, trace: trace, signalFeatures: validFeatures)
             }
             archiveStatus = "已保存至本地把脉档案。"
+            if !precision || series.isComplete {
+                let snapshot = PulseAssessment(precision:precision,
+                    outcome:precision && series.median == nil ? .inconsistent : .accepted,
+                    rounds:precision ? series.rounds : [optical],date:Date())
+                lastAssessment = snapshot
+                assessment = snapshot
+            }
         } catch {
             archiveStatus = "档案保存未确认；原文件不会被空档案覆盖。可重试保存。"
             pendingArchiveSave = true

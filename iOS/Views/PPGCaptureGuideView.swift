@@ -96,6 +96,7 @@ struct PPGPhoneBackDiagramView: View {
 }
 
 struct PPGPlacementAnimationView: View {
+    var identifierPrefix = "ppg-guide"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var playing = true
     @State private var selected = 0
@@ -124,7 +125,7 @@ struct PPGPlacementAnimationView: View {
                     Text(instructions[index]).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     ProgressView(value: Double(index + 1), total: 4)
                 }
-                .accessibilityIdentifier("ppg-guide-step")
+                .accessibilityIdentifier(identifierPrefix + "-step")
             }
             HStack {
                 if !reduceMotion {
@@ -134,13 +135,13 @@ struct PPGPlacementAnimationView: View {
                         started = Date()
                     } label: {
                         Label(playing ? "暂停动画" : "播放动画", systemImage: playing ? "pause.circle" : "play.circle")
-                    }.buttonStyle(.bordered).accessibilityIdentifier("ppg-guide-play")
+                    }.buttonStyle(.bordered).accessibilityIdentifier(identifierPrefix + "-play")
                 }
                 Spacer()
                 Button {
                     playing = false; selected = (selected + 1) % titles.count
                 } label: { Label("下一步", systemImage: "arrow.right.circle") }
-                    .buttonStyle(.bordered).accessibilityIdentifier("ppg-guide-next")
+                    .buttonStyle(.bordered).accessibilityIdentifier(identifierPrefix + "-next")
             }
             if reduceMotion { Text("已遵循系统减少动态效果设置，可手动切换步骤。").font(.caption).foregroundStyle(.secondary) }
         }
