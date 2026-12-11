@@ -49,6 +49,25 @@ struct PulseWholeHealthView: View {
         (.heartRate, "Watch 心率", "次/分"), (.hrvSDNN, "HRV SDNN", "毫秒"),
         (.oxygenSaturation, "血氧", "%"), (.respiratoryRate, "呼吸频率", "次/分")
     ]
+    private var snapshotText: String {
+        var lines = ["全身健康观测 · 独立记录快照"]
+        if let optical {
+            lines.append("光学脉率：\(optical.rate.formatted(.number.precision(.fractionLength(1)))) 次/分 · \(optical.start.formatted())")
+        } else { lines.append("光学脉率：暂无记录") }
+        for (metric, title, unit) in metrics {
+            if let sample = watch[metric] {
+                lines.append("\(title)：\(sample.value.formatted(.number.precision(.fractionLength(1)))) \(unit) · \(sample.sourceLabel) · \(sample.end.formatted())")
+            } else { lines.append("\(title)：暂无记录") }
+        }
+        if let ecgRate, let ecgDate {
+            lines.append("ECG 平均心率：\(ecgRate.formatted(.number.precision(.fractionLength(1)))) 次/分 · \(ecgSource ?? "来源未显示") · \(ecgDate.formatted())")
+            if let optical {
+                lines.append("光学与 ECG 绝对差：\(abs(optical.rate - ecgRate).formatted(.number.precision(.fractionLength(1)))) 次/分（不同时间的独立对照）")
+            }
+        } else { lines.append("ECG：暂无记录") }
+        lines.append("各项来自独立时间及设备；缺失不代表正常。此报告不判断疾病、五脏六腑或中医体质。")
+        return lines.joined(separator: "\n")
+    }
     var body: some View {
         List {
             Section("心血管与呼吸 · 最近记录") {
@@ -67,6 +86,10 @@ struct PulseWholeHealthView: View {
                 LabeledContent("ECG 平均心率", value: ecgRate.map { "\($0.formatted(.number.precision(.fractionLength(1)))) 次/分" } ?? "暂无记录")
                 if let ecgDate { Text((ecgSource ?? "记录来源未显示") + " · " + ecgDate.formatted()).font(.caption).foregroundStyle(.secondary) }
                 Text("此处为进入页面时的最新记录快照，不代表同一时刻或整体健康评分。返回中心刷新。").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("分享观测报告") {
+                ShareLink(item: snapshotText) { Label("分享当前真实指标快照", systemImage: "square.and.arrow.up") }
+                Text("仅主动分享；不自动加入症状日记或体质记录。").font(.footnote).foregroundStyle(.secondary)
             }
             Section("实际健康记录") {
                 NavigationLink {

@@ -33,10 +33,24 @@ final class PPGCaptureFlowTests: XCTestCase {
         centerShot.name = "pulse-native-dashboard-light"
         centerShot.lifetime = .keepAlways
         add(centerShot)
+        // New precision entry is a real destination, not a fake result.
+        let precision = app.buttons["ppg-center-precision-entry"]
+        for _ in 0..<4 {
+            if precision.exists && precision.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(precision.isHittable)
+        precision.tap()
+        XCTAssertTrue(app.navigationBars["精准把脉"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["ppg-pulse-result"].exists)
+        let precisionBack = app.navigationBars["精准把脉"].buttons.element(boundBy: 0)
+        XCTAssertTrue(precisionBack.waitForExistence(timeout: 10))
+        precisionBack.tap()
+        XCTAssertTrue(app.navigationBars["把脉中心"].waitForExistence(timeout: 10))
         let quick = app.buttons["ppg-center-quick-entry"]
         for _ in 0..<5 {
             if quick.exists && quick.isHittable { break }
-            app.swipeUp()
+            app.swipeDown()
         }
         XCTAssertTrue(quick.waitForExistence(timeout: 10))
         XCTAssertTrue(quick.isHittable)
