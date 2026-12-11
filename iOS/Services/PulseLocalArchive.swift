@@ -1,0 +1,39 @@
+import Foundation
+import HealthCore
+
+/// All call sites run on the UI thread. Never replace an unreadable archive with
+/// an empty one. No cloud/NAS upload or HealthKit writes are performed here.
+enum PulseLocalArchive {
+    enum ArchiveError: Error { case unsupportedVersion, incompleteSession }
+    private static func fileURL() throws -> URL {
+        let folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        var directory = folder.appendingPathComponent("PulseArchive", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues(); values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+        return directory.appendingPathComponent("records-v1.json")
+    }
+    static func load() throws -> PulseArchive {
+        let url = try fileURL()
+        do {
+            let archive = try JSONDecoder().decode(PulseArchive.self, from: Data(contentsOf: url))
+            guard archive.schemaVersion == 1 else { throw ArchiveError.unsupportedVersion }
+            return archive
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
+            return PulseArchive()
+        }
+    }
+    private static func edit(_ change: (inout PulseArchive) throws -> Void) throws {
+        var archive = try load()
+        try change(&archive)
+        let data = try JSONEncoder().encode(archive)
+        try data.write(to: fileURL(), options: [.atomic, .completeFileProtection])
+    }
+    static func capture(_ optical: PulseMeasurementSession.Optical, waveform: PulseArchive.WaveformSummary?) throws {
+        try edit { $0.upsertCapture(optical, waveform: waveform) }
+    }
+    static func session(_ session: PulseMeasurementSession, ecgClassification: String?) throws {
+        try edit { guard $0.attachSession(session, ecgClassification: ecgClassification) else { throw ArchiveError.incompleteSession } }
+    }
+    static func delete(_ id: UUID) throws { try edit { $0.remove(id) } }
+}

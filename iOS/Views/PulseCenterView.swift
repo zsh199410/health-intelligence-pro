@@ -62,6 +62,9 @@ struct PulseCenterView: View {
                 flowCard
                 vitalsCard
                 ecgCard
+                NavigationLink { PulseArchiveView() } label: {
+                    Label("完整把脉档案与趋势", systemImage: "chart.xyaxis.line")
+                }.buttonStyle(.bordered)
                 recordsCard
                 summaryCard
                 Text("手机光学脉搏不等于中医寸、关、尺切诊；体质辨识走标准化问卷。本页不作疾病诊断，信号质量不够时宁可拒测重测，不硬凑数值。")
@@ -78,6 +81,11 @@ struct PulseCenterView: View {
         .toolbarColorScheme(colorScheme, for: .navigationBar)
         .task { await poll() }
         .task { await tick() }
+        .onChange(of: session?.phase) { _, phase in
+            guard phase == .summary, let session else { return }
+            do { try PulseLocalArchive.session(session, ecgClassification: ecgClass) }
+            catch { status = "完整档案保存失败，旧记录未覆盖。" }
+        }
     }
 
     private var header: some View {
@@ -308,7 +316,7 @@ struct PulseCenterView: View {
     private var recordsCard: some View {
         card {
             HStack {
-                Text("把脉记录")
+                Text("旧版简要脉率记录")
                     .font(.headline)
                     .foregroundStyle(celadon)
                 Spacer()

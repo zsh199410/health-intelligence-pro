@@ -11,6 +11,7 @@ struct PPGCaptureView: View {
     private let onAccept: ((PulseMeasurementSession.Optical) -> Bool)?
     @State private var handoffError = false
     @State private var handoffPending = false
+    @State private var archiveStatus: String?
 
     init(onBegin: (() -> Void)? = nil, onRejected: (() -> Void)? = nil,
          onAccept: ((PulseMeasurementSession.Optical) -> Bool)? = nil) {
@@ -181,6 +182,7 @@ struct PPGCaptureView: View {
                     if let intervalCV = state.intervalCV {
                         LabeledContent("峰间距变异系数", value: intervalCV.formatted(.percent.precision(.fractionLength(1))))
                     }
+                    if let archiveStatus { Text(archiveStatus).font(.footnote) }
                     if let uploadStatus {
                         Text(uploadStatus).font(.footnote)
                     }
@@ -219,6 +221,21 @@ struct PPGCaptureView: View {
             if stage == .stopped { handoffPending = false }
             if stage == .failed || stage == .stopped { onRejected?() }
             if stage == .completed, let estimate = state.estimate {
+                if let window = state.acquisitionWindow, let peaks = state.peakCount,
+                   let cv = state.intervalCV, let channel = state.channel,
+                   let coverage = state.diagnostics?.contactFraction {
+                    let optical = PulseMeasurementSession.Optical(rate: estimate.beatsPerMinute,
+                        start: window.lowerBound, end: window.upperBound, peakCount: peaks,
+                        coefficientOfVariation: cv, channel: channel, coverage: coverage)
+                    let values = state.waveform.map { frame in
+                        channel == "green" ? frame.greenLevel : channel == "blue" ? frame.blueLevel : frame.redLevel
+                    }
+                    let wave = PulseArchive.WaveformSummary(frameCount: values.count,
+                        duration: (state.waveform.last?.timestamp ?? 0) - (state.waveform.first?.timestamp ?? 0),
+                        minimum: values.min() ?? .nan, maximum: values.max() ?? .nan)
+                    do { try PulseLocalArchive.capture(optical, waveform: wave); archiveStatus = "完整本地档案已保存。" }
+                    catch { archiveStatus = "完整档案保存失败，原档案未覆盖。" }
+                } else { archiveStatus = "质量或时间字段不全，仅保留旧版简要脉率记录。" }
                 var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
                 raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])
                 UserDefaults.standard.set(Array(raw.suffix(200)), forKey: "pulseRecords")

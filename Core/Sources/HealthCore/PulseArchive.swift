@@ -1,0 +1,51 @@
+import Foundation
+
+/// Versioned local archive. A capture is stored once by its real acquisition
+/// window; attaching a completed session never invents a waveform or Watch data.
+public struct PulseArchive: Codable, Equatable, Sendable {
+    public struct WaveformSummary: Codable, Equatable, Sendable {
+        public let frameCount: Int
+        public let duration: Double
+        public let minimum: Double
+        public let maximum: Double
+        public init?(frameCount: Int, duration: Double, minimum: Double, maximum: Double) {
+            guard frameCount > 1, duration.isFinite, duration > 0,
+                  minimum.isFinite, maximum.isFinite, maximum >= minimum else { return nil }
+            self.frameCount = frameCount; self.duration = duration
+            self.minimum = minimum; self.maximum = maximum
+        }
+    }
+    public struct Entry: Codable, Equatable, Identifiable, Sendable {
+        public let id: UUID
+        public let optical: PulseMeasurementSession.Optical
+        public var waveform: WaveformSummary?
+        public var session: PulseMeasurementSession?
+        public var ecgClassification: String?
+        public init(id: UUID = UUID(), optical: PulseMeasurementSession.Optical,
+                    waveform: WaveformSummary?, session: PulseMeasurementSession? = nil, ecgClassification: String? = nil) {
+            self.id = id; self.optical = optical; self.waveform = waveform; self.session = session
+            self.ecgClassification = ecgClassification
+        }
+    }
+    public let schemaVersion: Int
+    public private(set) var entries: [Entry]
+    public init() { schemaVersion = 1; entries = [] }
+
+    public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?) {
+        if let index = entries.firstIndex(where: { $0.optical == optical }) {
+            if let waveform { entries[index].waveform = waveform }
+        } else {
+            entries.append(Entry(optical: optical, waveform: waveform))
+        }
+    }
+    @discardableResult public mutating func attachSession(_ session: PulseMeasurementSession, ecgClassification: String?) -> Bool {
+        guard session.phase == .summary, let optical = session.optical else { return false }
+        upsertCapture(optical, waveform: nil)
+        guard let index = entries.firstIndex(where: { $0.optical == optical }) else { return false }
+        entries[index].session = session
+        entries[index].ecgClassification = session.ecg.status == .synchronized ? ecgClassification : nil
+        return true
+    }
+    public mutating func remove(_ id: UUID) { entries.removeAll { $0.id == id } }
+    public var newestFirst: [Entry] { entries.sorted { $0.optical.start > $1.optical.start } }
+}
