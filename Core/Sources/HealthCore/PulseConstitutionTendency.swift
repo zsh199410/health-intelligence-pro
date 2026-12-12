@@ -7,6 +7,16 @@ import Foundation
 /// named, inspectable rule over measured values; missing inputs simply
 /// contribute nothing and lower the stated confidence.
 public enum PulseConstitutionTendency {
+    /// NumberFormatter is available on the package's macOS test deployment
+    /// target, unlike the newer FormatStyle APIs.
+    fileprivate static func formatted(_ value: Double, maximumFractionDigits: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 0
+        formatter.maximumFractionDigits = maximumFractionDigits
+        return formatter.string(from: NSNumber(value: value)) ?? String(value)
+    }
     public struct Inputs: Equatable, Sendable {
         public var rate: Double
         public var intervalCV: Double
@@ -75,7 +85,7 @@ public enum PulseConstitutionTendency {
             return lines
         }
         static func fmt(_ value: Double) -> String {
-            value.formatted(.number.precision(.fractionLength(0)))
+            PulseConstitutionTendency.formatted(value, maximumFractionDigits: 0)
         }
     }
 
@@ -96,7 +106,7 @@ public enum PulseConstitutionTendency {
             acc[name]?.reasons.append(reason)
         }
         func num(_ value: Double) -> String {
-            value.formatted(.number.precision(.fractionLength(0...1)))
+            PulseConstitutionTendency.formatted(value, maximumFractionDigits: 1)
         }
 
         let rate = inputs.rate
