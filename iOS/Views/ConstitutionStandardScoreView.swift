@@ -5,7 +5,7 @@ import HealthCore
 struct ConstitutionStandardScoreView: View {
     private typealias C = ConstitutionStandardScore
     private let onSaved: ((C.Record) -> Void)?
-    init(onSaved: ((C.Record) -> Void)? = nil) { self.onSaved = onSaved }
+    init(onSaved: ((ConstitutionStandardScore.Record) -> Void)? = nil) { self.onSaved = onSaved }
     @State private var draft = ConstitutionQuestionnaire.Draft()
     @State private var loaded = false
     @State private var canPersist = false
