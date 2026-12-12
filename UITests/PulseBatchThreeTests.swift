@@ -50,6 +50,13 @@ final class PulseBatchThreeTests: XCTestCase {
         tap("pulse-assessment-result")
         XCTAssertTrue(app.navigationBars["身体状态报告"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["本次无有效脉率"].waitForExistence(timeout: 10))
+        // The measured-state panel exists independently of survey completion.
+        let measured = app.staticTexts["pulse-measured-state-first"]
+        for _ in 0..<5 {
+            if measured.exists && measured.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(measured.exists && measured.isHittable, "Measured-state report must not require questionnaire completion")
         let explanation = app.staticTexts["本次未形成有效光学证据；可继续查看独立健康记录与问卷。"]
         for _ in 0..<8 {
             if explanation.exists && explanation.isHittable { break }

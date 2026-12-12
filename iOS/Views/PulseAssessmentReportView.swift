@@ -323,28 +323,12 @@ struct PulseAssessmentReportView: View {
         var lines = ["身体状态报告 · \(input.date.formatted())", "实测身体状态 · 自动分析"] + summary
         for comparison in measuredComparisons { lines += comparison.textLines }
         if measuredComparisons.isEmpty { lines.append("尚无符合条件的近期同设备个人参照；保留独立实测读数。") }
-        lines.append("可选辅助 · 中医体质问卷（不影响报告）")
-        if let constitution {
-            lines.append("GB/T 46939-2025 计分 · 问卷日期 \(constitution.date.formatted())")
-            lines.append(constitution.date > input.date ? "报告观测后补充问卷，非同期测量。" : "历史问卷，非本次光学测量。")
-            for item in constitution.results {
-                lines.append("\(item.table.label)：\(format(item.score)) 分 · \(item.outcome.rawValue)")
-            }
-        } else { lines.append("尚无有效体质问卷，不由光学推断。") }
         if let rate = input.rate { lines.append("本次实验光学脉率：\(format(rate)) 次/分") }
         if let reason = input.reason { lines.append(reason) }
         for (i, round) in input.rounds.enumerated() {
             lines.append("第 \(i+1) 轮：\(format(round.rate)) 次/分；\(round.hand?.rawValue ?? "未标记")；\(round.start.formatted()) – \(round.end.formatted())；覆盖 \(round.coverage.formatted(.percent.precision(.fractionLength(1))))")
         }
         if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
-        if let constitution {
-            lines.append("体质特点与日常观察建议（一般健康教育）")
-            lines.append("一般生活方式参考：WHO 身体活动与久坐指南 https://www.who.int/publications/i/item/9789240015128 ；中国营养学会膳食指南 https://dg.cnsoc.org/ 。不等于体质特异性治疗证据。")
-            for item in ConstitutionGuidance.confirmed(constitution) + ConstitutionGuidance.tendencies(constitution) {
-                let detail = ConstitutionGuidance.content(item.table)
-                lines += [item.table.label + " · " + item.outcome.rawValue, detail.characteristics, detail.daily, detail.observe]
-            }
-        }
         lines.append("手机与手表心率对照 · 独立数值")
         if rateMatches.isEmpty { lines.append("无可匹配的 Apple Watch 心率或 ECG 参考。") }
         for match in rateMatches { lines += match.textLines }
@@ -368,6 +352,22 @@ struct PulseAssessmentReportView: View {
         lines.append("上述为光学有效分析段，不等同于临床 HRV 或传统脉象。")
         for (_,keys) in groups {
             for key in keys { lines.append("\(key)：\(rows[key]?.value ?? "—") · \(rows[key]?.detail ?? "尚无记录")") }
+        }
+        lines.append("可选辅助 · 中医体质问卷（不影响报告）")
+        if let constitution {
+            lines.append("GB/T 46939-2025 计分 · 问卷日期 \(constitution.date.formatted())")
+            lines.append(constitution.date > input.date ? "报告观测后补充问卷，非同期测量。" : "历史问卷，非本次光学测量。")
+            for item in constitution.results {
+                lines.append("\(item.table.label)：\(format(item.score)) 分 · \(item.outcome.rawValue)")
+            }
+        } else { lines.append("尚无有效体质问卷，不由光学推断。") }
+        if let constitution {
+            lines.append("体质特点与日常观察建议（一般健康教育）")
+            lines.append("一般生活方式参考：WHO 身体活动与久坐指南 https://www.who.int/publications/i/item/9789240015128 ；中国营养学会膳食指南 https://dg.cnsoc.org/ 。不等于体质特异性治疗证据。")
+            for item in ConstitutionGuidance.confirmed(constitution) + ConstitutionGuidance.tendencies(constitution) {
+                let detail = ConstitutionGuidance.content(item.table)
+                lines += [item.table.label + " · " + item.outcome.rawValue, detail.characteristics, detail.daily, detail.observe]
+            }
         }
         lines.append("四诊合参 · 明确关联资料")
         if traditional.isEmpty { lines.append(traditionalMessage ?? "没有本次明确关联的四诊资料。") }
