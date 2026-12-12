@@ -411,6 +411,7 @@ struct PulseCenterView: View {
         case .atrialFibrillation: return "心房颤动"
         case .inconclusiveLowHeartRate: return "心率过低，无法分类"
         case .inconclusiveHighHeartRate: return "心率过高，无法分类"
+        case .inconclusivePoorReading: return "记录质量不足，无法分类"
         case .inconclusiveOther: return "无法分类"
         case .unrecognized: return "未识别"
         case .notSet: return "未设置"

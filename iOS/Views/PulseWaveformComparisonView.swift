@@ -19,18 +19,12 @@ struct PulseWaveformComparisonView: View {
             if phase {
                 phaseChart
             } else {
-                Chart {
-                    ForEach(records) { record in
-                        ForEach(Array(record.trace.segments.enumerated()), id: \.offset) { i, segment in
-                            ForEach(segment, id: \.seconds) { point in
-                                LineMark(x: .value("采集秒", point.seconds), y: .value("相机亮度", point.intensity), series: .value("连续段", record.id.uuidString + "-\(i)"))
-                                    .foregroundStyle(by: .value("记录", label(record)))
-                                if segment.count == 1 {
-                                    PointMark(x: .value("采集秒", point.seconds), y: .value("相机亮度", point.intensity))
-                                        .foregroundStyle(by: .value("记录", label(record)))
-                                }
-                            }
-                        }
+                Chart(rawPoints) { point in
+                    LineMark(x: .value("采集秒", point.x), y: .value("相机亮度", point.y), series: .value("连续段", point.series))
+                        .foregroundStyle(by: .value("记录", point.label))
+                    if point.isolated {
+                        PointMark(x: .value("采集秒", point.x), y: .value("相机亮度", point.y))
+                            .foregroundStyle(by: .value("记录", point.label))
                     }
                 }
                 .chartXAxisLabel("各次采集起点后的秒数")
@@ -53,19 +47,50 @@ struct PulseWaveformComparisonView: View {
             Text(PulseWaveformComparison.note(for: records)).font(.footnote).foregroundStyle(.secondary)
         }
     }
+    private struct PlotPoint: Identifiable {
+        let id: String
+        let x: Double
+        let y: Double
+        let series: String
+        let label: String
+        let isolated: Bool
+    }
+    private var rawPoints: [PlotPoint] {
+        var result: [PlotPoint] = []
+        for record in records {
+            let title = label(record)
+            for (index, segment) in record.trace.segments.enumerated() {
+                let series = record.id.uuidString + ":" + String(index)
+                for point in segment {
+                    result.append(PlotPoint(id: series + ":" + String(point.seconds), x: point.seconds, y: point.intensity,
+                        series: series, label: title, isolated: segment.count == 1))
+                }
+            }
+        }
+        return result
+    }
+    private var phasePoints: [PlotPoint] {
+        var result: [PlotPoint] = []
+        for record in records {
+            let title = label(record)
+            for cycle in PulseWaveformComparison.cycles(record).prefix(8) {
+                for point in cycle.points {
+                    result.append(PlotPoint(id: cycle.id + ":" + String(point.originalSeconds), x: point.phase, y: point.height,
+                        series: cycle.id, label: title, isolated: false))
+                }
+            }
+        }
+        return result
+    }
     @ViewBuilder private var phaseChart: some View {
         let cycles = records.flatMap { PulseWaveformComparison.cycles($0).prefix(8) }
         if cycles.isEmpty {
             ContentUnavailableView("周期形态不可用", systemImage: "waveform.path",
                 description: Text("需满足首批形态分析的采样、连续性及清晰搏动门槛。原始时间波形仍可查看。"))
         } else {
-            Chart {
-                ForEach(cycles) { cycle in
-                    ForEach(cycle.points, id: \.originalSeconds) { point in
-                        LineMark(x: .value("周期相位", point.phase), y: .value("单位高度", point.height), series: .value("实际搏动", cycle.id))
-                            .foregroundStyle(by: .value("记录", records.first(where: { $0.id == cycle.recordID }).map(label) ?? "未知"))
-                    }
-                }
+            Chart(phasePoints) { point in
+                LineMark(x: .value("周期相位", point.x), y: .value("单位高度", point.y), series: .value("实际搏动", point.series))
+                    .foregroundStyle(by: .value("记录", point.label))
             }
             .chartXAxisLabel("周期相位 0–1")
             .chartYAxisLabel("反向光学亮度 / 本搏峰高")
