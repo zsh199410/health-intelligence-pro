@@ -38,11 +38,14 @@ struct PulseHandComparisonView: View {
         .navigationTitle("左右手脉搏对照")
     }
     private func picker(_ label: String, hand: PulseMeasurementSession.MeasurementHand, selection: Binding<UUID?>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.subheadline.weight(.semibold))
         Picker(label, selection: selection) {
             Text("请选择").tag(nil as UUID?)
             ForEach(entries.filter { $0.optical.hand == hand }.prefix(50)) { item in
                 Text(item.optical.start.formatted(date: .abbreviated, time: .shortened) + " · " + item.optical.rate.formatted(.number.precision(.fractionLength(0))) + " 次/分").tag(Optional(item.id))
             }
+        }.labelsHidden().accessibilityLabel(label)
         }
     }
     private func details(_ o: PulseMeasurementSession.Optical, title: String) -> some View {

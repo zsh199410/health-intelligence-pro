@@ -53,6 +53,7 @@ struct ConstitutionResultCard: View {
             .chartXAxisLabel("转化分 / 100")
             .frame(height: min(chartHeight, 600))
             .accessibilityLabel("九类体质转化分，完整数值与判定见下方")
+            Text("查看体质解释").font(.subheadline.weight(.semibold))
             Picker("查看体质解释", selection: $selectedType) {
                 Text("请选择").tag(nil as String?)
                 ForEach(record.results) { row in Text(row.table.label).tag(Optional(row.table.label)) }

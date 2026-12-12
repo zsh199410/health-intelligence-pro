@@ -26,6 +26,7 @@ struct PulseWaveformComparisonView: View {
         VStack(alignment: .leading, spacing: 16) {
             Toggle("逐条查看原始记录", isOn: $single)
             if single {
+                Text("记录轮次").font(.subheadline.weight(.semibold))
                 Picker("记录轮次", selection: $selectedID) {
                     Text("首条记录").tag(nil as UUID?)
                     ForEach(records) { record in Text(label(record)).tag(Optional(record.id)) }
@@ -147,11 +148,14 @@ struct PulseWaveformLibraryComparisonView: View {
         }.navigationTitle("历史波形对照")
     }
     private func picker(_ title: String, selection: Binding<UUID?>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.semibold))
         Picker(title, selection: selection) {
             Text("请选择").tag(nil as UUID?)
             ForEach(entries) { entry in
                 Text(entry.optical.start.formatted() + " · " + (entry.optical.hand?.rawValue ?? "未标记")).tag(Optional(entry.id))
             }
+        }.labelsHidden().accessibilityLabel(title)
         }
     }
 }

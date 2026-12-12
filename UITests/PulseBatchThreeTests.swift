@@ -28,6 +28,8 @@ final class PulseBatchThreeTests: XCTestCase {
         tap("pulse-report-compare")
         XCTAssertTrue(app.navigationBars["历史报告对比"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["请选择两份不同日期的报告"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["较新报告"].exists)
+        XCTAssertTrue(app.staticTexts["较早报告"].exists)
         shot("comparison-empty-light")
         app.navigationBars.buttons["身体报告历史"].tap()
         app.navigationBars.buttons["把脉中心"].tap()
