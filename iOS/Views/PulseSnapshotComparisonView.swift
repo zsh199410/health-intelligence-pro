@@ -44,11 +44,14 @@ struct PulseSnapshotComparisonView: View {
         }.navigationTitle("历史报告对比")
     }
     private func picker(_ title: String, selection: Binding<UUID?>) -> some View {
-        Picker(title, selection: selection) {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.semibold))
+            Picker(title, selection: selection) {
             Text("请选择").tag(nil as UUID?)
             ForEach(records.filter(\.isValid)) { item in
                 Text(item.measuredAt.formatted() + " · " + item.outcomeLabel).tag(Optional(item.id))
             }
+            }.labelsHidden().accessibilityLabel(title)
         }
     }
 }
