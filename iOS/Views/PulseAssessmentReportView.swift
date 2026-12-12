@@ -88,6 +88,37 @@ struct PulseAssessmentReportView: View {
                     Text(input.date.formatted()).font(.caption).foregroundStyle(.secondary)
                     Text("实验初筛通过不代表医学准确性认证，也不代表心律正常。").font(.footnote)
                 }
+                PulsePanel("把脉体质倾向 · 直接推测", symbol: "leaf") {
+                    if let tendency {
+                        Text("本次把脉推测：" + tendency.primary.name + "倾向")
+                            .font(.title2.bold())
+                            .accessibilityIdentifier("pulse-constitution-tendency")
+                        if let secondary = tendency.secondary {
+                            Text("次倾向：" + secondary.name + "（" + format(secondary.score) + " 分）")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        ForEach(tendency.scores) { item in
+                            HStack(spacing: 8) {
+                                Text(item.name).frame(width: 52, alignment: .leading)
+                                ProgressView(value: item.score, total: 100)
+                                Text(format(item.score)).monospacedDigit()
+                                    .frame(width: 36, alignment: .trailing)
+                            }
+                        }
+                        if !tendency.primary.reasons.isEmpty {
+                            Text("主要依据：" + tendency.primary.reasons.joined(separator: "；"))
+                                .font(.subheadline)
+                        }
+                        Text(tendency.confidenceText).font(.caption).foregroundStyle(.secondary)
+                        Text("由本次脉率、节律与手表实测直接推测，不是国标问卷判定，也不是疾病诊断；问卷可作校准，长期多次把脉取常见倾向更可靠。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else if loading {
+                        ProgressView("正在结合手表实测推测体质倾向…")
+                    } else {
+                        Text("本次无有效脉率，无法推测体质倾向；遮光重测成功后立即给出。")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 PulsePanel("身体状态摘要 · 本机规则", symbol: "heart.text.square") {
                     ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
                     if loading { ProgressView("读取已有健康记录…") }
@@ -203,7 +234,7 @@ struct PulseAssessmentReportView: View {
                 }
                 PulsePanel("需要其他资料的身体信息", symbol: "heart.text.square") {
                     Text("肝肾功能、血液成分及器官疾病需要实际化验或医学检查。缺少证据时不作正常或异常判断。")
-                    Text("中医体质须独立量表评估，脏腑辨证须专业资料；不从光学脉搏自动推断。")
+                    Text("上方体质为把脉倾向推测；国标判定仍走 GB/T 46939-2025 问卷，脏腑辨证须专业资料。")
                     Text("突发胸痛、严重呼吸困难、昏厥或卒中征象应立即寻求急救，不等待把脉。").font(.footnote)
                 }
                 PulsePanel("可选辅助 · 中医体质问卷", symbol: "leaf") {
@@ -294,6 +325,26 @@ struct PulseAssessmentReportView: View {
             }
         }
     }
+    private func numericRow(_ key: String) -> Double? {
+        guard let value = rows[key]?.value, rows[key]?.available == true,
+              let first = value.split(separator: " ").first else { return nil }
+        return Double(first)
+    }
+    private var tendency: PulseConstitutionTendency.Result? {
+        guard let rate = input.rate, !input.rounds.isEmpty else { return nil }
+        let cv = input.rounds.map(\.coefficientOfVariation).sorted()[input.rounds.count / 2]
+        return PulseConstitutionTendency.evaluate(.init(
+            rate: rate, intervalCV: cv,
+            restingHeartRate: numericRow("静息心率"),
+            hrvSDNN: numericRow("HRV SDNN"),
+            respiratoryRate: numericRow("呼吸频率"),
+            oxygenSaturation: numericRow("血氧"),
+            wristTemperature: numericRow("睡眠腕温"),
+            bodyTemperature: numericRow("体温"),
+            sleepHours: numericRow("最近睡眠会话").map { $0 / 60 },
+            bodyFatPercentage: numericRow("体脂率"),
+            steps: numericRow("当日步数")))
+    }
     private var rateMatches: [PulseRateReferenceReview.Match] {
         PulseRateReferenceReview.matches(input, references: rateReferences)
     }
@@ -315,7 +366,7 @@ struct PulseAssessmentReportView: View {
         }
         if input.outcome == .rejected || input.outcome == .stopped { lines.append("下一步：调整覆盖与遮光、休息后重测；本次不使用历史值生成脉率。") }
         if input.outcome == .inconsistent { lines.append("下一步：保持同手、同姿势和环境，在充分休息后重新完成三轮。") }
-        if constitution == nil { lines.append("无需问卷即可阅读实测报告；自动体质识别尚未经验证。") }
+        if let tendency { lines.append("把脉推测体质倾向：" + tendency.primary.name + "（倾向推测，非国标判定）。") }
         lines.append("睡眠、活动、疲劳和测量环境都可能影响指标，持续变化需结合实际情况评估。")
         return lines
     }
@@ -329,6 +380,7 @@ struct PulseAssessmentReportView: View {
             lines.append("第 \(i+1) 轮：\(format(round.rate)) 次/分；\(round.hand?.rawValue ?? "未标记")；\(round.start.formatted()) – \(round.end.formatted())；覆盖 \(round.coverage.formatted(.percent.precision(.fractionLength(1))))")
         }
         if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
+        if let tendency { lines += tendency.textLines }
         lines.append("手机与手表心率对照 · 独立数值")
         if rateMatches.isEmpty { lines.append("无可匹配的 Apple Watch 心率或 ECG 参考。") }
         for match in rateMatches { lines += match.textLines }
@@ -360,7 +412,7 @@ struct PulseAssessmentReportView: View {
             for item in constitution.results {
                 lines.append("\(item.table.label)：\(format(item.score)) 分 · \(item.outcome.rawValue)")
             }
-        } else { lines.append("尚无有效体质问卷，不由光学推断。") }
+        } else { lines.append("尚无有效体质问卷；上方把脉倾向为实测推测，问卷可作校准。") }
         if let constitution {
             lines.append("体质特点与日常观察建议（一般健康教育）")
             lines.append("一般生活方式参考：WHO 身体活动与久坐指南 https://www.who.int/publications/i/item/9789240015128 ；中国营养学会膳食指南 https://dg.cnsoc.org/ 。不等于体质特异性治疗证据。")
