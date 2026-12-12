@@ -11,7 +11,7 @@ struct PulsePanel<Content: View>: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label(title, systemImage: symbol).font(.headline).foregroundStyle(.primary)
+            Label(title, systemImage: symbol).font(.headline).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -68,6 +68,11 @@ struct ConstitutionResultCard: View {
             }
             Text("来源：本人问卷 · " + record.date.formatted() + " · " + record.version)
                 .font(.caption).foregroundStyle(.secondary)
+            DisclosureGroup("一般生活建议参考资料") {
+                Link("WHO · 身体活动与久坐指南", destination: URL(string: "https://www.who.int/publications/i/item/9789240015128")!)
+                Link("中国营养学会 · 中国居民膳食指南", destination: URL(string: "https://dg.cnsoc.org/")!)
+                Text("这些资料支持一般生活方式原则，不证明按某体质采取干预具有个体疗效。").font(.caption).foregroundStyle(.secondary)
+            }
             Text("生活建议为一般健康教育，独立于标准计分条文；不替代个体医疗或营养建议。")
                 .font(.caption).foregroundStyle(.secondary)
         }

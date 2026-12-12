@@ -33,5 +33,8 @@ final class ConstitutionQuestionnaireTests: XCTestCase {
         let legacy = try JSONDecoder().decode(ConstitutionStandardScore.Record.self, from: JSONSerialization.data(withJSONObject: json))
         XCTAssertNil(ConstitutionStandardScore.verified(legacy, through: Date()))
         XCTAssertNotNil(ConstitutionStandardScore.verified(record, through: Date()))
+        let history = ConstitutionStandardScore.partition([record, legacy], through: Date())
+        XCTAssertEqual(history.verified, [record])
+        XCTAssertEqual(history.unverified, [legacy])
     }
 }

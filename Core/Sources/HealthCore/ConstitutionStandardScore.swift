@@ -55,6 +55,15 @@ public enum ConstitutionStandardScore {
               rebuilt.results == record.results else { return nil }
         return rebuilt
     }
+    /// Preserve old records without presenting their answers as a newly audited questionnaire.
+    public static func partition(_ records: [Record], through now: Date) -> (verified: [Record], unverified: [Record]) {
+        var valid: [Record] = [], old: [Record] = []
+        for record in records {
+            if let rebuilt = verified(record, through: now) { valid.append(rebuilt) }
+            else { old.append(record) }
+        }
+        return (valid, old)
+    }
     public static func latestVerified(_ records: [Record], through now: Date) -> Record? {
         records.compactMap { verified($0, through: now) }.max {
             $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date < $1.date

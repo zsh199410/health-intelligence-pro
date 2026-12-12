@@ -72,6 +72,12 @@ Evidence digests (local documentary rendering; not a redistributed standard):
 - Viewer p14: 6cd2bc599b9df9ce072679905dd6d01f20c84402e2548f0ba36a3be9dbd2a0b2
 
 General lifestyle education is explicitly separate from the scoring standard.
+The public WHO 2020 physical activity/sedentary guidance page
+https://www.who.int/publications/i/item/9789240015128 and Chinese Nutrition Society
+https://dg.cnsoc.org/ were directly checked and linked for general lifestyle
+principles. They are not cited as evidence of constitution-specific treatment.
+Loading and post-save history share the same tested verified/unverified
+partition; old records cannot re-enter the valid-result UI after saving.
 No herbal treatment, prescription, disease probability or PPG-derived
 constitution is produced. No single dominant constitution is forced.
 

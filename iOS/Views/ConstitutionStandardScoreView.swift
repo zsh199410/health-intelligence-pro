@@ -142,17 +142,20 @@ struct ConstitutionStandardScoreView: View {
         do {
             var current = try PulseConstitutionScoreStore.read()
             current.removeAll { $0.id == record.id }; current.append(record)
-            try PulseConstitutionScoreStore.write(current); records = current
+            try PulseConstitutionScoreStore.write(current); updateHistory(current)
             try PulseConstitutionScoreStore.removeDraft()
             message = "已保存至本地，可在身体报告中关联。"; onSaved?(record)
         } catch { message = "保存未完成，原档案未覆盖。" }
+    }
+    private func updateHistory(_ all: [C.Record]) {
+        let groups = C.partition(all, through: Date())
+        records = groups.verified; legacyRecords = groups.unverified
     }
     private func load() {
         guard !loaded else { return }
         do {
             let all = try PulseConstitutionScoreStore.read()
-            records = all.compactMap { C.verified($0, through: Date()) }
-            legacyRecords = all.filter { C.verified($0, through: Date()) == nil }
+            updateHistory(all)
             if let saved = try PulseConstitutionScoreStore.readDraft() { draft = saved; message = "已恢复本机草稿。" }
             canPersist = true
         } catch { message = "历史或草稿读取失败，原文件未覆盖；可明确选择重新开始。" }

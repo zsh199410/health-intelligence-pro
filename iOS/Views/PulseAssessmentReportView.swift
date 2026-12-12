@@ -241,6 +241,7 @@ struct PulseAssessmentReportView: View {
         if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
         if let constitution {
             lines.append("体质特点与日常观察建议（一般健康教育）")
+            lines.append("一般生活方式参考：WHO 身体活动与久坐指南 https://www.who.int/publications/i/item/9789240015128 ；中国营养学会膳食指南 https://dg.cnsoc.org/ 。不等于体质特异性治疗证据。")
             for item in ConstitutionGuidance.confirmed(constitution) + ConstitutionGuidance.tendencies(constitution) {
                 let detail = ConstitutionGuidance.content(item.table)
                 lines += [item.table.label + " · " + item.outcome.rawValue, detail.characteristics, detail.daily, detail.observe]
