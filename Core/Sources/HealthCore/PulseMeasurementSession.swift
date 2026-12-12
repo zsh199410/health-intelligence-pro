@@ -191,6 +191,36 @@ public struct PulseMeasurementSession: Codable, Equatable, Sendable {
         phase = .cancelled
     }
 
+    /// Replay-independent bounds for an archived summary. The old flow does
+    /// not store every transition timestamp, so never infer missing transitions.
+    var isValidArchivedSummary: Bool {
+        guard phase == .summary, opticalStatus == .synchronized,
+              createdAt.timeIntervalSinceReferenceDate.isFinite,
+              phaseStartedAt.timeIntervalSinceReferenceDate.isFinite,
+              let optical, optical.hasValidMetadata,
+              createdAt <= optical.start, optical.end <= phaseStartedAt,
+              Set(baseline.keys) == Set(Metric.allCases) else { return false }
+        for reading in baseline.values {
+            switch reading.status {
+            case .synchronized:
+                guard let sample = reading.sample,
+                      sample.matches(since: createdAt, now: optical.start) else { return false }
+            case .skipped:
+                guard reading.sample == nil else { return false }
+            default: return false
+            }
+        }
+        switch ecg.status {
+        case .synchronized:
+            guard let sample = ecg.sample,
+                  sample.matches(since: optical.end, now: phaseStartedAt) else { return false }
+        case .skipped:
+            guard ecg.sample == nil else { return false }
+        default: return false
+        }
+        return true
+    }
+
     /// Sequential readings are not simultaneous or beat-to-beat synchronized.
     public var hasCompleteComparison: Bool {
         phase == .summary && optical != nil && ecg.status == .synchronized &&

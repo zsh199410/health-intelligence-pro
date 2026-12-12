@@ -61,6 +61,45 @@ public struct PulseArchive: Codable, Equatable, Sendable {
     // Optional for backwards-compatible decoding of existing v1 files.
     private var precisionSeries: [PulsePrecisionSeries]?
     public init() { schemaVersion = 1; entries = []; precisionSeries = nil }
+    /// Validate decoded archives before any view or writer can use their data.
+    /// Preserve valid legacy entries without trace, hand or a complete session.
+    public var isValid: Bool {
+        guard schemaVersion == 1, Set(entries.map(\.id)).count == entries.count,
+              entries.allSatisfy({ $0.optical.hasValidMetadata }) else { return false }
+        for entry in entries {
+            // Full acquisition identity must be unambiguous.
+            guard entries.filter({ $0.optical == entry.optical }).count == 1 else { return false }
+            if let wave = entry.waveform {
+                guard WaveformSummary(frameCount: wave.frameCount, duration: wave.duration,
+                                      minimum: wave.minimum, maximum: wave.maximum) != nil else { return false }
+            }
+            if let trace = entry.trace {
+                guard Trace(channel: trace.channel, points: trace.points) != nil,
+                      trace.channel == entry.optical.channel else { return false }
+            }
+            if let features = entry.signalFeatures {
+                guard PulseSignalFeatures(intervalsSeconds: features.intervalsSeconds) != nil,
+                      features.coverage(of: entry.optical.end.timeIntervalSince(entry.optical.start)) != nil else { return false }
+            }
+            if let session = entry.session {
+                guard session.phase == .summary, session.optical == entry.optical,
+                      session.opticalStatus == .synchronized,
+                      session.isValidArchivedSummary else { return false }
+            } else if entry.ecgClassification != nil { return false }
+            if entry.ecgClassification != nil, entry.session?.ecg.status != .synchronized { return false }
+        }
+        let groups = precisionSeries ?? []
+        guard Set(groups.map(\.id)).count == groups.count else { return false }
+        for group in groups {
+            var replay = PulsePrecisionSeries(id: group.id)
+            for round in group.rounds {
+                guard entries.contains(where: { $0.optical == round }),
+                      replay.append(round) == .accepted else { return false }
+            }
+            guard replay.isComplete, replay == group else { return false }
+        }
+        return true
+    }
     public var completedPrecisionSeries: [PulsePrecisionSeries] {
         (precisionSeries ?? []).sorted { ($0.rounds.last?.end ?? .distantPast) > ($1.rounds.last?.end ?? .distantPast) }
     }
@@ -101,6 +140,10 @@ public struct PulseArchive: Codable, Equatable, Sendable {
 
     @discardableResult public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?, trace: Trace? = nil, signalFeatures: PulseSignalFeatures? = nil) -> Bool {
         guard optical.hasValidMetadata else { return false }
+        if let waveform {
+            guard WaveformSummary(frameCount: waveform.frameCount, duration: waveform.duration,
+                                  minimum: waveform.minimum, maximum: waveform.maximum) != nil else { return false }
+        }
         if let trace {
             guard Trace(channel: trace.channel, points: trace.points) != nil,
                   trace.channel == optical.channel else { return false }
@@ -119,7 +162,7 @@ public struct PulseArchive: Codable, Equatable, Sendable {
         return true
     }
     @discardableResult public mutating func attachSession(_ session: PulseMeasurementSession, ecgClassification: String?) -> Bool {
-        guard session.phase == .summary, let optical = session.optical else { return false }
+        guard session.isValidArchivedSummary, let optical = session.optical else { return false }
         guard upsertCapture(optical, waveform: nil) else { return false }
         guard let index = entries.firstIndex(where: { $0.optical == optical }) else { return false }
         entries[index].session = session

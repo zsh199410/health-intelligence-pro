@@ -357,11 +357,12 @@ struct PPGCaptureView: View {
         guard let window = state.acquisitionWindow, let peaks = state.peakCount,
               let cv = state.intervalCV, let channel = state.channel,
               let coverage = state.diagnostics?.contactFraction else {
-            if precision { seriesNotice = "本轮时间或质量字段缺失，不能计入三轮。"; return }
-            var raw = UserDefaults.standard.array(forKey: "pulseRecords") as? [[Double]] ?? []
-            raw.append([Date().timeIntervalSince1970, estimate.beatsPerMinute])
-            UserDefaults.standard.set(Array(raw.suffix(200)), forKey: "pulseRecords")
-            archiveStatus = "时间或质量字段缺失，仅保存旧版简要脉率。"
+            archiveStatus = "本次采集时间或质量字段缺失，未保存。请重新测量。"
+            if precision { seriesNotice = "本轮未计入三轮，休息后请重测。" }
+            // Never use the save timestamp as a substitute for acquisition time.
+            let rejected = PulseAssessment(precision: precision, outcome: .rejected, rounds: [],
+                date: Date(), reason: "缺少真实采集时间或质量字段，本次无法形成完整记录。")
+            lastAssessment = rejected
             return
         }
         let optical = PulseMeasurementSession.Optical(rate: estimate.beatsPerMinute,

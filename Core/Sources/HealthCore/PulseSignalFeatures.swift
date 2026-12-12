@@ -9,6 +9,16 @@ public struct PulseSignalFeatures: Codable, Equatable, Sendable {
               intervalsSeconds.allSatisfy({ $0.isFinite && (0.33...1.5).contains($0) }) else { return nil }
         self.intervalsSeconds = intervalsSeconds
     }
+    private enum CodingKeys: String, CodingKey { case intervalsSeconds }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let intervals = try values.decode([Double].self, forKey: .intervalsSeconds)
+        guard let validated = Self(intervalsSeconds: intervals) else {
+            throw DecodingError.dataCorruptedError(forKey: .intervalsSeconds, in: values,
+                debugDescription: "Invalid accepted optical interval sequence")
+        }
+        self = validated
+    }
     public var medianMilliseconds: Double {
         let sorted = intervalsSeconds.sorted(), mid = sorted.count / 2
         return 1000 * (sorted.count % 2 == 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid])
