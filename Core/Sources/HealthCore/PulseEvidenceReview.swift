@@ -42,7 +42,7 @@ public enum PulseEvidenceReview {
         }
         if let comparison = PulseHistoryComparison.compare(assessment, entries: history), let first = assessment.rounds.first {
             output.append(.init(id: "optical-history", title: "与近期同手同通道记录相比",
-                detail: "此前 \(comparison.days) 个独立日的日中位数再取中位数为 \(format(comparison.medianRate)) 次/分，本次相差 \(format(comparison.difference)) 次/分。历史范围 \(comparison.first.formatted()) – \(comparison.last.formatted())。",
+                detail: "此前 \(comparison.days) 个独立日的日中位数再取中位数为 \(format(comparison.medianRate)) 次/分，本次相差 \(format(comparison.difference)) 次/分。历史范围 \(dateText(comparison.first)) – \(dateText(comparison.last))。",
                 source: .optical, start: first.start, end: assessment.date, evidenceIDs: comparison.priorIDs,
                 boundary: "仅比较过去30天、相同时长±2秒、同手同通道且不重叠记录；旧档没有机型、曝光或姿势证据，差值不说明改善或恶化。"))
         }
@@ -87,7 +87,7 @@ public enum PulseEvidenceReview {
                    let rebuilt = PulseTraditionalRecord.Palpation(id: p.id, date: p.date, observer: p.observer, sites: p.sites), rebuilt == p,
                    p.sites.values.allSatisfy({ PulseTraditionalRecord.Observation(felt: $0.felt, terms: $0.terms, note: $0.note) == $0 }) {
                     linked.append(id)
-                    detail.append("人工切诊 \(p.sites.count)/18 位，来源：\(p.observer.rawValue)；\(p.date.formatted())。")
+                    detail.append("人工切诊 \(p.sites.count)/18 位，来源：\(p.observer.rawValue)；\(dateText(p.date))。")
                 } else { detail.append("关联切诊缺失或无效，不补入其他记录。") }
             }
             if let id = record.constitutionRecordID {
@@ -101,11 +101,12 @@ public enum PulseEvidenceReview {
         }
         return output
     }
+    private static func dateText(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
     private static func format(_ value: Double) -> String { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value) }
     public static func textLines(_ findings: [Finding]) -> [String] {
         var lines: [String] = []
         for finding in findings {
-            let source = "来源：\(finding.source.rawValue) · \(finding.start.formatted()) – \(finding.end.formatted())"
+            let source = "来源：\(finding.source.rawValue) · \(dateText(finding.start)) – \(dateText(finding.end))"
             let ids = finding.evidenceIDs.map { $0.uuidString }.joined(separator: "、")
             lines += [finding.title, finding.detail, source, "证据ID：" + ids, finding.boundary]
         }
