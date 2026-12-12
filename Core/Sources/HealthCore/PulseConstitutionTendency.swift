@@ -226,7 +226,8 @@ public enum PulseConstitutionTendency {
 
         // 特禀质 depends on allergy history, which no sensor here measures:
         // keep it capped and say so instead of inventing a signal.
-        acc["特禀质"]?.score = min(acc["特禀质"]?.score ?? 8, 25)
+        let teBingScore = acc["特禀质"]?.score ?? 8
+        acc["特禀质"]?.score = min(teBingScore, 25)
         acc["特禀质"]?.reasons = ["需过敏史资料，传感器无法推测"]
 
         let scores = acc.map { name, value in
