@@ -32,6 +32,7 @@ struct PulseScreen<Content: View>: View {
 }
 struct ConstitutionResultCard: View {
     let record: ConstitutionStandardScore.Record
+    @State private var selectedType: String?
     @ScaledMetric(relativeTo: .body) private var chartHeight = 310.0
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -47,10 +48,21 @@ struct ConstitutionResultCard: View {
                     .accessibilityLabel(row.table.label)
                     .accessibilityValue("\(row.score.formatted(.number.precision(.fractionLength(1)))) 分，\(row.outcome.rawValue)")
             }
+            .chartYSelection(value: $selectedType)
             .chartXScale(domain: 0...100)
             .chartXAxisLabel("转化分 / 100")
             .frame(height: min(chartHeight, 600))
             .accessibilityLabel("九类体质转化分，完整数值与判定见下方")
+            Picker("查看体质解释", selection: $selectedType) {
+                Text("请选择").tag(nil as String?)
+                ForEach(record.results) { row in Text(row.table.label).tag(Optional(row.table.label)) }
+            }
+            if let row = record.results.first(where: { $0.table.label == selectedType }) {
+                let content = ConstitutionGuidance.content(row.table)
+                Text(row.table.label + "：" + row.score.formatted(.number.precision(.fractionLength(1))) + " 分 · " + row.outcome.rawValue).font(.headline)
+                Text(content.characteristics).font(.subheadline)
+                Text("条目解释不代表您符合此体质，判定以实际分数和标准条件为准。").font(.caption).foregroundStyle(.secondary)
+            }
             DisclosureGroup("九类分数与判定依据") {
                 ForEach(record.results) { row in
                     LabeledContent(row.table.label, value: "\(row.score.formatted(.number.precision(.fractionLength(1)))) · \(row.outcome.rawValue)")

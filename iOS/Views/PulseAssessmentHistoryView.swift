@@ -14,6 +14,10 @@ struct PulseAssessmentHistoryView: View {
     }
     var body: some View {
         List {
+            Section {
+                NavigationLink("比较两份已保存报告") { PulseSnapshotComparisonView(records: records) }
+                    .accessibilityIdentifier("pulse-report-compare")
+            }
             if let error { Text(error).foregroundStyle(.secondary) }
             if records.isEmpty && error == nil {
                 ContentUnavailableView("暂无已保存的身体报告", systemImage: "doc.text",

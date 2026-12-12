@@ -21,6 +21,10 @@ struct PulseAssessmentReportView: View {
     @State private var evidenceMessage: String?
     @State private var traditional: [PulseTraditionalRecord.FourExam] = []
     @State private var traditionalMessage: String?
+    @State private var archiveHistory: [PulseArchive.Entry] = []
+    @State private var constitutionHistory: [ConstitutionStandardScore.Record] = []
+    @State private var palpationHistory: [PulseTraditionalRecord.Palpation] = []
+    @State private var evidenceReviewDate = Date()
     @State private var message: String?
     @State private var store = HKHealthStore()
 
@@ -28,6 +32,7 @@ struct PulseAssessmentReportView: View {
         let value: String
         let detail: String
         var available = true
+        var observation: PulseEvidenceReview.HealthObservation?
     }
     private struct Metric {
         let name: String
@@ -87,6 +92,23 @@ struct PulseAssessmentReportView: View {
                     Button("授权或重新读取健康记录") { Task { await refresh(authorize:true) } }.disabled(loading)
                     Text("所有独立读数保留实际时间与来源。时间重叠不代表逐搏同步，不等待手表产生新样本。").font(.footnote)
                 }
+                PulsePanel("证据关联解读", symbol: "point.3.connected.trianglepath.dotted") {
+                    Text("各来源独立判断：本次实测、问卷、人工观察与专业转录不会互相替代。").font(.subheadline)
+                    if findings.isEmpty {
+                        Text(input.rounds.isEmpty ? "本次未形成有效光学证据；可继续查看独立健康记录与问卷。" : "正在核对本次档案及来源。")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(findings) { finding in
+                        DisclosureGroup(finding.title) {
+                            Text(finding.detail).textSelection(.enabled)
+                            Text(finding.source.rawValue + " · " + finding.start.formatted() + " – " + finding.end.formatted()).font(.caption)
+                            Text(finding.boundary).font(.footnote).foregroundStyle(.secondary)
+                            Text("证据ID：" + finding.evidenceIDs.map(\.uuidString).joined(separator: "、")).font(.caption2).textSelection(.enabled)
+                        }
+                    }
+                    Text("历史脉率比较需至少3个独立日、同手同通道及相近时长；不足则不生成差值。传统脏腑理论仅为知识来源，不是本次身体检测结果。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 PulsePanel("中医体质辨识", symbol: "heart.text.square") {
                     if let constitution {
                         ConstitutionResultCard(record: constitution)
@@ -107,7 +129,7 @@ struct PulseAssessmentReportView: View {
                         PulseWaveformComparisonView(entries: evidence.compactMap { item in
                             guard let id = item.recordID else { return nil }
                             return PulseArchive.Entry(id: id, optical: item.round, waveform: item.waveform, trace: item.trace, signalFeatures: item.features)
-                        })
+                        }, expectedRecordCount: input.rounds.count)
                     }
                 }
                 PulsePanel("本次脉搏深度分析", symbol: "heart.text.square") {
@@ -207,6 +229,12 @@ struct PulseAssessmentReportView: View {
             }
         }
     }
+    private var findings: [PulseEvidenceReview.Finding] {
+        PulseEvidenceReview.findings(assessment: input, evidence: evidence, history: archiveHistory,
+            constitution: constitution, constitutionHistory: constitutionHistory,
+            health: rows.values.compactMap(\.observation).sorted { $0.name < $1.name }, fourExam: traditional,
+            palpations: palpationHistory, through: evidenceReviewDate)
+    }
     private var summary: [String] {
         var lines = [input.rate != nil ? "本次已获得实验光学脉率。" : "本次无有效合并脉率；历史健康记录不替代本次结果。"]
         if let baseline {
@@ -247,12 +275,21 @@ struct PulseAssessmentReportView: View {
                 lines += [item.table.label + " · " + item.outcome.rawValue, detail.characteristics, detail.daily, detail.observe]
             }
         }
+        lines += ["证据关联解读"] + PulseEvidenceReview.textLines(findings)
         lines.append("本次脉搏深度分析")
         if evidence.isEmpty { lines.append("无可用本次波形或间期明细。") }
         if let evidenceMessage { lines.append(evidenceMessage) }
         for (index, item) in evidence.enumerated() {
             lines.append("第 \(index + 1) 轮")
             lines += item.textLines
+        }
+        if input.rounds.count > 1 {
+            let entries = evidence.compactMap { item -> PulseArchive.Entry? in
+                guard let id = item.recordID else { return nil }
+                return PulseArchive.Entry(id: id, optical: item.round, waveform: item.waveform, trace: item.trace, signalFeatures: item.features)
+            }
+            if entries.count == input.rounds.count { lines += PulseWaveformRepeatability.textLines(PulseWaveformRepeatability.analyze(entries)) }
+            else { lines.append("跨轮形态比较不可用：本次原始档案缺失，不挑选成功轮次。") }
         }
         lines.append("上述为光学有效分析段，不等同于临床 HRV 或传统脉象。")
         for (_,keys) in groups {
@@ -270,15 +307,19 @@ struct PulseAssessmentReportView: View {
     }
     @MainActor private func loadEvidence() {
         do {
-            evidence = PulseAssessmentEvidence.match(input, entries: try PulseLocalArchive.load().entries)
+            archiveHistory = try PulseLocalArchive.load().entries
+            evidence = PulseAssessmentEvidence.match(input, entries: archiveHistory)
             evidenceMessage = nil
         } catch {
+            archiveHistory = []
             evidence = PulseAssessmentEvidence.match(input, entries: [])
             evidenceMessage = "原始档案读取失败，不替换为历史记录。"
         }
     }
     @MainActor private func loadTraditional() {
         let ids = Set(evidence.compactMap(\.recordID))
+        do { palpationHistory = try PulseTraditionalStore.read("palpation-v1.json", as: PulseTraditionalRecord.Palpation.self) }
+        catch { palpationHistory = [] }
         do {
             traditional = try PulseTraditionalStore.read("four-exam-v1.json", as: PulseTraditionalRecord.FourExam.self)
                 .filter { item in item.date.timeIntervalSince1970.isFinite && item.date <= Date() && item.opticalRecordID.map(ids.contains) == true }
@@ -291,6 +332,8 @@ struct PulseAssessmentReportView: View {
     @MainActor private func loadConstitution() {
         do {
             let records = try PulseConstitutionScoreStore.read()
+            constitutionHistory = records
+            evidenceReviewDate = Date()
             constitution = ConstitutionStandardScore.latestVerified(records, through: Date())
             constitutionMessage = records.isEmpty || constitution != nil ? nil : "历史问卷未通过版本或计分核验，请重新辨识。"
         } catch {
@@ -299,8 +342,11 @@ struct PulseAssessmentReportView: View {
         constitutionLoaded = true
     }
     @MainActor private func saveSnapshot() {
-        guard !loading, refreshFinished, savedSnapshot == nil,
-              let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText, traces: evidence.count == input.rounds.count ? evidence.map(\.trace) : nil, constitution: constitution) else { return }
+        guard !loading, refreshFinished, savedSnapshot == nil else { return }
+        guard let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText, traces: evidence.count == input.rounds.count ? evidence.map(\.trace) : nil, constitution: constitution) else {
+            saveMessage = "报告内容过长或来源校验未完成，未保存不完整副本；原档案不变。"
+            return
+        }
         do { try PulseAssessmentSnapshotStore.save(value); savedSnapshot = value; saveMessage = "本次报告已保存至本地历史。" }
         catch { saveMessage = "报告保存失败，原档案未覆盖。" }
     }
@@ -309,10 +355,15 @@ struct PulseAssessmentReportView: View {
         let parts = [s.sourceRevision.source.name,s.device?.name,s.device?.hardwareVersion].compactMap { $0 }
         return parts.joined(separator:" · ") + (s.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true ? " · 手动录入" : "")
     }
-    private func row(_ value: String, start: Date, end: Date, source: String, hours: Double, overlap: Bool = false) -> Row? {
+    private func row(_ value: String, start: Date, end: Date, source: String, hours: Double, overlap: Bool = false, sample: HKSample? = nil, name: String = "") -> Row? {
         let relation = input.relation(start:start,end:end,recentHours:hours,allowOverlap:overlap)
         guard relation != .invalid else { return nil }
-        return Row(value:value,detail:relation.rawValue + " · " + source + " · " + start.formatted() + " – " + end.formatted())
+        let observation = sample.map { item in
+            let isWatch = item.device?.name?.localizedCaseInsensitiveContains("watch") == true && item.device?.manufacturer == "Apple Inc." && item.metadata?[HKMetadataKeyWasUserEntered] as? Bool != true
+            return PulseEvidenceReview.HealthObservation(id: item.uuid, name: name, value: value,
+                source: isWatch ? .watch : .healthKit, sourceLabel: source, start: start, end: end)
+        }
+        return Row(value:value,detail:relation.rawValue + " · " + source + " · " + start.formatted() + " – " + end.formatted(), observation: observation)
     }
     @MainActor private func refresh(authorize: Bool) async {
         guard !loading else { return }
@@ -362,7 +413,7 @@ struct PulseAssessmentReportView: View {
                 guard let s = chosen else { continue }
                 let value = s.quantity.doubleValue(for:m.unit)*m.scale
                 guard value.isFinite, value > 0, m.suffix != "%" || value <= 100 else { continue }
-                next[m.name] = row(format(value)+" "+m.suffix,start:s.startDate,end:s.endDate,source:label(s),hours:m.hours,overlap:m.overlap)
+                next[m.name] = row(format(value)+" "+m.suffix,start:s.startDate,end:s.endDate,source:label(s),hours:m.hours,overlap:m.overlap,sample:s,name:m.name)
                 if m.id == .restingHeartRate, samples.count <= 200,
                    input.date.timeIntervalSince(s.endDate) <= m.hours*3600,
                    let device = s.device?.localIdentifier, !device.isEmpty,
@@ -389,7 +440,7 @@ struct PulseAssessmentReportView: View {
                    let d = c.objects(for:dia).first as? HKQuantitySample {
                     let a = s.quantity.doubleValue(for:.millimeterOfMercury()), b = d.quantity.doubleValue(for:.millimeterOfMercury())
                     if a.isFinite,b.isFinite,a>0,b>0 {
-                        next["血压"] = row(format(a)+"/"+format(b)+" mmHg",start:c.startDate,end:c.endDate,source:label(c)+" · 同一血压记录",hours:24)
+                        next["血压"] = row(format(a)+"/"+format(b)+" mmHg",start:c.startDate,end:c.endDate,source:label(c)+" · 同一血压记录",hours:24,sample:c,name:"血压")
                     }
                 }
             } catch { next["血压"] = failed }
@@ -398,7 +449,7 @@ struct PulseAssessmentReportView: View {
             let samples = try await query(HKObjectType.electrocardiogramType(),predicate:predicate,limit:1)
             if let e = samples.first as? HKElectrocardiogram, let q = e.averageHeartRate {
                 let rate = q.doubleValue(for:HKUnit.count().unitDivided(by:.minute()))
-                if rate.isFinite,rate>0 { next["ECG 平均心率"] = row(format(rate)+" 次/分",start:e.startDate,end:e.endDate,source:label(e),hours:24,overlap:true) }
+                if rate.isFinite,rate>0 { next["ECG 平均心率"] = row(format(rate)+" 次/分",start:e.startDate,end:e.endDate,source:label(e),hours:24,overlap:true,sample:e,name:"ECG 平均心率") }
             }
         } catch { next["ECG 平均心率"] = failed }
         do {

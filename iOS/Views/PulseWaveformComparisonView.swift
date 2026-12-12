@@ -4,7 +4,19 @@ import HealthCore
 
 struct PulseWaveformComparisonView: View {
     let entries: [PulseArchive.Entry]
+    var expectedRecordCount: Int? = nil
+    private var missingCount: Int { max(expectedRecordCount ?? entries.count, entries.count) - records.count }
+    private var comparisonLines: [String] {
+        if let expectedRecordCount, expectedRecordCount != entries.count { return ["跨轮形态比较不可用：缺少本次轮次，不以剩余成功轮次计算一致性。"] }
+        return PulseWaveformRepeatability.textLines(PulseWaveformRepeatability.analyze(entries))
+    }
     @State private var phase = false
+    @State private var single = false
+    @State private var selectedID: UUID?
+    private var shownRecords: [PulseWaveformComparison.Record] {
+        guard single else { return records }
+        return [records.first { $0.id == selectedID } ?? records.first].compactMap { $0 }
+    }
     private var records: [PulseWaveformComparison.Record] { PulseWaveformComparison.records(entries) }
     private func label(_ record: PulseWaveformComparison.Record) -> String {
         let index = records.firstIndex(where: { $0.id == record.id }) ?? 0
@@ -12,6 +24,13 @@ struct PulseWaveformComparisonView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Toggle("逐条查看原始记录", isOn: $single)
+            if single {
+                Picker("记录轮次", selection: $selectedID) {
+                    Text("首条记录").tag(nil as UUID?)
+                    ForEach(records) { record in Text(label(record)).tag(Optional(record.id)) }
+                }
+            }
             Picker("对照坐标", selection: $phase) {
                 Text("原始时间").tag(false)
                 Text("周期形态").tag(true)
@@ -32,8 +51,8 @@ struct PulseWaveformComparisonView: View {
                 .frame(height: 220)
                 .accessibilityLabel("多条真实原始波形叠加，断点分段，采集时间见下方")
             }
-            if records.count != entries.count {
-                Label("\(entries.count - records.count) 条记录缺少可验证的完整波形，未叠加。", systemImage: "info.circle")
+            if missingCount > 0 {
+                Label("\(missingCount) 条记录缺少可验证的完整波形，未叠加。", systemImage: "info.circle")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             ForEach(records) { record in
@@ -45,6 +64,11 @@ struct PulseWaveformComparisonView: View {
                 }.accessibilityElement(children: .combine)
             }
             Text(PulseWaveformComparison.note(for: records)).font(.footnote).foregroundStyle(.secondary)
+            DisclosureGroup("几何特征跨记录差异") {
+                ForEach(comparisonLines, id: \.self) { line in
+                    Text(line).font(.footnote)
+                }
+            }
         }
     }
     private struct PlotPoint: Identifiable {
@@ -57,7 +81,7 @@ struct PulseWaveformComparisonView: View {
     }
     private var rawPoints: [PlotPoint] {
         var result: [PlotPoint] = []
-        for record in records {
+        for record in shownRecords {
             let title = label(record)
             for (index, segment) in record.trace.segments.enumerated() {
                 let series = record.id.uuidString + ":" + String(index)
@@ -71,7 +95,7 @@ struct PulseWaveformComparisonView: View {
     }
     private var phasePoints: [PlotPoint] {
         var result: [PlotPoint] = []
-        for record in records {
+        for record in shownRecords {
             let title = label(record)
             for cycle in PulseWaveformComparison.cycles(record).prefix(8) {
                 for point in cycle.points {
@@ -83,12 +107,12 @@ struct PulseWaveformComparisonView: View {
         return result
     }
     @ViewBuilder private var phaseChart: some View {
-        let cycles = records.flatMap { PulseWaveformComparison.cycles($0).prefix(8) }
-        if cycles.isEmpty {
+        let points = phasePoints
+        if points.isEmpty {
             ContentUnavailableView("周期形态不可用", systemImage: "waveform.path",
                 description: Text("需满足首批形态分析的采样、连续性及清晰搏动门槛。原始时间波形仍可查看。"))
         } else {
-            Chart(phasePoints) { point in
+            Chart(points) { point in
                 LineMark(x: .value("周期相位", point.x), y: .value("单位高度", point.y), series: .value("实际搏动", point.series))
                     .foregroundStyle(by: .value("记录", point.label))
             }
