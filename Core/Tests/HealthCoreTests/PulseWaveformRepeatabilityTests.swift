@@ -20,6 +20,9 @@ final class PulseWaveformRepeatabilityTests: XCTestCase {
         XCTAssertEqual(result.riseFractionRange, 0.1, accuracy: 0.02)
         XCTAssertEqual(Set(result.recordIDs), Set(entries.map(\.id)))
         XCTAssertEqual(entries[0].trace?.points.count, 1201)
+        guard case .unavailable = PulseWaveformRepeatability.analyze(entries, expectedRecordCount: 3) else {
+            return XCTFail("A missing third round cannot be hidden by compactMap")
+        }
     }
     func testBadRoundDifferentChannelOverlapAndDuplicateDoNotGetDropped() {
         let a = entry(offset: 0, rise: 0.3)

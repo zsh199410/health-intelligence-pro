@@ -38,5 +38,11 @@ public struct PulseSignalAvailability: Equatable, Sendable {
         items.append(.init(id: "pressure", title: "压力与传统脉位", state: .unavailable, reason: "没有校准压力、寸关尺部位或深度传感器，不输出脉力或脏腑功能。"))
         capabilities = items
     }
-    public var textLines: [String] { capabilities.map { $0.title + " · " + $0.state.rawValue + "：" + $0.reason } }
+    public var textLines: [String] {
+        var lines: [String] = []
+        if let hz = sampleRateHz, let gap = maximumGapMilliseconds {
+            lines.append(String(format: "实际平均采样 %.2f Hz；最大相邻间隔 %.2f ms。平均频率不能掩盖抖动或断点，也不是准确度认证。", locale: Locale(identifier: "en_US_POSIX"), hz, gap))
+        }
+        return lines + capabilities.map { $0.title + " · " + $0.state.rawValue + "：" + $0.reason }
+    }
 }

@@ -18,6 +18,8 @@ final class PulseEvidenceReviewTests: XCTestCase {
         let evidence = PulseAssessmentEvidence(round: optical(), entries: [entry])
         let availability = PulseSignalAvailability(evidence)
         XCTAssertEqual(availability.sampleRateHz, 30)
+        XCTAssertTrue(availability.textLines[0].contains("30.00 Hz"))
+        XCTAssertTrue(availability.textLines[0].contains("33.33 ms"))
         XCTAssertEqual(availability.capabilities.first { $0.id == "rate" }?.state, .available)
         XCTAssertEqual(availability.capabilities.first { $0.id == "raw" }?.state, .available)
         XCTAssertEqual(availability.capabilities.first { $0.id == "geometry" }?.state, .unavailable)

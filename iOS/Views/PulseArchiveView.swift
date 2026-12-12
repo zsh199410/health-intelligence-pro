@@ -27,7 +27,7 @@ struct PulseArchiveView: View {
                             PulseWaveformComparisonView(entries: series.rounds.compactMap { round in
                                 let matches = archive.entries.filter { $0.optical == round }
                                 return matches.count == 1 ? matches.first : nil
-                            })
+                            }, expectedRecordCount: series.rounds.count)
                             Text("仅为实验重复性分析，不代表医学准确度。").font(.footnote)
                             ShareLink(item: series.rounds.enumerated().map { "第 \($0.offset + 1) 轮：\($0.element.rate.formatted(.number.precision(.fractionLength(1)))) 次/分，\($0.element.start.formatted())" }.joined(separator: "\n") + "\n" + "最大差值：\(series.spread?.formatted(.number.precision(.fractionLength(1))) ?? "—")；中位数：\(series.median?.formatted(.number.precision(.fractionLength(1))) ?? "未生成")；仅为实验重复性分析。") {
                                 Label("分享整组记录", systemImage: "square.and.arrow.up")

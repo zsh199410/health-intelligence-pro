@@ -8,7 +8,7 @@ struct PulseWaveformComparisonView: View {
     private var missingCount: Int { max(expectedRecordCount ?? entries.count, entries.count) - records.count }
     private var comparisonLines: [String] {
         if let expectedRecordCount, expectedRecordCount != entries.count { return ["跨轮形态比较不可用：缺少本次轮次，不以剩余成功轮次计算一致性。"] }
-        return PulseWaveformRepeatability.textLines(PulseWaveformRepeatability.analyze(entries))
+        return PulseWaveformRepeatability.textLines(PulseWaveformRepeatability.analyze(entries, expectedRecordCount: expectedRecordCount))
     }
     @State private var phase = false
     @State private var single = false

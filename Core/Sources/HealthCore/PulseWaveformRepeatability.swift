@@ -15,7 +15,10 @@ public enum PulseWaveformRepeatability {
         case available(Summary)
         case unavailable(String)
     }
-    public static func analyze(_ entries: [PulseArchive.Entry]) -> Result {
+    public static func analyze(_ entries: [PulseArchive.Entry], expectedRecordCount: Int? = nil) -> Result {
+        if let expectedRecordCount, expectedRecordCount != entries.count {
+            return .unavailable("整组轮次缺失，不以剩余成功轮次计算一致性。")
+        }
         let records = PulseWaveformComparison.records(entries)
         guard records.count >= 2, records.count == entries.count else { return .unavailable("至少两条唯一且完整的实际波形；不跳过缺失记录来提高一致性。") }
         guard Set(records.map { $0.trace.channel }).count == 1 else { return .unavailable("通道不同，不输出跨通道形态离散度。") }
