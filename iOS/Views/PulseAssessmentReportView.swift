@@ -126,7 +126,7 @@ struct PulseAssessmentReportView: View {
                                 Text(line).font(.subheadline)
                             }
                             if let trace = item.trace {
-                                PulseStoredTraceView(trace: trace)
+                                PulseStoredTraceView(trace: trace, referenceRate: item.round.rate)
                             }
                             if let features = item.features {
                                 PulseSignalFeaturesView(features: features, duration: item.round.end.timeIntervalSince(item.round.start))
@@ -173,7 +173,7 @@ struct PulseAssessmentReportView: View {
                     if let saveMessage { Text(saveMessage).font(.caption).foregroundStyle(.secondary) }
                     Text("保存独立本地副本，可在报告历史中删除。").font(.footnote)
                     ShareLink(item:reportText) { Label("分享本次报告",systemImage:"square.and.arrow.up") }.disabled(loading || !refreshFinished)
-                    if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText).id(reportText) }
+                    if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText, rounds: input.rounds, traces: evidence.map(\.trace)).id(reportText) }
                     Button("中医体质重新辨识") { showingConstitution = true }
                     NavigationLink("四诊专业记录") { PulseFourExaminationView() }
                     NavigationLink("实际健康记录与趋势") { PulseAdditionalHealthView() }
@@ -268,7 +268,7 @@ struct PulseAssessmentReportView: View {
     }
     @MainActor private func saveSnapshot() {
         guard !loading, refreshFinished, savedSnapshot == nil,
-              let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText) else { return }
+              let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText, traces: evidence.count == input.rounds.count ? evidence.map(\.trace) : nil) else { return }
         do { try PulseAssessmentSnapshotStore.save(value); savedSnapshot = value; saveMessage = "本次报告已保存至本地历史。" }
         catch { saveMessage = "报告保存失败，原档案未覆盖。" }
     }

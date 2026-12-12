@@ -20,4 +20,29 @@ final class PulseAssessmentSnapshotTests: XCTestCase {
         archive.remove(snapshot.id)
         XCTAssertTrue(archive.records.isEmpty)
     }
+    func testWaveformSnapshotRoundTripAndLegacyCompatibility() throws {
+        let t = Date(timeIntervalSince1970: 100)
+        let round = PulseMeasurementSession.Optical(rate: 75, start: t, end: t.addingTimeInterval(12),
+            peakCount: 14, coefficientOfVariation: 0.05, channel: "red", coverage: 0.95)
+        let input = try XCTUnwrap(PulseAssessment(precision: false, outcome: .accepted, rounds: [round], date: round.end))
+        let trace = try XCTUnwrap(PulseArchive.Trace(channel: "red", points: [
+            .init(seconds: 0, intensity: 0.7), .init(seconds: 12, intensity: 0.69)]))
+        let snapshot = try XCTUnwrap(PulseAssessmentSnapshot(assessment: input, savedAt: round.end, text: "真实波形", traces: [trace]))
+        let restored = try JSONDecoder().decode(PulseAssessmentSnapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertEqual(restored, snapshot)
+        XCTAssertTrue(restored.isValid)
+        XCTAssertEqual(try XCTUnwrap(try XCTUnwrap(restored.traces).first ?? nil).segments.count, 2)
+        XCTAssertNil(PulseAssessmentSnapshot(assessment: input, savedAt: round.end, text: "错误数量", traces: []))
+        let wrong = try XCTUnwrap(PulseArchive.Trace(channel: "green", points: trace.points))
+        XCTAssertNil(PulseAssessmentSnapshot(assessment: input, savedAt: round.end, text: "错误通道", traces: [wrong]))
+        let short = try XCTUnwrap(PulseArchive.Trace(channel: "red", points: [.init(seconds: 0, intensity: 0.7), .init(seconds: 2, intensity: 0.69)]))
+        XCTAssertNil(PulseAssessmentSnapshot(assessment: input, savedAt: round.end, text: "错误时长", traces: [short]))
+        let legacy = try XCTUnwrap(PulseAssessmentSnapshot(assessment: input, savedAt: round.end, text: "旧版"))
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        json.removeValue(forKey: "traces")
+        let decoded = try JSONDecoder().decode(PulseAssessmentSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(decoded.traces)
+        XCTAssertTrue(decoded.isValid)
+    }
+
 }

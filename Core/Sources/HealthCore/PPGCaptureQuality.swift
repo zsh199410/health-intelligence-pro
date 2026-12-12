@@ -116,6 +116,8 @@ public enum PPGCaptureQuality {
         for (index, frame) in frames.enumerated() {
             guard frame.timestamp.isFinite,
                   (0...1).contains(frame.redLevel),
+                  (0...1).contains(frame.greenLevel),
+                  (0...1).contains(frame.blueLevel),
                   (0...1).contains(frame.clippedFraction) else { return .invalidFrame }
             guard (frame.spatialContrast == nil) == (first.spatialContrast == nil) else { return .invalidFrame }
             if let contrast = frame.spatialContrast {

@@ -54,6 +54,11 @@ public struct PulseAssessmentEvidence: Equatable, Sendable {
                 lines.append("分析段占窗口：\(fmt(coverage*100))%")
             }
         } else { lines.append("有效间期明细不可用，不由脉率倒推。") }
+        if let trace {
+            lines += PulseWaveformMorphology.textLines(PulseWaveformMorphology.analyze(trace, referenceRate: round.rate))
+        } else {
+            lines.append("形态指标不可用：缺少本次完整原始波形。")
+        }
         return lines
     }
 }

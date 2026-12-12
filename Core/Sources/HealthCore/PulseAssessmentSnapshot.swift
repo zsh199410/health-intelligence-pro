@@ -10,10 +10,24 @@ public struct PulseAssessmentSnapshot: Codable, Equatable, Identifiable, Sendabl
     public let rounds: [PulseMeasurementSession.Optical]
     public let reason: String?
     public let rate: Double?
+    /// Optional for v1 compatibility; indices match rounds, nil means not saved.
+    public let traces: [PulseArchive.Trace?]?
     public let text: String
-    public init?(assessment: PulseAssessment, savedAt: Date, text: String) {
+    public init?(assessment: PulseAssessment, savedAt: Date, text: String, traces: [PulseArchive.Trace?]? = nil) {
         guard savedAt.timeIntervalSince1970.isFinite, savedAt >= assessment.date,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 100000 else { return nil }
+        if let traces {
+            guard traces.count == assessment.rounds.count else { return nil }
+            for (round, trace) in zip(assessment.rounds, traces) {
+                if let trace {
+                    guard PulseArchive.Trace(channel: trace.channel, points: trace.points) != nil,
+                          trace.channel == round.channel,
+                          let end = trace.points.last?.seconds,
+                          abs(end - round.end.timeIntervalSince(round.start)) <= 0.01 else { return nil }
+                }
+            }
+        }
+        self.traces = traces
         id = assessment.id; measuredAt = assessment.date; self.savedAt = savedAt
         precision = assessment.precision; outcome = assessment.outcome.rawValue
         rounds = assessment.rounds; reason = assessment.reason; rate = assessment.rate; self.text = text
@@ -21,7 +35,7 @@ public struct PulseAssessmentSnapshot: Codable, Equatable, Identifiable, Sendabl
     public var isValid: Bool {
         guard let outcome = PulseAssessment.Outcome(rawValue: outcome),
               let assessment = PulseAssessment(id: id, precision: precision, outcome: outcome, rounds: rounds, date: measuredAt, reason: reason),
-              let rebuilt = Self(assessment: assessment, savedAt: savedAt, text: text) else { return false }
+              let rebuilt = Self(assessment: assessment, savedAt: savedAt, text: text, traces: traces) else { return false }
         return self == rebuilt
     }
     public var outcomeLabel: String {

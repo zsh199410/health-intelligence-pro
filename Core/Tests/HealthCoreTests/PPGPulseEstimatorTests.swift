@@ -70,4 +70,23 @@ final class PPGPulseEstimatorTests: XCTestCase {
         XCTAssertEqual(diagnosis.channel, "green")
         XCTAssertEqual(try XCTUnwrap(diagnosis.estimate).beatsPerMinute, 75, accuracy: 2)
     }
+    func testConflictingAnalyzableChannelsRejectRatherThanChooseAmplitude() {
+        let input = (0..<360).map { i -> PPGCameraFrame in
+            let t = Double(i) / 30
+            return PPGCameraFrame(timestamp: t, redLevel: 0.7 + 0.02 * cos(2 * .pi * t),
+                clippedFraction: 0, greenLevel: 0.12 + 0.006 * cos(2 * .pi * t / 0.8))
+        }
+        let d = PPGPulseEstimator.diagnose(input)
+        XCTAssertNil(d.estimate)
+        XCTAssertEqual(d.reasonCode, "E-CHANNEL-CONFLICT")
+    }
+    func testAgreeingChannelsRetainExistingRate() throws {
+        let input = (0..<360).map { i -> PPGCameraFrame in
+            let t = Double(i) / 30
+            return PPGCameraFrame(timestamp: t, redLevel: 0.7 + 0.02 * cos(2 * .pi * t / 0.8),
+                clippedFraction: 0, greenLevel: 0.12 + 0.006 * cos(2 * .pi * t / 0.8 + 0.3))
+        }
+        XCTAssertEqual(try XCTUnwrap(PPGPulseEstimator.estimate(input)).beatsPerMinute, 75, accuracy: 2)
+    }
+
 }

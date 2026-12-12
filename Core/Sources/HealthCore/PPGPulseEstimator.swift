@@ -63,7 +63,19 @@ public enum PPGPulseEstimator {
                 frames: frames, samples: samples, swing: swing, channel: channel.name)))
         }
         let ordered = attempts.sorted { $0.swing > $1.swing }
-        if let accepted = ordered.first(where: { $0.diagnosis.estimate != nil }) {
+        let valid = ordered.filter { $0.diagnosis.estimate != nil }
+        // Independently analyzable channels must agree. A large optical swing
+        // alone cannot resolve motion, harmonics or conflicting periodicities.
+        // This is an experimental rejection threshold, not an accuracy claim.
+        if let low = valid.compactMap({ $0.diagnosis.estimate?.beatsPerMinute }).min(),
+           let high = valid.compactMap({ $0.diagnosis.estimate?.beatsPerMinute }).max(),
+           high - low > max(5, 0.10 * low), let best = valid.first {
+            return Diagnosis(estimate: nil, reasonCode: "E-CHANNEL-CONFLICT",
+                             peakCount: best.diagnosis.peakCount,
+                             intervalMedian: best.diagnosis.intervalMedian,
+                             intervalCV: best.diagnosis.intervalCV, channel: best.diagnosis.channel)
+        }
+        if let accepted = valid.first {
             return accepted.diagnosis
         }
         if let best = ordered.max(by: { $0.diagnosis.peakCount < $1.diagnosis.peakCount }) {

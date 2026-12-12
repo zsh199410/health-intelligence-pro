@@ -68,6 +68,10 @@ final class PPGCaptureQualityTests: XCTestCase {
 
     func testRejectsInvalidFrameMetadata() {
         for invalid in [
+            PPGCameraFrame(timestamp: 10, redLevel: 0.5, clippedFraction: 0, greenLevel: .nan),
+            PPGCameraFrame(timestamp: 10, redLevel: 0.5, clippedFraction: 0, blueLevel: .infinity),
+            PPGCameraFrame(timestamp: 10, redLevel: 0.5, clippedFraction: 0, greenLevel: -0.1),
+            PPGCameraFrame(timestamp: 10, redLevel: 0.5, clippedFraction: 0, blueLevel: 1.1),
             PPGCameraFrame(timestamp: .nan, redLevel: 0.5, clippedFraction: 0),
             PPGCameraFrame(timestamp: 10, redLevel: .nan, clippedFraction: 0),
             PPGCameraFrame(timestamp: 10, redLevel: 0.5, clippedFraction: 1.1)

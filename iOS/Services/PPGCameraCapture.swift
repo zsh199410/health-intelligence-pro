@@ -52,6 +52,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
     var busy: Bool { snapshot.stage.isBusy }
 
     private var clockAnchor: (pts: TimeInterval, date: Date)?
+    private var lastFrameReceivedAt: TimeInterval?
     private var startedAt: TimeInterval?
     private var measureStartedAt: TimeInterval?
     private var coveredSince: TimeInterval?
@@ -71,6 +72,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             self.frames.removeAll()
             self.clockAnchor = nil
             self.startedAt = nil
+            self.lastFrameReceivedAt = nil
             self.measureStartedAt = nil
             self.coveredSince = nil
             self.lastCovered = nil
@@ -201,6 +203,13 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             return
         }
         let now = ProcessInfo.processInfo.systemUptime
+        if let failure = PPGCaptureSafety.failure(now: now, started: startedAt, lastFrame: lastFrameReceivedAt) {
+            let message = failure == .illuminationLimit
+                ? "补光已达安全时限，已停止。请移开手指休息后重试。"
+                : "相机未持续提供新画面，已关闭补光，请重新测量。"
+            finish(message, rejectCode: failure.rawValue)
+            return
+        }
         if measureStartedAt == nil {
             if now - startedAt > 60 {
                 finish("长时间未盖严，请调整手指位置后重试。")
@@ -350,7 +359,10 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         }
         let diagnosis = PPGPulseEstimator.diagnose(analysis)
         guard let estimate = diagnosis.estimate else {
-            finish("未提取到足够稳定的脉搏间期，请保持静止后重测。", waveform: analysis,
+            let message = diagnosis.reasonCode == "E-CHANNEL-CONFLICT"
+                ? "颜色通道检出的脉率不一致，请遮光、轻贴并保持静止后重测。"
+                : "未提取到足够稳定的脉搏间期，请保持静止后重测。"
+            finish(message, waveform: analysis,
                    diagnostics: diagnostics, rejectCode: diagnosis.reasonCode,
                    peakCount: diagnosis.peakCount, intervalCV: diagnosis.intervalCV,
                    channel: diagnosis.channel)
@@ -417,6 +429,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         // A red-dominant, illuminated ROI is a contact heuristic, not a
         // validated classifier. Aggregate only channel statistics on-device.
         let contact = sum > count * 40 && Double(sum) > 1.25 * Double(max(green, blue))
+        lastFrameReceivedAt = ProcessInfo.processInfo.systemUptime
         frames.append(PPGCameraFrame(timestamp: timestamp,
                                      redLevel: Double(sum) / Double(255 * count),
                                      clippedFraction: Double(clipped) / Double(count),
