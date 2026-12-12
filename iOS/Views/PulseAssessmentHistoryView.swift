@@ -71,7 +71,7 @@ struct PulseAssessmentSnapshotView: View {
                 LabeledContent("观测时间", value: snapshot.measuredAt.formatted())
                 LabeledContent("保存时间", value: snapshot.savedAt.formatted())
             }
-            if let constitution = snapshot.constitution {
+            if let constitution = snapshot.verifiedConstitution {
                 PulsePanel("保存时的体质问卷", symbol: "leaf") { ConstitutionResultCard(record: constitution) }
             }
             if let traces = snapshot.traces {
@@ -84,15 +84,16 @@ struct PulseAssessmentSnapshotView: View {
                 }
             }
             PulsePanel("原始报告", symbol: "doc.text") {
-                if snapshot.constitution == nil && snapshot.text.contains("GB/T 46939") {
-                    Text("旧快照保留原始文字；没有可核验的新题目版本问卷副本，不将旧体质结论升级为本轮审校结果。")
+                if let notice = snapshot.constitutionHistoryNotice {
+                    Label(notice, systemImage: "exclamationmark.circle")
                         .font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("pulse-history-unverified-constitution")
                 }
                 Text(snapshot.text).textSelection(.enabled)
             }
             PulsePanel("主动分享", symbol: "doc.text") {
-                ShareLink(item: snapshot.text) { Label("分享文字报告", systemImage: "square.and.arrow.up") }
-                PulseAssessmentPDFControls(text: snapshot.text, rounds: snapshot.rounds, traces: snapshot.traces, constitution: snapshot.constitution)
+                ShareLink(item: snapshot.exportText) { Label("分享文字报告", systemImage: "square.and.arrow.up") }
+                PulseAssessmentPDFControls(text: snapshot.exportText, rounds: snapshot.rounds, traces: snapshot.traces, constitution: snapshot.verifiedConstitution)
                 Text("历史快照不重新读取健康数据，不是医学诊断。").font(.footnote)
             }
         }

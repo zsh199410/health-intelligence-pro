@@ -59,4 +59,57 @@ final class PulseAssessmentSnapshotTests: XCTestCase {
         XCTAssertNil(PulseAssessmentSnapshot(assessment: input, savedAt: t, text: "未来问卷", constitution: future))
     }
 
+    func testLegacyEmbeddedQuestionnaireDoesNotBlockHistoryOrBecomeVerified() throws {
+        let date = Date(timeIntervalSince1970: 100)
+        let input = try XCTUnwrap(PulseAssessment(precision: false, outcome: .rejected, rounds: [], date: date))
+        let values = Dictionary(uniqueKeysWithValues: ConstitutionQuestionnaire.questions(applicable: .a6item3).map { ($0.id, 1) })
+        let answers = try XCTUnwrap(ConstitutionQuestionnaire.answers(values, applicable: .a6item3))
+        let survey = try XCTUnwrap(ConstitutionStandardScore.Record(date: date, applicableItem: .a6item3, answers: answers))
+        let snapshot = try XCTUnwrap(PulseAssessmentSnapshot(assessment: input, savedAt: date, text: "历史问卷原文", constitution: survey))
+        var archive = PulseAssessmentSnapshotArchive()
+        XCTAssertTrue(archive.save(snapshot))
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(archive)) as? [String: Any])
+        var records = try XCTUnwrap(json["records"] as? [[String: Any]])
+        var embedded = try XCTUnwrap(records[0]["constitution"] as? [String: Any])
+        embedded.removeValue(forKey: "questionnaireRevision")
+        records[0]["constitution"] = embedded
+        json["records"] = records
+        var restored = try JSONDecoder().decode(PulseAssessmentSnapshotArchive.self, from: JSONSerialization.data(withJSONObject: json))
+        let old = try XCTUnwrap(restored.records.first)
+        XCTAssertTrue(restored.isValid)
+        XCTAssertNil(old.verifiedConstitution)
+        XCTAssertTrue(old.hasUnverifiedConstitution)
+        XCTAssertEqual(old.text, "历史问卷原文")
+        XCTAssertTrue(old.exportText.contains("未按当前题目版本核验"))
+        XCTAssertTrue(old.exportText.hasSuffix(old.text))
+        XCTAssertFalse(PulseAssessmentSnapshotArchive().records.contains(old))
+        var newArchive = PulseAssessmentSnapshotArchive()
+        XCTAssertFalse(newArchive.save(old))
+        let nextInput = try XCTUnwrap(PulseAssessment(precision: false, outcome: .stopped, rounds: [], date: date))
+        let next = try XCTUnwrap(PulseAssessmentSnapshot(assessment: nextInput, savedAt: date, text: "新报告"))
+        XCTAssertTrue(restored.save(next))
+        XCTAssertEqual(restored.records.count, 2)
+        restored.remove(old.id)
+        XCTAssertEqual(restored.records, [next])
+    }
+    func testCurrentRevisionCorruptionStillRejectedAndTextOnlyLegacyWarned() throws {
+        let date = Date(timeIntervalSince1970: 100)
+        let input = try XCTUnwrap(PulseAssessment(precision: false, outcome: .rejected, rounds: [], date: date))
+        let values = Dictionary(uniqueKeysWithValues: ConstitutionQuestionnaire.questions(applicable: .a6item3).map { ($0.id, 1) })
+        let answers = try XCTUnwrap(ConstitutionQuestionnaire.answers(values, applicable: .a6item3))
+        let survey = try XCTUnwrap(ConstitutionStandardScore.Record(date: date, applicableItem: .a6item3, answers: answers))
+        let snapshot = try XCTUnwrap(PulseAssessmentSnapshot(assessment: input, savedAt: date, text: "当前问卷", constitution: survey))
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+        var embedded = try XCTUnwrap(json["constitution"] as? [String: Any])
+        var results = try XCTUnwrap(embedded["results"] as? [[String: Any]])
+        results[0]["score"] = 101
+        embedded["results"] = results
+        json["constitution"] = embedded
+        let invalid = try JSONDecoder().decode(PulseAssessmentSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertFalse(invalid.isValid)
+        let textOnly = try XCTUnwrap(PulseAssessmentSnapshot(assessment: input, savedAt: date, text: "GB/T 46939-2025 旧报告"))
+        XCTAssertTrue(textOnly.isValid)
+        XCTAssertTrue(textOnly.hasUnverifiedConstitution)
+        XCTAssertNotNil(textOnly.constitutionHistoryNotice)
+    }
 }
