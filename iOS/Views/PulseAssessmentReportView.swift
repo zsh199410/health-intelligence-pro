@@ -19,6 +19,8 @@ struct PulseAssessmentReportView: View {
     @State private var constitutionLoaded = false
     @State private var evidence: [PulseAssessmentEvidence] = []
     @State private var evidenceMessage: String?
+    @State private var traditional: [PulseTraditionalRecord.FourExam] = []
+    @State private var traditionalMessage: String?
     @State private var message: String?
     @State private var store = HKHealthStore()
 
@@ -59,8 +61,8 @@ struct PulseAssessmentReportView: View {
     ]
     var body: some View {
         NavigationStack {
-            List {
-                Section {
+            PulseScreen {
+                PulsePanel("本次把脉", symbol: "heart.text.square") {
                     Label("本次身体观测",systemImage:"heart.text.square").font(.headline).foregroundStyle(.teal)
                     if let rate = input.rate {
                         Text(format(rate) + " 次/分").font(.largeTitle.weight(.semibold)).monospacedDigit()
@@ -78,30 +80,16 @@ struct PulseAssessmentReportView: View {
                     Text(input.date.formatted()).font(.caption).foregroundStyle(.secondary)
                     Text("实验初筛通过不代表医学准确性认证，也不代表心律正常。").font(.footnote)
                 }
-                Section("中医体质辨识") {
+                PulsePanel("身体状态摘要 · 本机规则", symbol: "heart.text.square") {
+                    ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
+                    if loading { ProgressView("读取已有健康记录…") }
+                    if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
+                    Button("授权或重新读取健康记录") { Task { await refresh(authorize:true) } }.disabled(loading)
+                    Text("所有独立读数保留实际时间与来源。时间重叠不代表逐搏同步，不等待手表产生新样本。").font(.footnote)
+                }
+                PulsePanel("中医体质辨识", symbol: "heart.text.square") {
                     if let constitution {
-                        let highlighted = ConstitutionStandardScore.highlighted(constitution)
-                        if highlighted.isEmpty {
-                            Text("未达到判定阈值").font(.title2.bold())
-                        } else {
-                            ForEach(highlighted) { item in
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(item.table.label).font(.title2.bold())
-                                    Text("转化分 \(format(item.score)) / 100 · \(item.outcome.rawValue)")
-                                        .font(.headline.monospacedDigit())
-                                    ProgressView(value: item.score, total: 100)
-                                }
-                            }
-                        }
-                        Text("问卷日期：\(constitution.date.formatted())")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Text(constitution.date > input.date ? "本次报告生成后补充的问卷，非光学采集时同步测量。" : "独立历史问卷结果，非本次光学推断。")
-                            .font(.caption).foregroundStyle(.secondary)
-                        DisclosureGroup("查看全部九种体质转化分") {
-                            ForEach(constitution.results) { item in
-                                LabeledContent(item.table.label, value: "\(format(item.score)) 分 · \(item.outcome.rawValue)")
-                            }
-                        }
+                        ConstitutionResultCard(record: constitution)
                         Button("重新辨识体质") { showingConstitution = true }
                     } else {
                         Text(constitutionLoaded ? "尚无有效体质问卷" : "正在读取体质档案…").font(.title3.bold())
@@ -114,7 +102,15 @@ struct PulseAssessmentReportView: View {
                     if let constitutionMessage { Text(constitutionMessage).font(.caption).foregroundStyle(.secondary) }
                     Text("依据 GB/T 46939-2025 问卷计分规则，可有多种体质；不属于光学测量结果或疾病诊断。").font(.footnote).foregroundStyle(.secondary)
                 }
-                Section("本次脉搏深度分析") {
+                if input.rounds.count > 1 {
+                    PulsePanel("多轮真实波形对照", symbol: "heart.text.square") {
+                        PulseWaveformComparisonView(entries: evidence.compactMap { item in
+                            guard let id = item.recordID else { return nil }
+                            return PulseArchive.Entry(id: id, optical: item.round, waveform: item.waveform, trace: item.trace, signalFeatures: item.features)
+                        })
+                    }
+                }
+                PulsePanel("本次脉搏深度分析", symbol: "heart.text.square") {
                     if evidence.isEmpty {
                         Text(input.rounds.isEmpty ? "本次没有有效采集，不显示历史波形或间期。" : "正在读取本次原始档案。")
                             .font(.footnote).foregroundStyle(.secondary)
@@ -122,8 +118,8 @@ struct PulseAssessmentReportView: View {
                     if let evidenceMessage { Text(evidenceMessage).font(.caption).foregroundStyle(.secondary) }
                     ForEach(Array(evidence.enumerated()), id: \.offset) { index, item in
                         DisclosureGroup("第 \(index + 1) 轮 · \(item.round.hand?.rawValue ?? "未标记") · \(format(item.round.rate)) 次/分") {
-                            ForEach(Array(item.textLines.enumerated()), id: \.offset) { _, line in
-                                Text(line).font(.subheadline)
+                            DisclosureGroup("质量、单位与算法依据") {
+                                ForEach(Array(item.textLines.enumerated()), id: \.offset) { _, line in Text(line).font(.subheadline) }
                             }
                             if let trace = item.trace {
                                 PulseStoredTraceView(trace: trace, referenceRate: item.round.rate)
@@ -136,15 +132,8 @@ struct PulseAssessmentReportView: View {
                     Text("波形和间期仅来自本次真实采集的有效分析段；不把光学振幅或短时间间期变异当作中医脉力、脉象或临床 HRV。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Section("身体状态摘要 · 本机规则") {
-                    ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
-                    if loading { ProgressView("读取已有健康记录…") }
-                    if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
-                    Button("授权或重新读取健康记录") { Task { await refresh(authorize:true) } }.disabled(loading)
-                    Text("所有独立读数保留实际时间与来源。时间重叠不代表逐搏同步，不等待手表产生新样本。").font(.footnote)
-                }
                 ForEach(groups,id:\.0) { group in
-                    Section(group.0) {
+                    PulsePanel(group.0, symbol: "heart.text.square") {
                         ForEach(group.1,id:\.self) { key in
                             VStack(alignment:.leading,spacing:5) {
                                 LabeledContent(key,value:rows[key]?.value ?? (loading ? "读取中" : "—"))
@@ -157,12 +146,26 @@ struct PulseAssessmentReportView: View {
                         }
                     }
                 }
-                Section("需要其他资料的身体信息") {
+                PulsePanel("需要其他资料的身体信息", symbol: "heart.text.square") {
                     Text("肝肾功能、血液成分及器官疾病需要实际化验或医学检查。缺少证据时不作正常或异常判断。")
                     Text("中医体质须独立量表评估，脏腑辨证须专业资料；不从光学脉搏自动推断。")
                     Text("突发胸痛、严重呼吸困难、昏厥或卒中征象应立即寻求急救，不等待把脉。").font(.footnote)
                 }
-                Section("报告与专业资料") {
+                PulsePanel("四诊合参 · 明确关联资料", symbol: "list.clipboard") {
+                    if traditional.isEmpty { Text(traditionalMessage ?? "没有与本次光学档案明确关联的四诊资料；不代入其他历史记录。").foregroundStyle(.secondary) }
+                    ForEach(traditional) { record in
+                        DisclosureGroup(record.observer.rawValue + " · " + record.date.formatted()) {
+                            ForEach(PulseTraditionalRecord.Exam.allCases, id: \.self) { exam in
+                                LabeledContent(exam.rawValue, value: record.notes[exam] ?? "未记录")
+                            }
+                            if let conclusion = record.professionalConclusion {
+                                Text("专业人员原文转录（未经App核实）：" + conclusion)
+                            }
+                        }
+                    }
+                    NavigationLink("补充或查看四诊资料") { PulseFourExaminationView() }
+                }
+                PulsePanel("报告与专业资料", symbol: "heart.text.square") {
                     Button { saveSnapshot() } label: {
                         Label(savedSnapshot == nil ? "保存本次报告" : "已保存本次报告", systemImage: "tray.and.arrow.down")
                     }.disabled(loading || !refreshFinished || !constitutionLoaded || savedSnapshot != nil)
@@ -173,13 +176,12 @@ struct PulseAssessmentReportView: View {
                     if let saveMessage { Text(saveMessage).font(.caption).foregroundStyle(.secondary) }
                     Text("保存独立本地副本，可在报告历史中删除。").font(.footnote)
                     ShareLink(item:reportText) { Label("分享本次报告",systemImage:"square.and.arrow.up") }.disabled(loading || !refreshFinished)
-                    if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText, rounds: input.rounds, traces: evidence.map(\.trace)).id(reportText) }
+                    if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText, rounds: input.rounds, traces: evidence.map(\.trace), constitution: constitution).id(reportText) }
                     Button("中医体质重新辨识") { showingConstitution = true }
                     NavigationLink("四诊专业记录") { PulseFourExaminationView() }
                     NavigationLink("实际健康记录与趋势") { PulseAdditionalHealthView() }
                 }
             }
-            .listStyle(.insetGrouped)
             .navigationTitle("身体状态报告")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { dismiss() } } }
@@ -198,6 +200,7 @@ struct PulseAssessmentReportView: View {
             .task {
                 loadConstitution()
                 loadEvidence()
+                loadTraditional()
                 do { savedSnapshot = try PulseAssessmentSnapshotStore.load().records.first { $0.id == input.id } }
                 catch { saveMessage = "历史读取失败，原档案不会被覆盖。" }
                 await refresh(authorize:false)
@@ -214,6 +217,9 @@ struct PulseAssessmentReportView: View {
             let count = groups.flatMap { $0.1 }.filter { rows[$0]?.available != true }.count
             if count > 0 { lines.append("\(count) 项尚无可用读数；缺失不等于正常。") }
         }
+        if input.outcome == .rejected || input.outcome == .stopped { lines.append("下一步：调整覆盖与遮光、休息后重测；本次不使用历史值生成脉率。") }
+        if input.outcome == .inconsistent { lines.append("下一步：保持同手、同姿势和环境，在充分休息后重新完成三轮。") }
+        if constitution == nil { lines.append("体质尚未评估：可完成独立问卷，再与本次实际数据一起阅读。") }
         lines.append("睡眠、活动、疲劳和测量环境都可能影响指标，持续变化需结合实际情况评估。")
         return lines
     }
@@ -233,6 +239,13 @@ struct PulseAssessmentReportView: View {
             lines.append("第 \(i+1) 轮：\(format(round.rate)) 次/分；\(round.hand?.rawValue ?? "未标记")；\(round.start.formatted()) – \(round.end.formatted())；覆盖 \(round.coverage.formatted(.percent.precision(.fractionLength(1))))")
         }
         if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
+        if let constitution {
+            lines.append("体质特点与日常观察建议（一般健康教育）")
+            for item in ConstitutionGuidance.confirmed(constitution) + ConstitutionGuidance.tendencies(constitution) {
+                let detail = ConstitutionGuidance.content(item.table)
+                lines += [item.table.label + " · " + item.outcome.rawValue, detail.characteristics, detail.daily, detail.observe]
+            }
+        }
         lines.append("本次脉搏深度分析")
         if evidence.isEmpty { lines.append("无可用本次波形或间期明细。") }
         if let evidenceMessage { lines.append(evidenceMessage) }
@@ -243,6 +256,13 @@ struct PulseAssessmentReportView: View {
         lines.append("上述为光学有效分析段，不等同于临床 HRV 或传统脉象。")
         for (_,keys) in groups {
             for key in keys { lines.append("\(key)：\(rows[key]?.value ?? "—") · \(rows[key]?.detail ?? "尚无记录")") }
+        }
+        lines.append("四诊合参 · 明确关联资料")
+        if traditional.isEmpty { lines.append(traditionalMessage ?? "没有本次明确关联的四诊资料。") }
+        for record in traditional {
+            lines.append(record.id.uuidString + " · " + record.observer.rawValue + " · " + record.date.formatted())
+            for exam in PulseTraditionalRecord.Exam.allCases { lines.append(exam.rawValue + "：" + (record.notes[exam] ?? "未记录")) }
+            if let conclusion = record.professionalConclusion { lines.append("专业人员原文转录，未经App核实：" + conclusion) }
         }
         lines.append("时段交集非逐搏同步；无数据不代表正常。未评估器官功能，不作疾病或中医辨证诊断。")
         return lines.joined(separator:"\n")
@@ -256,6 +276,17 @@ struct PulseAssessmentReportView: View {
             evidenceMessage = "原始档案读取失败，不替换为历史记录。"
         }
     }
+    @MainActor private func loadTraditional() {
+        let ids = Set(evidence.compactMap(\.recordID))
+        do {
+            traditional = try PulseTraditionalStore.read("four-exam-v1.json", as: PulseTraditionalRecord.FourExam.self)
+                .filter { item in item.date.timeIntervalSince1970.isFinite && item.date <= Date() && item.opticalRecordID.map(ids.contains) == true }
+                .compactMap { item in PulseTraditionalRecord.FourExam(id: item.id, date: item.date, observer: item.observer, notes: item.notes, opticalRecordID: item.opticalRecordID, palpationRecordID: item.palpationRecordID, constitutionRecordID: item.constitutionRecordID, professionalConclusion: item.professionalConclusion) }
+                .sorted { $0.date > $1.date }
+            traditional = Array(traditional.prefix(5))
+            traditionalMessage = nil
+        } catch { traditional = []; traditionalMessage = "本地四诊资料读取失败，原文件未覆盖。" }
+    }
     @MainActor private func loadConstitution() {
         do {
             let records = try PulseConstitutionScoreStore.read()
@@ -268,7 +299,7 @@ struct PulseAssessmentReportView: View {
     }
     @MainActor private func saveSnapshot() {
         guard !loading, refreshFinished, savedSnapshot == nil,
-              let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText, traces: evidence.count == input.rounds.count ? evidence.map(\.trace) : nil) else { return }
+              let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText, traces: evidence.count == input.rounds.count ? evidence.map(\.trace) : nil, constitution: constitution) else { return }
         do { try PulseAssessmentSnapshotStore.save(value); savedSnapshot = value; saveMessage = "本次报告已保存至本地历史。" }
         catch { saveMessage = "报告保存失败，原档案未覆盖。" }
     }

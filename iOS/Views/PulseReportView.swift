@@ -9,8 +9,8 @@ struct PulseReportView: View {
     private var report: PulseReportContent { PulseReportContent(entry: entry) }
 
     var body: some View {
-        List {
-            Section {
+        PulseScreen {
+            PulsePanel("本次实际光学记录", symbol: "heart.fill") {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("光学脉率", systemImage: "heart.fill").foregroundStyle(.red).font(.subheadline.weight(.semibold))
                     Text("\(entry.optical.rate.formatted(.number.precision(.fractionLength(0...1)))) 次/分")
@@ -23,21 +23,21 @@ struct PulseReportView: View {
                 .accessibilityElement(children: .combine)
             }
             if let features = entry.signalFeatures {
-                Section("脉搏信号特征") {
+                PulsePanel("脉搏信号特征", symbol: "doc.text") {
                     PulseSignalFeaturesView(features: features, duration: entry.optical.end.timeIntervalSince(entry.optical.start))
                 }
             }
             if let trace = entry.trace {
-                Section("实际光学波形") { PulseStoredTraceView(trace: trace) }
+                PulsePanel("实际光学波形", symbol: "doc.text") { PulseStoredTraceView(trace: trace, referenceRate: entry.optical.rate) }
             }
             ForEach(Array(report.sections.enumerated()), id: \.offset) { _, section in
-                Section(section.title) {
+                PulsePanel(section.title, symbol: "doc.text") {
                     ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
                         Text(line).textSelection(.enabled)
                     }
                 }
             }
-            Section("导出 · 包含个人健康数据") {
+            PulsePanel("导出 · 包含个人健康数据", symbol: "doc.text") {
                 ShareLink(item: report.text) { Label("分享文本报告", systemImage: "square.and.arrow.up") }
                 if let trace = entry.trace {
                     ShareLink(item: traceCSV(trace)) { Label("分享原始光学采样 CSV 文本", systemImage: "tablecells") }
@@ -51,7 +51,6 @@ struct PulseReportView: View {
                 Text("仅在主动导出时分享，报告不会自动上传。").font(.footnote)
             }
         }
-        .listStyle(.insetGrouped)
         .navigationTitle("综合报告")
     }
 

@@ -38,7 +38,7 @@ jobs:
 
   screenshots:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Inspect Xcode
@@ -101,6 +101,7 @@ jobs:
           python3 Scripts/normalize_screenshots.py screenshots --with-ppg
           echo "== watch manifest (strict JSON, numeric pids, real shots) =="
           python3 Scripts/verify_watch_manifest.py screenshots
+          python3 Scripts/verify_pulse_batch2_screenshots.py screenshots
           echo "== simctl cross-check =="
           if [ -f screenshots/simctl-crosscheck.png ]; then
             python3 Scripts/png_check.py size screenshots/simctl-crosscheck.png 1206 2622 \

@@ -3,38 +3,45 @@ import HealthCore
 
 struct PulseOrganKnowledgeView: View {
     @State private var query = ""
+    @Environment(\.dynamicTypeSize) private var textSize
     var body: some View {
-        List {
-            Section {
-                Label("传统脏腑理论", systemImage: "book").font(.headline)
-                Text("五脏六腑属于中医功能概念体系，与现代医学器官并非逐项等同。手机与手表不能测出脏腑虚实或器官功能。以下是学习与观察指引，不是诊断结果。").font(.footnote)
+        PulseScreen {
+            PulsePanel("传统脏腑理论", symbol: "figure.stand") {
+                HStack(alignment: .center, spacing: 20) {
+                    Image(systemName: "figure.stand").font(.largeTitle).foregroundStyle(.teal).accessibilityHidden(true)
+                    Text("五脏六腑是传统功能概念。示意只帮助查阅，不能等同于现代器官检查。")
+                        .font(.title3.weight(.semibold))
+                }
+                Text("本页没有器官评分或检测结果。手机与手表不能测出脏腑虚实、肝肾功能或脏腑疾病。")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             ForEach(PulseOrganKnowledge.Group.allCases, id: \.self) { group in
-                Section(group.rawValue) {
-                    ForEach(PulseOrganKnowledge.search(query).filter { $0.group == group }) { entry in
-                        NavigationLink {
-                            List {
-                                Section("传统理论") { Text(entry.theory) }
-                                Section("日常自我观察") { Text(entry.observation) }
-                                Section("测量边界") { Text("没有可验证的本脏腑直接测量。不得从指尖脉搏波、HRV、血氧或心电图推断该器官正常或异常。") }
-                            }
-                            .navigationTitle(entry.name)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(entry.name).font(.headline)
-                                Text(entry.theory).font(.subheadline).foregroundStyle(.secondary)
-                            }
+                PulsePanel(group.rawValue, symbol: "book.closed") {
+                    LazyVGrid(columns: textSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 16) {
+                        ForEach(PulseOrganKnowledge.search(query).filter { $0.group == group }) { entry in
+                            NavigationLink {
+                                PulseScreen {
+                                    PulsePanel(entry.name + " · 传统概念", symbol: "book") { Text(entry.theory).font(.title3) }
+                                    PulsePanel("可以记录的实际感受", symbol: "square.and.pencil") { Text(entry.observation) }
+                                    PulsePanel("医学证据边界", symbol: "stethoscope") {
+                                        Text("没有可验证的本脏腑直接测量。不得从指尖脉搏波、HRV、血氧或ECG推断该器官正常或异常。")
+                                        Text("传统理论学习来源：《黄帝内经》藏象、脉要相关论述及现代《中医基础理论》藏象章节；不同医家解释有差异。")
+                                            .font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                }.navigationTitle(entry.name)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text(entry.name).font(.title2.bold())
+                                    Text(entry.theory).font(.caption).foregroundStyle(.secondary)
+                                }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                                    .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                            }.buttonStyle(.plain)
                         }
                     }
                 }
             }
-            Section("参考阅读") {
-                Link("中国中医药报 · 脉诊理论发展", destination: URL(string: "https://www.cntcm.com.cn/m/content/202504/25/c273608.html")!)
-            }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle("五脏六腑")
-        .searchable(text: $query, prompt: "搜索脏腑或传统概念")
+        }.navigationTitle("五脏六腑")
+            .searchable(text: $query, prompt: "搜索脏腑或传统概念")
     }
 }
 

@@ -12,8 +12,9 @@ public struct PulseAssessmentSnapshot: Codable, Equatable, Identifiable, Sendabl
     public let rate: Double?
     /// Optional for v1 compatibility; indices match rounds, nil means not saved.
     public let traces: [PulseArchive.Trace?]?
+    public let constitution: ConstitutionStandardScore.Record?
     public let text: String
-    public init?(assessment: PulseAssessment, savedAt: Date, text: String, traces: [PulseArchive.Trace?]? = nil) {
+    public init?(assessment: PulseAssessment, savedAt: Date, text: String, traces: [PulseArchive.Trace?]? = nil, constitution: ConstitutionStandardScore.Record? = nil) {
         guard savedAt.timeIntervalSince1970.isFinite, savedAt >= assessment.date,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 100000 else { return nil }
         if let traces {
@@ -27,6 +28,10 @@ public struct PulseAssessmentSnapshot: Codable, Equatable, Identifiable, Sendabl
                 }
             }
         }
+        if let constitution {
+            guard ConstitutionStandardScore.verified(constitution, through: savedAt) != nil else { return nil }
+        }
+        self.constitution = constitution
         self.traces = traces
         id = assessment.id; measuredAt = assessment.date; self.savedAt = savedAt
         precision = assessment.precision; outcome = assessment.outcome.rawValue
@@ -35,7 +40,7 @@ public struct PulseAssessmentSnapshot: Codable, Equatable, Identifiable, Sendabl
     public var isValid: Bool {
         guard let outcome = PulseAssessment.Outcome(rawValue: outcome),
               let assessment = PulseAssessment(id: id, precision: precision, outcome: outcome, rounds: rounds, date: measuredAt, reason: reason),
-              let rebuilt = Self(assessment: assessment, savedAt: savedAt, text: text, traces: traces) else { return false }
+              let rebuilt = Self(assessment: assessment, savedAt: savedAt, text: text, traces: traces, constitution: constitution) else { return false }
         return self == rebuilt
     }
     public var outcomeLabel: String {

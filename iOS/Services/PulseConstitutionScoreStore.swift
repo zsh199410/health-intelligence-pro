@@ -16,4 +16,20 @@ enum PulseConstitutionScoreStore {
     static func write(_ entries: [ConstitutionStandardScore.Record]) throws {
         try JSONEncoder().encode(entries).write(to: fileURL(), options: [.atomic, .completeFileProtection])
     }
+    static func readDraft() throws -> ConstitutionQuestionnaire.Draft? {
+        let url = try fileURL().deletingLastPathComponent().appendingPathComponent("draft-v1.json")
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let draft = try JSONDecoder().decode(ConstitutionQuestionnaire.Draft.self, from: Data(contentsOf: url))
+        guard draft.isValid else { throw CocoaError(.fileReadCorruptFile) }
+        return draft
+    }
+    static func writeDraft(_ draft: ConstitutionQuestionnaire.Draft) throws {
+        guard draft.isValid else { throw CocoaError(.fileWriteUnknown) }
+        try JSONEncoder().encode(draft).write(to: fileURL().deletingLastPathComponent().appendingPathComponent("draft-v1.json"), options: [.atomic, .completeFileProtection])
+    }
+    static func removeDraft() throws {
+        let url = try fileURL().deletingLastPathComponent().appendingPathComponent("draft-v1.json")
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+    }
+
 }

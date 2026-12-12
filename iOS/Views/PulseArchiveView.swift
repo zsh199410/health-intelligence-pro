@@ -24,6 +24,10 @@ struct PulseArchiveView: View {
                             LabeledContent("测量手", value: series.rounds.first?.hand?.rawValue ?? "未标记")
                             LabeledContent("最大差值", value: series.spread.map { "\($0.formatted(.number.precision(.fractionLength(1)))) 次/分" } ?? "—")
                             LabeledContent("中位数", value: series.median.map { "\($0.formatted(.number.precision(.fractionLength(1)))) 次/分" } ?? "未通过重复性阈值")
+                            PulseWaveformComparisonView(entries: series.rounds.compactMap { round in
+                                let matches = archive.entries.filter { $0.optical == round }
+                                return matches.count == 1 ? matches.first : nil
+                            })
                             Text("仅为实验重复性分析，不代表医学准确度。").font(.footnote)
                             ShareLink(item: series.rounds.enumerated().map { "第 \($0.offset + 1) 轮：\($0.element.rate.formatted(.number.precision(.fractionLength(1)))) 次/分，\($0.element.start.formatted())" }.joined(separator: "\n") + "\n" + "最大差值：\(series.spread?.formatted(.number.precision(.fractionLength(1))) ?? "—")；中位数：\(series.median?.formatted(.number.precision(.fractionLength(1))) ?? "未生成")；仅为实验重复性分析。") {
                                 Label("分享整组记录", systemImage: "square.and.arrow.up")
@@ -59,52 +63,37 @@ struct PulseArchiveView: View {
                     Text("实际记录点，不插值，不作诊断；尽量对照同一只手。").font(.caption).foregroundStyle(.secondary)
                     .accessibilityLabel("最近有效光学脉率趋势，具体数值见下方记录")
                 }
+                Section("原始波形比较") {
+                    NavigationLink { PulseWaveformLibraryComparisonView(entries: archive.newestFirst) } label: {
+                        Label("选择两次历史波形", systemImage: "square.stack.3d.up")
+                    }
+                }
                 Section("左右手独立对照") {
                     NavigationLink { PulseHandComparisonView(entries: archive.newestFirst) } label: {
                         Label("选择左手与右手记录", systemImage: "arrow.left.arrow.right")
                     }
                 }
-                Section("档案") {
+                Section("档案 · 点开查看完整依据") {
                     ForEach(filtered) { entry in
-                        DisclosureGroup {
-                            LabeledContent("测量手（本人标记）", value: entry.optical.hand?.rawValue ?? "未标记")
-                            LabeledContent("光学脉率", value: "\(entry.optical.rate.formatted(.number.precision(.fractionLength(1)))) 次/分")
-                            LabeledContent("检出峰数", value: "\(entry.optical.peakCount)")
-                            LabeledContent("峰间距变异系数", value: entry.optical.coefficientOfVariation.formatted(.percent.precision(.fractionLength(1))))
-                            LabeledContent("通道", value: entry.optical.channel)
-                            LabeledContent("指尖覆盖", value: entry.optical.coverage.formatted(.percent.precision(.fractionLength(1))))
-                            LabeledContent("实际采集时长", value: "\(entry.optical.end.timeIntervalSince(entry.optical.start).formatted(.number.precision(.fractionLength(1)))) 秒")
-                            if let wave = entry.waveform {
-                                LabeledContent("波形摘要", value: "\(wave.frameCount) 帧 · \(wave.minimum.formatted(.number.precision(.fractionLength(3))))–\(wave.maximum.formatted(.number.precision(.fractionLength(3))))")
-                            } else { Text("无波形摘要").foregroundStyle(.secondary) }
-                            if let session = entry.session {
-                                if let hr = session.baseline[.heartRate], hr.status == .synchronized, let sample = hr.sample {
-                                    LabeledContent("Watch 基线心率", value: "\(sample.value.formatted(.number.precision(.fractionLength(1)))) 次/分")
-                                    Text(sample.sourceLabel + " · " + sample.end.formatted()).font(.caption)
+                        NavigationLink { PulseReportView(entry: entry) } label: {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(entry.optical.rate.formatted(.number.precision(.fractionLength(0...1)))).font(.title2.bold()).monospacedDigit()
+                                    Text("次/分").font(.caption).foregroundStyle(.secondary)
+                                    Spacer()
+                                    Text(entry.optical.hand?.rawValue ?? "未标记").font(.subheadline)
                                 }
-                                if let delta = session.opticalECGDifference, let ecg = session.ecg.sample {
-                                    LabeledContent("ECG 心率", value: "\(ecg.value.formatted(.number.precision(.fractionLength(1)))) 次/分")
-                                    LabeledContent("光学与 ECG 差值", value: "\(delta.formatted(.number.precision(.fractionLength(1)))) 次/分")
-                                    Text(ecg.sourceLabel + " · " + ecg.end.formatted()).font(.caption)
-                                } else { Text("无本次 ECG 对照").foregroundStyle(.secondary) }
-                            }
-                            if let trace = entry.trace {
-                                NavigationLink("查看历史波形") {
-                                    List { Section("光学亮度序列") { PulseStoredTraceView(trace: trace) } }
-                                        .navigationTitle("历史波形")
-                                }
-                            }
-                            NavigationLink { PulseReportView(entry: entry) } label: { Label("查看综合报告", systemImage: "doc.text") }
-                            Button("删除此档案", role: .destructive) { pendingDelete = entry.id }
-                        } label: {
-                            VStack(alignment: .leading) {
-                                Text("\(entry.optical.rate.formatted(.number.precision(.fractionLength(0)))) 次/分").font(.headline.monospacedDigit())
-                                Text(entry.optical.start.formatted()).font(.caption)
-                                Text(entry.session == nil ? "独立光学记录" : "联合流程档案").font(.caption).foregroundStyle(.secondary)
-                            }
+                                Text(entry.optical.start.formatted()).font(.subheadline).foregroundStyle(.secondary)
+                                Label(entry.trace == nil ? "无保存波形" : "已保存真实波形", systemImage: entry.trace == nil ? "minus.circle" : "waveform.path")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                Text("覆盖 \(entry.optical.coverage.formatted(.percent.precision(.fractionLength(0)))) · \(entry.optical.channel) 通道")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }.padding(.vertical, 8)
                         }
+                        .swipeActions { Button("删除", role: .destructive) { pendingDelete = entry.id } }
                     }
                 }
+
             }
         }
         .listStyle(.insetGrouped)

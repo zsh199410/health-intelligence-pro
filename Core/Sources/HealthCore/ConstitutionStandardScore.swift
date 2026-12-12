@@ -5,6 +5,7 @@ import Foundation
 /// It does not reproduce question wording or derive answers from PPG.
 public enum ConstitutionStandardScore {
     public static let version = "GB/T 46939-2025"
+    public static let questionnaireRevision = "official-annex-a-20261212"
     public enum Table: Int, CaseIterable, Codable, Sendable {
         case balanced = 1, qi, yang, yin, phlegm, dampHeat, stasis, stagnation, special
         public var label: String {
@@ -35,18 +36,20 @@ public enum ConstitutionStandardScore {
         public let id: UUID
         public let date: Date
         public let version: String
+        public let questionnaireRevision: String?
         public let applicableItem: ApplicableItem
         public let answers: [Table: [Int]]
         public let results: [Result]
         public init?(id: UUID = UUID(), date: Date, applicableItem: ApplicableItem, answers: [Table: [Int]]) {
             guard let results = ConstitutionStandardScore.evaluate(answers) else { return nil }
             self.id = id; self.date = date; self.version = ConstitutionStandardScore.version
+            self.questionnaireRevision = ConstitutionStandardScore.questionnaireRevision
             self.applicableItem = applicableItem; self.answers = answers; self.results = results
         }
     }
     /// Recompute persisted answers; never trust cached result rows or future dates.
     public static func verified(_ record: Record, through now: Date) -> Record? {
-        guard record.version == version, record.date.timeIntervalSince1970.isFinite,
+        guard record.version == version, record.questionnaireRevision == questionnaireRevision, record.date.timeIntervalSince1970.isFinite,
               now.timeIntervalSince1970.isFinite, record.date <= now,
               let rebuilt = Record(id: record.id, date: record.date, applicableItem: record.applicableItem, answers: record.answers),
               rebuilt.results == record.results else { return nil }

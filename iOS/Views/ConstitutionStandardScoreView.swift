@@ -1,179 +1,161 @@
 import SwiftUI
+import Charts
 import HealthCore
 
-/// 九种体质问卷：题目直接内置、逐题点选，答完立即给出体质结果。
-/// 计分走 GB/T 46939-2025 附录 A 转化分规则（HealthCore）。
 struct ConstitutionStandardScoreView: View {
     private typealias C = ConstitutionStandardScore
-    @State private var values: [C.Table: [Int: Int]] = [:]
-    @State private var applicable: C.ApplicableItem?
-    private let onSaved: ((ConstitutionStandardScore.Record) -> Void)?
-
-    init(onSaved: ((ConstitutionStandardScore.Record) -> Void)? = nil) {
-        self.onSaved = onSaved
-    }
+    private let onSaved: ((C.Record) -> Void)?
+    init(onSaved: ((C.Record) -> Void)? = nil) { self.onSaved = onSaved }
+    @State private var draft = ConstitutionQuestionnaire.Draft()
+    @State private var loaded = false
+    @State private var canPersist = false
     @State private var records: [C.Record] = []
-    @State private var message: String?
+    @State private var legacyRecords: [C.Record] = []
+    @State private var historyType = C.Table.balanced
     @State private var result: C.Record?
-
+    @State private var message: String?
+    @State private var showingHistory = false
     private let options = ["没有", "很少", "有时", "经常", "总是"]
-
-    private func questions(_ table: C.Table) -> [String] {
-        switch table {
-        case .balanced:
-            return ["您精力充沛吗？", "您容易疲乏吗？", "您闷闷不乐、情绪低沉吗？", "您怕冷、衣服比别人穿得多吗？"]
-        case .qi:
-            return ["您容易疲乏吗？", "您容易气短、呼吸短促吗？", "您容易心慌吗？"]
-        case .yang:
-            return ["您手脚发凉吗？", "您胃脘部、背部或腰膝部怕冷吗？", "您怕冷、衣服比别人穿得多吗？"]
-        case .yin:
-            return ["您感到手脚心发热吗？", "您感到口干咽燥、总想喝水吗？", "您大便干结吗？"]
-        case .phlegm:
-            return ["您感到胸闷或腹部胀满吗？", "您感到口中黏腻吗？", "您腹部肥满松软吗？"]
-        case .dampHeat:
-            return ["您面部或鼻部有油腻感或油亮发光吗？", "您口苦或口中有异味吗？",
-                    applicable == .a6item3 ? "您带下色黄（白带颜色发黄）吗？" : "您阴囊部位潮湿吗？"]
-        case .stasis:
-            return ["您皮肤不知不觉出现青紫瘀斑吗？", "您两颧部有细微红丝吗？", "您容易忘事（健忘）吗？"]
-        case .stagnation:
-            return ["您闷闷不乐、情绪低沉吗？", "您容易精神紧张、焦虑不安吗？", "您多愁善感、感情脆弱吗？"]
-        case .special:
-            return ["您没有感冒时也会打喷嚏吗？", "您容易过敏（对药物、食物、气味、花粉等）吗？",
-                    "您的皮肤容易起荨麻疹（风团、风疹块）吗？", "您的皮肤一抓就红、出现抓痕吗？"]
-        }
-    }
-
-    private func indices(_ table: C.Table) -> [Int] {
-        if table == .dampHeat { return [1, 2] + (applicable.map { [$0.rawValue] } ?? []) }
-        return Array(1...table.count)
-    }
-
-    private func set(_ value: Int, table: C.Table, item: Int) {
-        values[table, default: [:]][item] = value
-        let pairs: [(C.Table, Int, C.Table, Int)] = [(.balanced, 2, .qi, 1), (.balanced, 3, .stagnation, 1), (.balanced, 4, .yang, 3)]
-        for (a, ai, b, bi) in pairs {
-            if table == a && item == ai { values[b, default: [:]][bi] = value }
-            if table == b && item == bi { values[a, default: [:]][ai] = value }
-        }
-        result = nil
-    }
-
-    private var answers: [C.Table: [Int]] {
-        Dictionary(uniqueKeysWithValues: C.Table.allCases.map { table in
-            (table, indices(table).compactMap { values[table]?[$0] })
-        })
-    }
-    private var completedCount: Int { answers.values.reduce(0) { $0 + $1.count } }
-
-    private var mainTypes: [C.Result] {
-        guard let result else { return [] }
-        return C.highlighted(result)
-    }
-
+    private var questions: [ConstitutionQuestionnaire.Question] { ConstitutionQuestionnaire.questions(applicable: draft.applicable) }
     var body: some View {
-        Form {
-            Section {
-                Text("按近一年的感受逐题点选，答完 29 个计分项（26 道独立题，重复题自动同步）点「看我的体质结果」。体质由问卷判定，把脉结果在综合报告里对照展示。")
-                    .font(.footnote)
-                Picker("适用条目", selection: $applicable) {
-                    Text("请选择").tag(nil as C.ApplicableItem?)
-                    Text("女性条目").tag(Optional(C.ApplicableItem.a6item3))
-                    Text("男性条目").tag(Optional(C.ApplicableItem.a6item4))
+        PulseScreen {
+            PulsePanel("九种体质辨识", symbol: "leaf") {
+                Text("回顾近一年的感受").font(.title2.bold())
+                Text("26道独立题，重复计分项自动同步。进度仅保存在本机，可稍后继续。")
+                    .foregroundStyle(.secondary)
+                ProgressView(value: Double(draft.values.count), total: Double(questions.count))
+                    .accessibilityLabel("问卷进度").accessibilityValue("已答\(draft.values.count)，共\(questions.count)题")
+                Text("已答 \(draft.values.count) / \(questions.count)").font(.caption.monospacedDigit())
+                Picker("适用条目", selection: Binding(get: { draft.applicable }, set: { value in
+                    draft.applicable = value; draft.values.removeValue(forKey: "applicable"); result = nil
+                })) {
+                    Text("请选择适用条目").tag(nil as C.ApplicableItem?)
+                    Text("女性条目（带下）").tag(Optional(C.ApplicableItem.a6item3))
+                    Text("男性条目（阴囊）").tag(Optional(C.ApplicableItem.a6item4))
                 }
-                .pickerStyle(.segmented)
-                .onChange(of: applicable) { _, _ in
-                    values[.dampHeat]?[3] = nil
-                    values[.dampHeat]?[4] = nil
-                    result = nil
-                }
-                ProgressView(value: Double(completedCount), total: 29)
-                Text("已完成 \(completedCount)/29 个计分项（重复题自动同步）").font(.caption)
             }
             if let result {
-                Section("您的体质结果") {
-                    if mainTypes.isEmpty {
-                        Text("未达到判定阈值").font(.title3.bold())
-                    } else {
-                        Text(mainTypes.map(\.table.label).joined(separator: " + "))
-                            .font(.title2.bold())
-                        Text(mainTypes.first?.outcome == .tendency ? "倾向性体质（转化分 30–39）" : "判定体质（转化分 ≥40，平和质另按规则）")
-                            .font(.caption).foregroundStyle(.secondary)
+                PulsePanel("本次问卷结果", symbol: "chart.bar.xaxis") {
+                    ConstitutionResultCard(record: result)
+                    Button(onSaved == nil ? "保存到健康档案" : "保存并返回身体报告") { save(result) }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .accessibilityIdentifier("constitution-save")
+                }
+            } else if draft.applicable != nil {
+                PulsePanel("第 \(draft.step + 1) 题 / \(questions.count)", symbol: "list.clipboard") {
+                    let question = questions[draft.step]
+                    Text(question.text).font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    ForEach(1...5, id: \.self) { score in
+                        Button {
+                            draft.values[question.id] = score
+                            draft.modifiedAt = Date()
+                        } label: {
+                            HStack {
+                                Text(options[score - 1]).foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: draft.values[question.id] == score ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(draft.values[question.id] == score ? Color.teal : Color.secondary)
+                            }.padding(14).frame(minHeight: 48)
+                                .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                        }.buttonStyle(.plain)
+                            .accessibilityLabel(options[score - 1])
+                            .accessibilityValue(draft.values[question.id] == score ? "已选择" : "未选择")
+                            .accessibilityIdentifier("constitution-answer-\(score)")
                     }
-                    ForEach(result.results.sorted { $0.score > $1.score }) { row in
-                        VStack(alignment: .leading, spacing: 4) {
-                            LabeledContent(row.table.label, value: "\(row.score.formatted(.number.precision(.fractionLength(0)))) 分 · \(row.outcome.rawValue)")
-                            ProgressView(value: row.score, total: 100)
-                        }
+                    HStack {
+                        Button("上一题") { draft.step -= 1 }.disabled(draft.step == 0)
+                        Spacer()
+                        Button(draft.step == questions.count - 1 ? "检查未答题" : "下一题") {
+                            if draft.step < questions.count - 1 { draft.step += 1 }
+                            else if let index = questions.firstIndex(where: { draft.values[$0.id] == nil }) { draft.step = index }
+                        }.disabled(draft.values[question.id] == nil)
+                        .accessibilityIdentifier("constitution-next")
                     }
-                    Text("按 GB/T 46939-2025 转化分规则计算，可同时有多种偏颇体质；这是体质辨识参考，不是医学诊断。")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    Button(onSaved == nil ? "保存到健康档案" : "保存并返回身体报告") {
-                        do {
-                            var current = try PulseConstitutionScoreStore.read()
-                            current.removeAll { $0.id == result.id }
-                            current.append(result)
-                            try PulseConstitutionScoreStore.write(current)
-                            records = current
-                            message = "已保存，综合报告会带上这次体质结果。"
-                            onSaved?(result)
-                        } catch { message = "保存失败，原档案未覆盖。" }
+                    if draft.values.count == questions.count {
+                        Button("看我的体质结果") { calculate() }
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .accessibilityIdentifier("constitution-calculate")
                     }
                 }
             }
-            ForEach(C.Table.allCases, id: \.self) { table in
-                Section(table.label) {
-                    ForEach(Array(zip(indices(table), questions(table))), id: \.0) { item, question in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(question)
-                            Picker(question, selection: Binding(
-                                get: { values[table]?[item] ?? 0 },
-                                set: { if $0 > 0 { set($0, table: table, item: item) } }
-                            )) {
-                                ForEach(1...5, id: \.self) { n in Text(options[n - 1]).tag(n) }
-                            }
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                        }
-                        .padding(.vertical, 2)
-                        .accessibilityIdentifier("constitution-item-\(table.rawValue)-\(item)")
-                    }
-                }
-            }
-            Section {
-                Button(onSaved == nil ? "看我的体质结果" : "计算体质并返回报告") {
-                    guard let applicable else { return }
-                    result = C.Record(date: Date(), applicableItem: applicable, answers: answers)
-                    message = result == nil ? "还有题目没答完，请补齐。" : nil
-                    if let result, onSaved != nil {
-                        do {
-                            var current = try PulseConstitutionScoreStore.read()
-                            current.removeAll { $0.id == result.id }; current.append(result)
-                            try PulseConstitutionScoreStore.write(current)
-                            records = current
-                            onSaved?(result)
-                        } catch { message = "保存失败，请重试，原档案未覆盖。" }
-                    }
-                }
-                .disabled(applicable == nil || completedCount != 29)
-                .accessibilityIdentifier("constitution-calculate")
-                if completedCount != 29 {
-                    Text("还差 \(29 - completedCount) 个计分项").font(.caption).foregroundStyle(.secondary)
-                }
-                if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
-            }
-            if !records.isEmpty {
-                Section("历史结果") {
-                    ForEach(records.reversed()) { record in
-                        DisclosureGroup(record.date.formatted()) {
-                            ForEach(record.results.sorted { $0.score > $1.score }) { row in
-                                LabeledContent(row.table.label, value: "\(row.score.formatted(.number.precision(.fractionLength(0)))) 分 · \(row.outcome.rawValue)")
-                            }
-                        }
-                    }
+            if let message { Label(message, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary) }
+            PulsePanel("档案与依据", symbol: "tray") {
+                Button("查看体质历史与变化") { showingHistory = true }
+                Text("标准适用范围面向相关医疗、公卫、科研、教学及健康产业工作；本App自填结果用于个人记录，不替代专业体质判定。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Text("不从光学脉搏推断体质；平和质与偏颇体质遵循不同判定条件，允许兼夹和倾向。").font(.footnote).foregroundStyle(.secondary)
+                Link("国家标准官方目录", destination: URL(string: "https://std.samr.gov.cn/gb/search/gbDetailed?id=473EBB99D729455EE06397BE0A0ABB9A")!)
+                Button("重新开始问卷", role: .destructive) {
+                    draft = .init(); result = nil
+                    do { try PulseConstitutionScoreStore.removeDraft(); canPersist = true }
+                    catch { message = "草稿清除失败，未覆盖原文件。" }
                 }
             }
         }
         .navigationTitle("九种体质辨识")
-        .task { records = (try? PulseConstitutionScoreStore.read()) ?? [] }
+        .task { load() }
+        .onChange(of: draft) { _, value in
+            guard loaded, canPersist else { return }
+            do { try PulseConstitutionScoreStore.writeDraft(value) }
+            catch { message = "草稿保存失败，请保持本页并稍后重试。" }
+        }
+        .sheet(isPresented: $showingHistory) {
+            NavigationStack {
+                List {
+                    if records.isEmpty && legacyRecords.isEmpty { ContentUnavailableView("暂无已保存问卷", systemImage: "leaf") }
+                    if records.count >= 2 {
+                        Section("同一题目版本的变化") {
+                            Picker("观察体质", selection: $historyType) { ForEach(C.Table.allCases, id: \.self) { Text($0.label).tag($0) } }
+                            Chart(records) { record in
+                                if let row = record.results.first(where: { $0.table == historyType }) {
+                                    PointMark(x: .value("问卷日期", record.date), y: .value("转化分", row.score)).foregroundStyle(Color.teal)
+                                }
+                            }.chartYScale(domain: 0...100).frame(height: 180)
+                            Text("仅显示同版本实际问卷点，不插值，不把分数变化解释为疗效。").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    if !legacyRecords.isEmpty {
+                        Section("旧版或未通过核验的问卷 · 原档保留") {
+                            Text("此前部分条目与正式附录不符。旧答案不能自动转换成新版结果，请重新填写；原文件未删除。").font(.footnote)
+                            ForEach(legacyRecords) { record in
+                                Text(record.date.timeIntervalSince1970.isFinite ? record.date.formatted() : "时间异常记录").font(.caption)
+                            }
+                        }
+                    }
+                    ForEach(records.sorted { $0.date > $1.date }) { record in
+                        DisclosureGroup(record.date.formatted()) { ConstitutionResultCard(record: record) }
+                    }
+                }.navigationTitle("体质历史")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { showingHistory = false } } }
+            }
+        }
+    }
+    private func calculate() {
+        guard let applicable = draft.applicable,
+              let answers = ConstitutionQuestionnaire.answers(draft.values, applicable: applicable),
+              let record = C.Record(date: Date(), applicableItem: applicable, answers: answers) else {
+            message = "题目不完整或映射校验失败，不生成结果。"; return
+        }
+        result = record; message = nil
+    }
+    private func save(_ record: C.Record) {
+        do {
+            var current = try PulseConstitutionScoreStore.read()
+            current.removeAll { $0.id == record.id }; current.append(record)
+            try PulseConstitutionScoreStore.write(current); records = current
+            try PulseConstitutionScoreStore.removeDraft()
+            message = "已保存至本地，可在身体报告中关联。"; onSaved?(record)
+        } catch { message = "保存未完成，原档案未覆盖。" }
+    }
+    private func load() {
+        guard !loaded else { return }
+        do {
+            let all = try PulseConstitutionScoreStore.read()
+            records = all.compactMap { C.verified($0, through: Date()) }
+            legacyRecords = all.filter { C.verified($0, through: Date()) == nil }
+            if let saved = try PulseConstitutionScoreStore.readDraft() { draft = saved; message = "已恢复本机草稿。" }
+            canPersist = true
+        } catch { message = "历史或草稿读取失败，原文件未覆盖；可明确选择重新开始。" }
+        loaded = true
     }
 }

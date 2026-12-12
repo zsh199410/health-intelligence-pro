@@ -9,6 +9,8 @@ struct PulseCenterView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var dashboardArchive = PulseArchive()
     @State private var dashboardReadFailed = false
+    @State private var constitution: ConstitutionStandardScore.Record?
+    @State private var constitutionError: String?
     @State private var confirmLegacyClear = false
     private var ink: Color { .primary }
 
@@ -42,99 +44,75 @@ struct PulseCenterView: View {
     @State private var healthStore = HKHealthStore()
 
     var body: some View {
-        List {
-            Section {
-                overview
-            } header: {
-                Text("最近测量")
-            } footer: {
-                Text("历史记录不代表当前心率。")
-            }
-            Section("开始测量") {
-                    NavigationLink {
-                        PPGCaptureView()
-                    } label: {
-                        featureRow("开始把脉", detail: "约 12 秒 · 自动生成身体状态报告", icon: "waveform.path", tint: .red)
-                    }
+        PulseScreen {
+            PulsePanel("智能把脉", symbol: "waveform.path") {
+                Text("从一次真实测量，\n了解当下的身体线索。")
+                    .font(.largeTitle.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                Text("光学脉搏、体质问卷与已有健康记录，各自保留来源与时间。")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                NavigationLink { PPGCaptureView() } label: {
+                    Label("开始把脉", systemImage: "hand.point.up.left.fill").frame(maxWidth: .infinity).padding(.vertical, 6)
+                }.buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
                     .accessibilityIdentifier("ppg-center-quick-entry")
-                    NavigationLink {
-                        PPGCaptureView(precision: true)
-                    } label: {
-                        featureRow("精准把脉", detail: "同侧 3 × 30 秒 · 实验模式，需注意发热", icon: "timer", tint: .blue)
-                    }
-                    .accessibilityIdentifier("ppg-center-precision-entry")
+                Text("快速 · 约12秒有效采集 · 自动生成身体状态报告").font(.caption).foregroundStyle(.secondary)
+                NavigationLink { PPGCaptureView(precision: true) } label: {
+                    featureRow("精准把脉", detail: "同手三轮 · 实验模式 · 注意温控", icon: "timer", tint: .primary)
+                }.accessibilityIdentifier("ppg-center-precision-entry")
+                NavigationLink { PulseHandComparisonView(entries: dashboardArchive.newestFirst) } label: {
+                    featureRow("双手对照", detail: "分别采集，比较实际记录", icon: "hands.sparkles", tint: .primary)
+                }.accessibilityIdentifier("pulse-dashboard-hand-comparison")
             }
-            Section("手表最新数据") {
-                latestVitalsCard
-                if let lastRefresh { Text("最近读取：\(lastRefresh.formatted(date: .omitted, time: .standard))").font(.caption).foregroundStyle(.secondary) }
-            }
-            Section("最新心电图") { latestECGCard }
-            if let status {
-                Section { Text(status).foregroundStyle(.secondary) }
-            }
-            Section {
-                trendPreview
-                NavigationLink { PulseArchiveView() } label: {
-                    featureRow("把脉档案", detail: "全部记录、质量字段与心电对照", icon: "chart.xyaxis.line", tint: .blue)
-                }
-                .accessibilityIdentifier("pulse-dashboard-archive")
-                NavigationLink { PulseAssessmentHistoryView() } label: {
-                    featureRow("身体报告历史", detail: "保存快照、回看与 PDF", icon: "doc.text", tint: .indigo)
-                }
-                .accessibilityIdentifier("pulse-assessment-history")
+            PulsePanel("最近一次测量", symbol: "heart.fill") {
+                overview
                 if let latest = dashboardArchive.newestFirst.first {
-                    NavigationLink { PulseReportView(entry: latest) } label: {
-                        featureRow("最近报告", detail: "测量依据、局限与 PDF 导出", icon: "doc.text", tint: .indigo)
-                    }
-                    .accessibilityIdentifier("pulse-dashboard-report")
+                    NavigationLink("查看这次报告") { PulseReportView(entry: latest) }
+                        .accessibilityIdentifier("pulse-dashboard-report")
                 }
-            } header: { Text("趋势与报告") }
-            Section("全身健康观测") {
-                NavigationLink {
-                    PulseWholeHealthView(optical: dashboardArchive.newestFirst.first?.optical,
-                                         watch: latestVitals, ecgRate: latestECGRate,
-                                         ecgDate: latestECGDate, ecgSource: latestECGSource)
-                } label: {
-                    featureRow("全身健康观测", detail: "真实指标、主观症状与记录", icon: "figure.stand", tint: .blue)
-                }
-                .accessibilityIdentifier("pulse-whole-health")
             }
-            Section("中医辅助资料 · 可选") {
-                NavigationLink { PulsePalpationView() } label: {
-                    featureRow("寸关尺 · 三部九候", detail: "双腕六部、浮中沉三层，共18个手工观察位", icon: "hand.raised", tint: .indigo)
+            PulsePanel("我的体质", symbol: "leaf") {
+                if let constitution {
+                    Text(ConstitutionStandardScore.highlighted(constitution).map(\.table.label).joined(separator: "、").isEmpty ? "未达到判定阈值" : ConstitutionStandardScore.highlighted(constitution).map(\.table.label).joined(separator: "、"))
+                        .font(.title2.bold())
+                    Text("本人问卷 · " + constitution.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                    DisclosureGroup("九类分数与调养建议") { ConstitutionResultCard(record: constitution) }
+                } else {
+                    Text("还没有有效问卷").font(.title3.weight(.semibold))
+                    Text(constitutionError ?? "体质由独立问卷辨识，不由光学脉率推断。").font(.subheadline).foregroundStyle(.secondary)
                 }
-                .accessibilityIdentifier("pulse-palpation-entry")
-                NavigationLink { PulseFourExaminationView() } label: {
-                    featureRow("四诊合参记录", detail: "望闻问切 · 人工观察与就诊资料", icon: "list.clipboard", tint: .blue)
-                }
-                .accessibilityIdentifier("pulse-four-exam-entry")
-                NavigationLink { ConstitutionStandardScoreView() } label: {
-                    featureRow("九种体质计分", detail: "按 GB/T 46939-2025 表格录入", icon: "leaf", tint: .green)
-                }
-
-                NavigationLink { ConstitutionObservationView() } label: {
-                    featureRow("体质自我观察", detail: "九类观察 · 非国标判定", icon: "leaf", tint: .green)
-                }
-                .accessibilityIdentifier("pulse-dashboard-constitution")
-                NavigationLink { PulseKnowledgeView() } label: {
-                    featureRow("二十八脉", detail: "传统术语、分类与搜索", icon: "book", tint: .orange)
-                }
-                .accessibilityIdentifier("pulse-dashboard-knowledge")
-                NavigationLink { PulseOrganKnowledgeView() } label: {
-                    featureRow("五脏六腑", detail: "传统脏腑理论与观察边界", icon: "book.closed", tint: .indigo)
-                }
-                .accessibilityIdentifier("pulse-organ-knowledge")
+                NavigationLink { ConstitutionStandardScoreView() } label: { Label("辨识或更新体质", systemImage: "list.clipboard") }
+                    .accessibilityIdentifier("pulse-dashboard-standard-constitution")
             }
-            if !records.isEmpty {
-                Section("旧版简要记录") { recordsCard }
+            PulsePanel("近期趋势与档案", symbol: "chart.xyaxis.line") {
+                trendPreview
+                NavigationLink { PulseArchiveView() } label: { Label("把脉档案与波形", systemImage: "waveform.path.ecg.rectangle") }
+                    .accessibilityIdentifier("pulse-dashboard-archive")
+                NavigationLink { PulseAssessmentHistoryView() } label: { Label("已保存的身体报告", systemImage: "doc.text") }
+                    .accessibilityIdentifier("pulse-assessment-history")
             }
-            Section {
-                Label("测量说明", systemImage: "info.circle").font(.headline)
-                Text("手机光学脉搏不等于寸关尺切诊。各项为分步测量，不代表同时或逐搏同步。本页不作疾病诊断。")
-                    .font(.footnote).foregroundStyle(.secondary)
+            PulsePanel("手表与心电参考", symbol: "applewatch") {
+                latestVitalsCard
+                DisclosureGroup("最新心电图 · 独立来源") { latestECGCard }
+                if let lastRefresh { Text("读取于 " + lastRefresh.formatted(date: .omitted, time: .standard)).font(.caption).foregroundStyle(.secondary) }
+                if let status { Text(status).font(.footnote).foregroundStyle(.secondary) }
             }
+            PulsePanel("专业资料与学习", symbol: "books.vertical") {
+                NavigationLink { PulsePalpationView() } label: { featureRow("寸关尺切诊", detail: "双腕六部三层 · 人工观察", icon: "hand.raised", tint: .primary) }
+                    .accessibilityIdentifier("pulse-palpation-entry")
+                NavigationLink { PulseFourExaminationView() } label: { featureRow("四诊合参记录", detail: "真实观察与专业结论转录", icon: "list.clipboard", tint: .primary) }
+                    .accessibilityIdentifier("pulse-four-exam-entry")
+                NavigationLink { PulseKnowledgeView() } label: { featureRow("二十八脉教学", detail: "示意动画、鉴别与来源", icon: "book", tint: .primary) }
+                    .accessibilityIdentifier("pulse-dashboard-knowledge")
+                NavigationLink { PulseOrganKnowledgeView() } label: { featureRow("五脏六腑理论", detail: "传统功能概念与实际证据分开展示", icon: "figure.stand", tint: .primary) }
+                    .accessibilityIdentifier("pulse-organ-knowledge")
+                NavigationLink { PulseWholeHealthView(optical: dashboardArchive.newestFirst.first?.optical, watch: latestVitals, ecgRate: latestECGRate, ecgDate: latestECGDate, ecgSource: latestECGSource) } label: { Label("身体观察记录", systemImage: "square.and.pencil") }
+                    .accessibilityIdentifier("pulse-whole-health")
+                NavigationLink { ConstitutionObservationView() } label: { Text("旧版体质自我观察 · 非国标判定") }
+                    .accessibilityIdentifier("pulse-dashboard-constitution")
+            }
+            if !records.isEmpty { PulsePanel("旧版简要记录", symbol: "clock") { recordsCard } }
+            Text("手机光学脉搏不能测得寸关尺的部位、按压力度和器官功能；传统资料与现代实测各自标明边界。")
+                .font(.footnote).foregroundStyle(.secondary)
         }
-        .listStyle(.insetGrouped)
         .navigationTitle("把脉中心")
         .navigationBarTitleDisplayMode(.large)
         .onAppear { reloadDashboard() }
@@ -150,6 +128,8 @@ struct PulseCenterView: View {
     }
 
     private func reloadDashboard() {
+        do { constitution = ConstitutionStandardScore.latestVerified(try PulseConstitutionScoreStore.read(), through: Date()); constitutionError = nil }
+        catch { constitution = nil; constitutionError = "体质档案读取失败，原文件未覆盖。" }
         do { dashboardArchive = try PulseLocalArchive.load(); dashboardReadFailed = false }
         catch { dashboardArchive = PulseArchive(); dashboardReadFailed = true }
     }
@@ -175,21 +155,9 @@ struct PulseCenterView: View {
                 .accessibilityIdentifier("pulse-dashboard-latest-rate")
                 Text(entry.optical.start.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption).foregroundStyle(.secondary)
-                Divider()
-                LazyVGrid(columns: dashboardColumns, alignment: .leading, spacing: 16) {
-                    metric("检出峰数", value: "\(entry.optical.peakCount)", unit: "个")
-                    metric("指尖覆盖", value: entry.optical.coverage.formatted(.percent.precision(.fractionLength(0))), unit: "")
-                    metric("峰间距变异", value: entry.optical.coefficientOfVariation.formatted(.percent.precision(.fractionLength(1))), unit: "")
-                    metric("实际采集", value: entry.optical.end.timeIntervalSince(entry.optical.start).formatted(.number.precision(.fractionLength(1))), unit: "秒")
-                }
-                Divider()
-                Text("同一档案的独立对照").font(.subheadline.weight(.semibold))
-                LazyVGrid(columns: dashboardColumns, alignment: .leading, spacing: 12) {
-                    metric("Watch 心率", value: watchRate(entry), unit: watchRate(entry) == "—" ? "" : "次/分")
-                    metric("ECG 心率", value: ecgRate(entry), unit: ecgRate(entry) == "—" ? "" : "次/分")
-                    metric("ECG 绝对差", value: entry.session?.opticalECGDifference?.formatted(.number.precision(.fractionLength(1))) ?? "—", unit: entry.session?.opticalECGDifference == nil ? "" : "次/分")
-                }
-                Text("— 表示无本次有效对照。").font(.caption).foregroundStyle(.secondary)
+                Text("\(entry.optical.hand?.rawValue ?? "未标记") · \(entry.optical.channel) 通道 · 指尖覆盖 \(entry.optical.coverage.formatted(.percent.precision(.fractionLength(0))))")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Text("历史有效采集，不代表当前脉率或医学准确性认证。").font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("—").font(.largeTitle.weight(.semibold)).accessibilityHidden(true)
                 Text(dashboardReadFailed ? "档案暂不可读取" : "暂无有效测量")

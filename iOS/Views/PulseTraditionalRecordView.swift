@@ -4,7 +4,7 @@ import HealthCore
 private typealias TCM = PulseTraditionalRecord
 
 /// Protected, local files only. Read failures never become an empty write.
-private enum PulseTraditionalStore {
+enum PulseTraditionalStore {
     static func url(_ file: String) throws -> URL {
         var folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("PulseTraditional", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -47,9 +47,7 @@ struct PulsePalpationView: View {
                 Text("已记录 \(draft.count)/18 个位置，未填不代表正常。").font(.caption)
             }
             Section("选择位置") {
-                Picker("手腕", selection: $side) { ForEach(TCM.Side.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-                Picker("部位", selection: $position) { ForEach(TCM.Position.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-                Picker("层次", selection: $depth) { ForEach(TCM.Depth.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                PulsePalpationMapView(side: $side, position: $position, depth: $depth, recorded: Set(draft.keys))
                 Picker("指下感受", selection: $felt) {
                     Text("未记录").tag(nil as TCM.Felt?)
                     ForEach(TCM.Felt.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
@@ -73,8 +71,11 @@ struct PulsePalpationView: View {
                     .disabled(draft[site] == nil)
             }
             Section("六部三层记录总览") {
+                Text("点选部位可回看、修订；空白位置不代表正常。").font(.footnote).foregroundStyle(.secondary)
                 ForEach(TCM.Site.all) { site in
-                    LabeledContent(site.id, value: draft[site].map { $0.felt?.rawValue ?? ($0.terms.isEmpty ? "已备注" : $0.terms.joined(separator: "、")) } ?? "未记录")
+                    Button { side = site.side; position = site.position; depth = site.depth; loadSite() } label: {
+                        LabeledContent(site.id, value: draft[site].map { $0.felt?.rawValue ?? ($0.terms.isEmpty ? "已备注" : $0.terms.joined(separator: "、")) } ?? "未记录")
+                    }.buttonStyle(.plain)
                 }
                 Button("保存本次切诊记录") {
                     guard let record = TCM.Palpation(date: Date(), observer: observer, sites: draft) else { return }

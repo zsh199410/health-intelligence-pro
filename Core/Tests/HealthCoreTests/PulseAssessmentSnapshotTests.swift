@@ -45,4 +45,18 @@ final class PulseAssessmentSnapshotTests: XCTestCase {
         XCTAssertTrue(decoded.isValid)
     }
 
+    func testSnapshotKeepsExactQuestionnaireAndRejectsFutureSurvey() throws {
+        let t = Date(timeIntervalSince1970: 100)
+        let input = try XCTUnwrap(PulseAssessment(precision: false, outcome: .rejected, rounds: [], date: t))
+        let values = Dictionary(uniqueKeysWithValues: ConstitutionQuestionnaire.questions(applicable: .a6item3).map { ($0.id, 1) })
+        let answers = try XCTUnwrap(ConstitutionQuestionnaire.answers(values, applicable: .a6item3))
+        let survey = try XCTUnwrap(ConstitutionStandardScore.Record(date: t, applicableItem: .a6item3, answers: answers))
+        let snapshot = try XCTUnwrap(PulseAssessmentSnapshot(assessment: input, savedAt: t, text: "问卷独立来源", constitution: survey))
+        XCTAssertTrue(snapshot.isValid)
+        let restored = try JSONDecoder().decode(PulseAssessmentSnapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertEqual(restored.constitution, survey)
+        let future = try XCTUnwrap(ConstitutionStandardScore.Record(date: t.addingTimeInterval(1), applicableItem: .a6item3, answers: answers))
+        XCTAssertNil(PulseAssessmentSnapshot(assessment: input, savedAt: t, text: "未来问卷", constitution: future))
+    }
+
 }

@@ -58,8 +58,8 @@ struct PulseAssessmentHistoryView: View {
 struct PulseAssessmentSnapshotView: View {
     let snapshot: PulseAssessmentSnapshot
     var body: some View {
-        List {
-            Section("已保存快照") {
+        PulseScreen {
+            PulsePanel("已保存快照", symbol: "doc.text") {
                 Text(snapshot.outcomeLabel).font(.headline)
                 if let rate = snapshot.rate {
                     Text(rate.formatted(.number.precision(.fractionLength(0...1))) + " 次/分").font(.largeTitle.bold()).monospacedDigit()
@@ -67,23 +67,31 @@ struct PulseAssessmentSnapshotView: View {
                 LabeledContent("观测时间", value: snapshot.measuredAt.formatted())
                 LabeledContent("保存时间", value: snapshot.savedAt.formatted())
             }
+            if let constitution = snapshot.constitution {
+                PulsePanel("保存时的体质问卷", symbol: "leaf") { ConstitutionResultCard(record: constitution) }
+            }
             if let traces = snapshot.traces {
                 ForEach(Array(traces.enumerated()), id: \.offset) { index, trace in
                     if let trace {
-                        Section("第 \(index + 1) 轮原始波形") {
+                        PulsePanel("第 \(index + 1) 轮原始波形", symbol: "doc.text") {
                             PulseStoredTraceView(trace: trace, referenceRate: snapshot.rounds[index].rate)
                         }
                     }
                 }
             }
-            Section("原始报告") { Text(snapshot.text).textSelection(.enabled) }
-            Section("主动分享") {
+            PulsePanel("原始报告", symbol: "doc.text") {
+                if snapshot.constitution == nil && snapshot.text.contains("GB/T 46939") {
+                    Text("旧快照保留原始文字；没有可核验的新题目版本问卷副本，不将旧体质结论升级为本轮审校结果。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Text(snapshot.text).textSelection(.enabled)
+            }
+            PulsePanel("主动分享", symbol: "doc.text") {
                 ShareLink(item: snapshot.text) { Label("分享文字报告", systemImage: "square.and.arrow.up") }
-                PulseAssessmentPDFControls(text: snapshot.text, rounds: snapshot.rounds, traces: snapshot.traces)
+                PulseAssessmentPDFControls(text: snapshot.text, rounds: snapshot.rounds, traces: snapshot.traces, constitution: snapshot.constitution)
                 Text("历史快照不重新读取健康数据，不是医学诊断。").font(.footnote)
             }
         }
-        .listStyle(.insetGrouped)
         .navigationTitle("身体状态报告")
     }
 }
@@ -91,8 +99,9 @@ struct PulseAssessmentPDFControls: View {
     let text: String
     let rounds: [PulseMeasurementSession.Optical]
     let traces: [PulseArchive.Trace?]?
-    init(text: String, rounds: [PulseMeasurementSession.Optical] = [], traces: [PulseArchive.Trace?]? = nil) {
-        self.text = text; self.rounds = rounds; self.traces = traces
+    let constitution: ConstitutionStandardScore.Record?
+    init(text: String, rounds: [PulseMeasurementSession.Optical] = [], traces: [PulseArchive.Trace?]? = nil, constitution: ConstitutionStandardScore.Record? = nil) {
+        self.text = text; self.rounds = rounds; self.traces = traces; self.constitution = constitution
     }
     @State private var imageURL: URL?
     @State private var url: URL?
@@ -145,6 +154,21 @@ struct PulseAssessmentPDFControls: View {
             imageURL = file; error = nil
         } catch { self.error = "长图保存失败，可分享 PDF。" }
     }
+    private func drawConstitution(_ record: ConstitutionStandardScore.Record, in cg: CGContext) {
+        let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 12), .foregroundColor: UIColor.black]
+        ("九类体质转化分 · 本人问卷" as NSString).draw(in: CGRect(x: 42, y: 42, width: 511, height: 28), withAttributes: attrs)
+        ((record.date.formatted() + " · " + record.version) as NSString).draw(in: CGRect(x: 42, y: 78, width: 511, height: 48), withAttributes: attrs)
+        for (index, row) in record.results.enumerated() {
+            let y = CGFloat(145 + index * 58)
+            (row.table.label as NSString).draw(at: CGPoint(x: 42, y: y), withAttributes: attrs)
+            cg.setFillColor(UIColor.systemTeal.cgColor)
+            cg.fill(CGRect(x: 115, y: y, width: CGFloat(row.score / 100) * 285, height: 18))
+            ((row.score.formatted(.number.precision(.fractionLength(1))) + " · " + row.outcome.rawValue) as NSString)
+                .draw(at: CGPoint(x: 412, y: y), withAttributes: attrs)
+        }
+        ("转化分 0–100；不是患病概率。平和质与偏颇质判定条件不同。兼夹与倾向全部保留，详见正文。调养建议为一般生活方式教育。" as NSString)
+            .draw(in: CGRect(x: 42, y: 710, width: 511, height: 80), withAttributes: attrs)
+    }
     private func drawTrace(_ trace: PulseArchive.Trace, round: PulseMeasurementSession.Optical,
                            index: Int, in cg: CGContext) {
         let title = "第 \(index + 1) 轮 · 原始 \(trace.channel) 通道"
@@ -192,6 +216,10 @@ struct PulseAssessmentPDFControls: View {
                 cg.translateBy(x: 0, y: page.height); cg.scaleBy(x: 1, y: -1)
                 CTFrameDraw(frame, cg); cg.restoreGState()
                 offset += range.length
+            }
+            if offset == attributed.length, let constitution,
+               ConstitutionStandardScore.verified(constitution, through: Date()) != nil {
+                context.beginPage(); drawConstitution(constitution, in: context.cgContext)
             }
             if offset == attributed.length, let traces, traces.count == rounds.count {
                 for (index, trace) in traces.enumerated() {

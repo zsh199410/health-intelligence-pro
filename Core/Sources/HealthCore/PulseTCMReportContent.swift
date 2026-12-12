@@ -55,13 +55,13 @@ public struct PulseTCMReportContent: Equatable, Sendable {
         } else { output.append(Section(title: "光学脉搏", lines: ["未关联。"])) }
         if let id = record.constitutionRecordID {
             if let constitution, constitution.id == id,
-               constitution.version == ConstitutionStandardScore.version,
-               let calculated = ConstitutionStandardScore.evaluate(constitution.answers) {
+               let verified = ConstitutionStandardScore.verified(constitution, through: record.date) {
+                let calculated = verified.results
                 let lines = [constitution.version, "问卷录入时间：\(dates.string(from: constitution.date))", "按标准表格录入的原始等级重新计算，不由脉率推断。"] + calculated.map {
                     "\($0.table.label)：原始分 \($0.raw)，转化分 \(fmt($0.score))，\($0.outcome.rawValue)"
                 }
                 output.append(Section(title: "九种体质 · 问卷计分", lines: lines))
-            } else { output.append(Section(title: "九种体质", lines: ["关联记录已移除、版本不符或无法重新计分。"])) }
+            } else { output.append(Section(title: "九种体质", lines: ["关联记录已移除、题目版本未核验或无法重新计分；旧档保留，请重新填写现行问卷。"])) }
         } else { output.append(Section(title: "九种体质", lines: ["未关联。"])) }
         output.append(Section(title: "解读边界", lines: [
             "本报告是资料汇总，不提供自动辨证、疾病、器官功能或处方结论。",

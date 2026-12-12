@@ -79,10 +79,30 @@ struct PPGCaptureView: View {
     }
 
 
+    @ViewBuilder private var captureControl: some View {
+        if state.stage.isBusy {
+            Button(role: .cancel) { capture.stop() } label: {
+                Label("停止采集", systemImage: "stop.circle.fill").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+                .accessibilityIdentifier("ppg-stop")
+        } else {
+            Button {
+                archiveStatus = nil; lastAssessment = nil; showDiagnostics = false; pendingArchiveSave = false; attemptHand = selectedHand; capture.start()
+            } label: {
+                Label(state.stage == .idle ? "开始采集" : "重新测量", systemImage: "play.circle.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
+                .disabled(phase != .active || (precision && (selectedHand == nil || resting || series.isComplete)))
+        }
+    }
+
     var body: some View {
-        Form {
+        PulseScreen {
             if precision {
-                Section("三轮精准把脉 · 实验模式") {
+                PulsePanel("三轮精准把脉 · 实验模式", symbol: "waveform.path") {
                     ProgressView(value: Double(series.rounds.count), total: 3)
                     Text("已完成 \(series.rounds.count)/3 轮，每轮 30 秒，轮间休息至少 15 秒。")
                     Text("本组测量手：" + (series.rounds.first?.hand?.rawValue ?? selectedHand?.rawValue ?? "未标记")).font(.caption)
@@ -112,7 +132,7 @@ struct PPGCaptureView: View {
                     Text("实验阈值：最大差值不超过 5 次/分；无有效结果则重测，不用其他数据替代。").font(.footnote)
                 }
             }
-            Section("测量手") {
+            PulsePanel("测量手", symbol: "waveform.path") {
                 Picker("食指所在手", selection: $selectedHand) {
                     Text(precision ? "请选择" : "不标记").tag(nil as PulseMeasurementSession.MeasurementHand?)
                     ForEach(PulseMeasurementSession.MeasurementHand.allCases, id: \.self) {
@@ -125,29 +145,12 @@ struct PPGCaptureView: View {
                 Text(precision ? "先选择左手或右手；精准三轮固定同一只手。" : "标记覆盖主镜头的食指所在手；日常趋势尽量使用同一侧。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            Section("测量") {
+            PulsePanel("测量", symbol: "waveform.path") {
                 statusContent
                 if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
                     Label("中指盖闪光灯，食指盖镜头", systemImage: "hand.raised")
                     Label("环境光强时遮住镜头周围", systemImage: "sun.max")
                     Text("放稳后自动开始；如有不适或发热，请立即停止。").font(.footnote).foregroundStyle(.secondary)
-                }
-                if state.stage.isBusy {
-                    Button(role: .cancel) { capture.stop() } label: {
-                        Label("停止采集", systemImage: "stop.circle.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                        .accessibilityIdentifier("ppg-stop")
-                } else {
-                    Button {
-                        archiveStatus = nil; lastAssessment = nil; showDiagnostics = false; pendingArchiveSave = false; attemptHand = selectedHand; capture.start()
-                    } label: {
-                        Label(state.stage == .idle ? "开始采集" : "重新测量", systemImage: "play.circle.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier(state.stage == .idle ? "ppg-start" : "ppg-retry")
-                        .disabled(phase != .active || (precision && (selectedHand == nil || resting || series.isComplete)))
                 }
                 if state.stage == .idle || state.stage == .failed || state.stage == .stopped {
                     if state.stage == .failed, let correction = PPGCorrectionGuide.forRejection(state.rejectCode, message: state.message) {
@@ -170,7 +173,7 @@ struct PPGCaptureView: View {
             }
 
             if let lastAssessment {
-                Section("身体状态报告") {
+                PulsePanel("身体状态报告", symbol: "waveform.path") {
                     Button { assessment = lastAssessment } label: {
                         Label("查看本次身体状态",systemImage:"heart.text.square")
                     }
@@ -179,7 +182,7 @@ struct PPGCaptureView: View {
             }
 
             if !state.waveform.isEmpty {
-                Section(state.stage == .completed ? "本次完整指尖光学波形" : "实时指尖光学波形") {
+                PulsePanel(state.stage == .completed ? "本次完整指尖光学波形" : "实时指尖光学波形", symbol: "waveform.path") {
                     PPGOpticalTracePlot(frames: state.waveform)
                     Text(state.stage == .completed
                          ? "本次采集的全部相机采样点，按实际帧时间绘制。"
@@ -192,11 +195,11 @@ struct PPGCaptureView: View {
                let shortest = estimate.intervals.min(), let longest = estimate.intervals.max(),
                let first = state.waveform.first, let last = state.waveform.last {
                 if let features = PulseSignalFeatures(intervalsSeconds: estimate.intervals) {
-                    Section("脉搏信号特征") {
+                    PulsePanel("脉搏信号特征", symbol: "waveform.path") {
                         PulseSignalFeaturesView(features: features, duration: state.acquisitionWindow.map { $0.upperBound.timeIntervalSince($0.lowerBound) })
                     }
                 }
-                Section("本次脉搏 · 实验估算") {
+                PulsePanel("本次脉搏 · 实验估算", symbol: "waveform.path") {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("光学脉率", systemImage: "heart.fill").font(.subheadline).foregroundStyle(.red)
                         Text("\(estimate.beatsPerMinute.formatted(.number.precision(.fractionLength(0)))) 次/分")
@@ -228,7 +231,7 @@ struct PPGCaptureView: View {
             }
 
             if state.diagnostics != nil || state.stage == .failed || state.stage == .completed {
-                Section("采集诊断") {
+                PulsePanel("采集诊断", symbol: "waveform.path") {
                     if let rejectCode = state.rejectCode {
                         Label("拒测原因码：" + rejectCode, systemImage: "exclamationmark.circle")
                             .foregroundStyle(.secondary)
@@ -270,7 +273,7 @@ struct PPGCaptureView: View {
                 }
             }
 
-            Section("测量说明") {
+            PulsePanel("测量说明", symbol: "waveform.path") {
                 DisclosureGroup("信号质量与测量局限", isExpanded: $showMeasurementNotes) {
                 Text("采集结束后检查有效时长、帧时序与连续性、曝光、亮度变化、指尖覆盖及峰间距稳定性。任一门禁失败不生成脉率；没有结果不等于正常或异常。")
                 Text("采集进度仅表示经过的时间，不是信号质量百分比。现有门槛为实验性，仍需实际设备记录验证。")
@@ -283,6 +286,9 @@ struct PPGCaptureView: View {
                 PPGWatchContextView(acquisition: state.acquisitionWindow)
                     .id(state.acquisitionWindow)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            captureControl.controlSize(.large).padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
         }
         .navigationTitle(precision ? "精准把脉" : "指尖脉搏信号")
         .task {
