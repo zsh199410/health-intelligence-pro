@@ -24,6 +24,14 @@ enum PulseLocalArchive {
             return PulseArchive()
         }
     }
+    /// The original remains in place. Export is explicit and local.
+    static func recoverySource() throws -> Data { try Data(contentsOf: fileURL()) }
+    static func recoveryExport(_ data: Data, candidate: Bool) throws -> URL {
+        let kind = candidate ? "candidate" : "original"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("PulseArchive-\(kind)-\(UUID().uuidString).json")
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        return url
+    }
     private static func edit(_ change: (inout PulseArchive) throws -> Void) throws {
         var archive = try load()
         try change(&archive)

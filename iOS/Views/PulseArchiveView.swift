@@ -13,7 +13,13 @@ struct PulseArchiveView: View {
 
     var body: some View {
         List {
-            if let error { Section { Text(error).foregroundStyle(.secondary) } }
+            if let error {
+                Section {
+                    Text(error).foregroundStyle(.secondary)
+                    NavigationLink("检查并导出可恢复档案") { PulseArchiveRecoveryView() }
+                        .accessibilityIdentifier("pulse-archive-recovery")
+                }
+            }
             if !archive.completedPrecisionSeries.isEmpty {
                 Section("精准把脉 · 整组历史") {
                     ForEach(archive.completedPrecisionSeries) { series in
@@ -37,9 +43,9 @@ struct PulseArchiveView: View {
                     }
                 }
             }
-            if archive.entries.isEmpty {
+            if archive.entries.isEmpty && error == nil {
                 Section { ContentUnavailableView("暂无完整把脉档案", systemImage: "waveform.path", description: Text("有效采集且质量字段齐全时保存。旧版仅有脉率的记录仍在中心页。")) }
-            } else {
+            } else if error == nil {
                 Section("趋势 · 实际采集时间") {
                     Picker("记录范围", selection: $limit) {
                         Text("10 次").tag(10)
@@ -120,6 +126,6 @@ struct PulseArchiveView: View {
     }
     private func reload() {
         do { archive = try PulseLocalArchive.load(); error = nil }
-        catch { self.error = "档案读取失败；不会覆盖原文件。" }
+        catch { archive = PulseArchive(); self.error = "档案读取失败；不会覆盖原文件。" }
     }
 }
