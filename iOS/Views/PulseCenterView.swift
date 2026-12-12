@@ -48,7 +48,7 @@ struct PulseCenterView: View {
             PulsePanel("智能把脉", symbol: "waveform.path") {
                 Text("从一次真实测量，\n了解当下的身体线索。")
                     .font(.largeTitle.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                Text("光学脉搏、体质问卷与已有健康记录，各自保留来源与时间。")
+                Text("测量后自动融合实际脉搏和手表健康记录。无需答题即可查看身体状态报告。")
                     .font(.subheadline).foregroundStyle(.secondary)
                 NavigationLink { PPGCaptureView() } label: {
                     Label("开始把脉", systemImage: "hand.point.up.left.fill").frame(maxWidth: .infinity).padding(.vertical, 6)
@@ -69,19 +69,6 @@ struct PulseCenterView: View {
                         .accessibilityIdentifier("pulse-dashboard-report")
                 }
             }
-            PulsePanel("我的体质", symbol: "leaf") {
-                if let constitution {
-                    Text(ConstitutionStandardScore.highlighted(constitution).map(\.table.label).joined(separator: "、").isEmpty ? "未达到判定阈值" : ConstitutionStandardScore.highlighted(constitution).map(\.table.label).joined(separator: "、"))
-                        .font(.title2.bold())
-                    Text("本人问卷 · " + constitution.date.formatted()).font(.caption).foregroundStyle(.secondary)
-                    DisclosureGroup("九类分数与调养建议") { ConstitutionResultCard(record: constitution) }
-                } else {
-                    Text("还没有有效问卷").font(.title3.weight(.semibold))
-                    Text(constitutionError ?? "体质由独立问卷辨识，不由光学脉率推断。").font(.subheadline).foregroundStyle(.secondary)
-                }
-                NavigationLink { ConstitutionStandardScoreView() } label: { Label("辨识或更新体质", systemImage: "list.clipboard") }
-                    .accessibilityIdentifier("pulse-dashboard-standard-constitution")
-            }
             PulsePanel("近期趋势与档案", symbol: "chart.xyaxis.line") {
                 trendPreview
                 NavigationLink { PulseArchiveView() } label: { Label("把脉档案与波形", systemImage: "waveform.path.ecg.rectangle") }
@@ -94,6 +81,19 @@ struct PulseCenterView: View {
                 DisclosureGroup("最新心电图 · 独立来源") { latestECGCard }
                 if let lastRefresh { Text("读取于 " + lastRefresh.formatted(date: .omitted, time: .standard)).font(.caption).foregroundStyle(.secondary) }
                 if let status { Text(status).font(.footnote).foregroundStyle(.secondary) }
+            }
+            PulsePanel("可选辅助 · 我的体质", symbol: "leaf") {
+                if let constitution {
+                    Text(ConstitutionStandardScore.highlighted(constitution).map(\.table.label).joined(separator: "、").isEmpty ? "未达到判定阈值" : ConstitutionStandardScore.highlighted(constitution).map(\.table.label).joined(separator: "、"))
+                        .font(.title2.bold())
+                    Text("本人问卷 · " + constitution.date.formatted()).font(.caption).foregroundStyle(.secondary)
+                    DisclosureGroup("九类分数与调养建议") { ConstitutionResultCard(record: constitution) }
+                } else {
+                    Text("尚无独立体质问卷").font(.title3.weight(.semibold))
+                    Text(constitutionError ?? "可选补充，不影响实测报告；自动体质识别仍待验证。").font(.subheadline).foregroundStyle(.secondary)
+                }
+                NavigationLink { ConstitutionStandardScoreView() } label: { Label("辨识或更新体质", systemImage: "list.clipboard") }
+                    .accessibilityIdentifier("pulse-dashboard-standard-constitution")
             }
             PulsePanel("专业资料与学习", symbol: "books.vertical") {
                 NavigationLink { PulsePalpationView() } label: { featureRow("寸关尺切诊", detail: "双腕六部三层 · 人工观察", icon: "hand.raised", tint: .primary) }

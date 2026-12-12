@@ -10,6 +10,7 @@ struct PulseAssessmentReportView: View {
     @State private var rows: [String: Row] = [:]
     @State private var rateReferences: [PulseRateReferenceReview.Reference] = []
     @State private var baseline: PulseAssessmentBaseline?
+    @State private var measuredComparisons: [PulseMeasuredState.Comparison] = []
     @State private var loading = false
     @State private var refreshFinished = false
     @State private var savedSnapshot: PulseAssessmentSnapshot?
@@ -94,6 +95,31 @@ struct PulseAssessmentReportView: View {
                     Button("授权或重新读取健康记录") { Task { await refresh(authorize:true) } }.disabled(loading)
                     Text("所有独立读数保留实际时间与来源。时间重叠不代表逐搏同步，不等待手表产生新样本。").font(.footnote)
                 }
+                PulsePanel("实测身体状态 · 自动分析", symbol: "chart.line.uptrend.xyaxis") {
+                    Text("无需问卷。根据实际光学、手表记录和个人历史，分别解释可用证据。")
+                        .font(.subheadline)
+                        .accessibilityIdentifier("pulse-measured-state-first")
+                    if let comparison = PulseHistoryComparison.compare(input, entries: archiveHistory) {
+                        LabeledContent("同手同通道历史参照", value: format(comparison.medianRate) + " 次/分")
+                        Text("过去 \(comparison.days) 个独立日；本次差值 \(format(comparison.difference)) 次/分。仅比较实际光学数据。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(PulseMeasuredState.Metric.allCases, id: \.rawValue) { metric in
+                        VStack(alignment: .leading, spacing: 4) {
+                            LabeledContent(metric.rawValue, value: rows[metric.rawValue]?.value ?? (loading ? "读取中" : "—"))
+                            if let comparison = measuredComparisons.first(where: { $0.metric == metric }) {
+                                ForEach(Array(comparison.textLines.enumerated()), id: \.offset) { index, line in
+                                    if index != 0 || !line.isEmpty { Text(line).font(.caption).foregroundStyle(.secondary) }
+                                }
+                            } else {
+                                if let detail = rows[metric.rawValue]?.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                                Text("尚无可用的同设备近期个人参照；不判断改善、恶化或正常。").font(.caption)
+                            }
+                        }
+                    }
+                    Text("血压、血糖、睡眠等其他独立实测记录见下方；没有传感数据时不由脉率倒推。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 PulsePanel("证据关联解读", symbol: "point.3.connected.trianglepath.dotted") {
                     Text("各来源独立判断：本次实测、问卷、人工观察与专业转录不会互相替代。").font(.subheadline)
                     if findings.isEmpty {
@@ -130,21 +156,6 @@ struct PulseAssessmentReportView: View {
                     }
                     Text("仅从已读取的10分钟内真实参考记录按时间选择；每条参考最多用于一轮。短时光学与较长 ECG 可能并非同一时间窗，数值差不代表测量误差或医学验证。")
                         .font(.footnote).foregroundStyle(.secondary)
-                }
-                PulsePanel("中医体质辨识", symbol: "heart.text.square") {
-                    if let constitution {
-                        ConstitutionResultCard(record: constitution)
-                        Button("重新辨识体质") { showingConstitution = true }
-                    } else {
-                        Text(constitutionLoaded ? "尚无有效体质问卷" : "正在读取体质档案…").font(.title3.bold())
-                        Text("完成问卷后，本页直接展示体质及转化分，不必重新把脉。")
-                        Button { showingConstitution = true } label: {
-                            Label("立即辨识体质 · 26 道独立题", systemImage: "list.clipboard")
-                        }.buttonStyle(.borderedProminent)
-                        .accessibilityIdentifier("pulse-assessment-constitution-start")
-                    }
-                    if let constitutionMessage { Text(constitutionMessage).font(.caption).foregroundStyle(.secondary) }
-                    Text("依据 GB/T 46939-2025 问卷计分规则，可有多种体质；不属于光学测量结果或疾病诊断。").font(.footnote).foregroundStyle(.secondary)
                 }
                 if input.rounds.count > 1 {
                     PulsePanel("多轮真实波形对照", symbol: "heart.text.square") {
@@ -194,6 +205,21 @@ struct PulseAssessmentReportView: View {
                     Text("肝肾功能、血液成分及器官疾病需要实际化验或医学检查。缺少证据时不作正常或异常判断。")
                     Text("中医体质须独立量表评估，脏腑辨证须专业资料；不从光学脉搏自动推断。")
                     Text("突发胸痛、严重呼吸困难、昏厥或卒中征象应立即寻求急救，不等待把脉。").font(.footnote)
+                }
+                PulsePanel("可选辅助 · 中医体质问卷", symbol: "leaf") {
+                    if let constitution {
+                        ConstitutionResultCard(record: constitution)
+                        Button("重新辨识体质") { showingConstitution = true }
+                    } else {
+                        Text(constitutionLoaded ? "尚无有效体质问卷" : "正在读取体质档案…").font(.title3.bold())
+                        Text("不用答题也能完成、保存及导出实测报告。若希望获得独立体质问卷结果，可自愿补充。")
+                        Button { showingConstitution = true } label: {
+                            Label("可选：补充体质问卷", systemImage: "list.clipboard")
+                        }.buttonStyle(.bordered)
+                        .accessibilityIdentifier("pulse-assessment-constitution-start")
+                    }
+                    if let constitutionMessage { Text(constitutionMessage).font(.caption).foregroundStyle(.secondary) }
+                    Text("依据 GB/T 46939-2025 问卷计分规则，可有多种体质；不属于光学测量结果或疾病诊断。").font(.footnote).foregroundStyle(.secondary)
                 }
                 PulsePanel("四诊合参 · 明确关联资料", symbol: "list.clipboard") {
                     if traditional.isEmpty { Text("没有与本次光学档案明确关联的四诊资料；不代入其他历史记录。").foregroundStyle(.secondary) }
@@ -289,12 +315,15 @@ struct PulseAssessmentReportView: View {
         }
         if input.outcome == .rejected || input.outcome == .stopped { lines.append("下一步：调整覆盖与遮光、休息后重测；本次不使用历史值生成脉率。") }
         if input.outcome == .inconsistent { lines.append("下一步：保持同手、同姿势和环境，在充分休息后重新完成三轮。") }
-        if constitution == nil { lines.append("体质尚未评估：可完成独立问卷，再与本次实际数据一起阅读。") }
+        if constitution == nil { lines.append("无需问卷即可阅读实测报告；自动体质识别尚未经验证。") }
         lines.append("睡眠、活动、疲劳和测量环境都可能影响指标，持续变化需结合实际情况评估。")
         return lines
     }
     private var reportText: String {
-        var lines = ["身体状态报告 · \(input.date.formatted())", "中医体质辨识 · 独立问卷"]
+        var lines = ["身体状态报告 · \(input.date.formatted())", "实测身体状态 · 自动分析"] + summary
+        for comparison in measuredComparisons { lines += comparison.textLines }
+        if measuredComparisons.isEmpty { lines.append("尚无符合条件的近期同设备个人参照；保留独立实测读数。") }
+        lines.append("可选辅助 · 中医体质问卷（不影响报告）")
         if let constitution {
             lines.append("GB/T 46939-2025 计分 · 问卷日期 \(constitution.date.formatted())")
             lines.append(constitution.date > input.date ? "报告观测后补充问卷，非同期测量。" : "历史问卷，非本次光学测量。")
@@ -302,7 +331,6 @@ struct PulseAssessmentReportView: View {
                 lines.append("\(item.table.label)：\(format(item.score)) 分 · \(item.outcome.rawValue)")
             }
         } else { lines.append("尚无有效体质问卷，不由光学推断。") }
-        lines += summary
         if let rate = input.rate { lines.append("本次实验光学脉率：\(format(rate)) 次/分") }
         if let reason = input.reason { lines.append(reason) }
         for (i, round) in input.rounds.enumerated() {
@@ -443,12 +471,14 @@ struct PulseAssessmentReportView: View {
         var next: [String: Row] = [:]
         var references: [PulseRateReferenceReview.Reference] = []
         var newBaseline: PulseAssessmentBaseline?
+        var comparisons: [PulseMeasuredState.Comparison] = []
         let failed = Row(value:"—",detail:"读取失败",available:false)
         let missing = Row(value:"—",detail:"暂无可读取记录",available:false)
         for m in descriptors {
             guard !Task.isCancelled else { return }
             guard let type = HKObjectType.quantityType(forIdentifier:m.id) else { continue }
             do {
+                let measuredMetric = PulseMeasuredState.Metric(rawValue: m.name)
                 let samples = try await query(type,predicate:predicate,limit:m.id == .restingHeartRate ? 201 : 1)
                     .compactMap { $0 as? HKQuantitySample }
                 var chosen = samples.first
@@ -471,6 +501,30 @@ struct PulseAssessmentReportView: View {
                 let value = s.quantity.doubleValue(for:m.unit)*m.scale
                 guard value.isFinite, value > 0, m.suffix != "%" || value <= 100 else { continue }
                 next[m.name] = row(format(value)+" "+m.suffix,start:s.startDate,end:s.endDate,source:label(s),hours:m.hours,overlap:m.overlap,sample:s,name:m.name)
+                if let measuredMetric, input.date.timeIntervalSince(s.endDate) <= measuredMetric.recentHours * 3600,
+                   let device = s.device?.localIdentifier, !device.isEmpty,
+                   PulseEvidenceReview.healthSource(deviceModel: s.device?.model, manufacturer: s.device?.manufacturer,
+                       manuallyEntered: s.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true) == .watch {
+                    // Read bounded history separately. Reaching the cap means
+                    // incomplete coverage: omit comparison, retain actual row.
+                    do {
+                        let historical = try await query(type, predicate: predicate, limit: 1001).compactMap { $0 as? HKQuantitySample }
+                        if historical.count <= 1000 {
+                            let points = historical.filter {
+                                $0.device?.localIdentifier == device &&
+                                $0.sourceRevision.source.bundleIdentifier == s.sourceRevision.source.bundleIdentifier &&
+                                $0.sourceRevision.version == s.sourceRevision.version &&
+                                PulseEvidenceReview.healthSource(deviceModel: $0.device?.model, manufacturer: $0.device?.manufacturer,
+                                    manuallyEntered: $0.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true) == .watch
+                            }.map { p in PulseHealthTrend.Point(id: p.uuid, start: p.startDate, end: p.endDate,
+                                value: p.quantity.doubleValue(for: m.unit)*m.scale, source: label(p)) }
+                            let current = PulseHealthTrend.Point(id: s.uuid, start: s.startDate, end: s.endDate, value: value, source: label(s))
+                            if let result = PulseMeasuredState.compare(metric: measuredMetric, current: current, prior: points, through: input.date) {
+                                comparisons.append(result)
+                            }
+                        }
+                    } catch { /* Baseline unavailable, actual row remains. */ }
+                }
                 if m.id == .restingHeartRate, samples.count <= 200,
                    input.date.timeIntervalSince(s.endDate) <= m.hours*3600,
                    let device = s.device?.localIdentifier, !device.isEmpty,
@@ -557,7 +611,7 @@ struct PulseAssessmentReportView: View {
         }
         guard !Task.isCancelled else { return }
         for key in groups.flatMap({ $0.1 }) where next[key] == nil { next[key] = missing }
-        rows = next; baseline = newBaseline; rateReferences = references
+        rows = next; baseline = newBaseline; rateReferences = references; measuredComparisons = comparisons
         message = "已读取可访问记录，不要求手表补测。"
     }
     private func rateReference(_ sample: HKSample, kind: PulseRateReferenceReview.Kind, rate: Double) -> PulseRateReferenceReview.Reference {
