@@ -11,6 +11,9 @@ final class PulseBatchThreeTests: XCTestCase {
             if down { app.swipeDown() } else { app.swipeUp() }
         }
         XCTAssertTrue(target.waitForExistence(timeout: 10), id)
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: target)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, id)
+        XCTAssertTrue(target.isEnabled, id)
         XCTAssertTrue(target.isHittable, id); target.tap()
     }
     private func shot(_ name: String) {
@@ -38,7 +41,13 @@ final class PulseBatchThreeTests: XCTestCase {
             for name in ["Allow", "允许", "OK", "好"] where alert.buttons[name].exists { alert.buttons[name].tap(); return true }
             return false
         }
-        tap("ppg-start"); app.tap(); tap("pulse-assessment-result")
+        tap("ppg-start")
+        // A specific, inert navigation target handles a camera-permission
+        // interruption without sending an unscoped tap to a zero-sized window.
+        app.navigationBars["指尖脉搏信号"].tap()
+        let began = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["ppg-start"])
+        XCTAssertEqual(XCTWaiter.wait(for: [began], timeout: 10), .completed, "Single start tap must leave idle before seeking a report")
+        tap("pulse-assessment-result")
         XCTAssertTrue(app.navigationBars["身体状态报告"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["本次无有效脉率"].waitForExistence(timeout: 10))
         let explanation = app.staticTexts["本次未形成有效光学证据；可继续查看独立健康记录与问卷。"]
