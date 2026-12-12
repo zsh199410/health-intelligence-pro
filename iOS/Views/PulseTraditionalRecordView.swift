@@ -129,6 +129,18 @@ struct PulsePalpationView: View {
 }
 
 struct PulseFourExaminationView: View {
+    private let preferredOpticalIDs: [UUID]?
+    private let onSaved: (() -> Void)?
+    init(preferredOpticalIDs: [UUID]? = nil, onSaved: (() -> Void)? = nil) {
+        self.preferredOpticalIDs = preferredOpticalIDs
+        self.onSaved = onSaved
+    }
+    private var selectableOptical: [PulseArchive.Entry] {
+        if let preferredOpticalIDs {
+            return archive.newestFirst.filter { preferredOpticalIDs.contains($0.id) }
+        }
+        return Array(archive.newestFirst.prefix(30))
+    }
     @State private var observer = TCM.Observer.selfObservation
     @State private var notes: [TCM.Exam: String] = [:]
     @State private var optical: UUID?
@@ -161,7 +173,15 @@ struct PulseFourExaminationView: View {
             Section("可选关联记录") {
                 Picker("光学测量", selection: $optical) {
                     Text("不关联").tag(nil as UUID?)
-                    ForEach(archive.newestFirst.prefix(30)) { item in Text(item.optical.start.formatted()).tag(Optional(item.id)) }
+                    ForEach(selectableOptical) { item in
+                        Text(item.optical.start.formatted() + " · " + (item.optical.hand?.rawValue ?? "未标记")).tag(Optional(item.id))
+                    }
+                }
+                if let preferredOpticalIDs {
+                    Text(preferredOpticalIDs.isEmpty
+                         ? "本次没有可关联的有效光学档案，只能独立保存四诊资料。"
+                         : "仅显示本次报告的实际轮次；多轮测量请选择明确关联的一轮。")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Picker("人工切诊", selection: $palpation) {
                     Text("不关联").tag(nil as UUID?)
@@ -169,15 +189,28 @@ struct PulseFourExaminationView: View {
                 }
                 Picker("体质计分记录", selection: $constitution) {
                     Text("不关联").tag(nil as UUID?)
-                    ForEach(constitutions.reversed().prefix(30)) { item in Text(item.date.formatted()).tag(Optional(item.id)) }
+                    ForEach(ConstitutionStandardScore.partition(constitutions, through: Date()).verified.sorted { $0.date > $1.date }.prefix(30)) { item in
+                        Text(item.date.formatted()).tag(Optional(item.id))
+                    }
                 }
                 Text("关联表示资料归组，不表示同一时间或诊断一致。").font(.footnote)
-                Button("保存四诊资料") {
+                Button(onSaved == nil ? "保存四诊资料" : "保存并返回身体报告") {
+                    if let preferredOpticalIDs, !preferredOpticalIDs.isEmpty {
+                        guard let optical, selectableOptical.contains(where: { $0.id == optical }) else {
+                            message = "请选择本次报告的一条实际光学记录。"; return
+                        }
+                        guard notes.values.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) ||
+                              palpation != nil ||
+                              (observer == .clinicianReport && !conclusion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) else {
+                            message = "请填写实际四诊观察、切诊资料或专业转录，不仅保存空关联。"; return
+                        }
+                    }
                     guard let item = TCM.FourExam(date: Date(), observer: observer, notes: notes, opticalRecordID: optical, palpationRecordID: palpation, constitutionRecordID: constitution, professionalConclusion: observer == .clinicianReport ? conclusion : nil) else { message = "请填写实际资料。"; return }
                     do {
                         var current = try PulseTraditionalStore.read(file, as: TCM.FourExam.self)
                         current.append(item); try PulseTraditionalStore.write(current, to: file)
                         records = current; notes = [:]; optical = nil; palpation = nil; constitution = nil; conclusion = ""; message = "已保存。"
+                        onSaved?()
                     } catch { message = "保存失败，原文件未覆盖。" }
                 }
                 if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
@@ -215,6 +248,11 @@ struct PulseFourExaminationView: View {
             do { palpations = try PulseTraditionalStore.read("palpation-v1.json", as: TCM.Palpation.self) } catch { palpations = []; failed = true }
             do { constitutions = try PulseConstitutionScoreStore.read() } catch { constitutions = []; failed = true }
             do { records = try PulseTraditionalStore.read(file, as: TCM.FourExam.self) } catch { records = []; failed = true }
+            if let preferredOpticalIDs, preferredOpticalIDs.count == 1,
+               let first = selectableOptical.first, optical == nil {
+                optical = first.id
+            }
+            if let selected = optical, !selectableOptical.contains(where: { $0.id == selected }) { optical = nil }
             if failed { message = "部分资料读取失败，不覆盖原文件。" }
         }
         .confirmationDialog("删除此四诊资料？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {

@@ -17,6 +17,7 @@ struct PulseAssessmentReportView: View {
     @State private var constitution: ConstitutionStandardScore.Record?
     @State private var constitutionMessage: String?
     @State private var showingConstitution = false
+    @State private var showingTraditional = false
     @State private var constitutionLoaded = false
     @State private var evidence: [PulseAssessmentEvidence] = []
     @State private var evidenceMessage: String?
@@ -195,7 +196,8 @@ struct PulseAssessmentReportView: View {
                     Text("突发胸痛、严重呼吸困难、昏厥或卒中征象应立即寻求急救，不等待把脉。").font(.footnote)
                 }
                 PulsePanel("四诊合参 · 明确关联资料", symbol: "list.clipboard") {
-                    if traditional.isEmpty { Text(traditionalMessage ?? "没有与本次光学档案明确关联的四诊资料；不代入其他历史记录。").foregroundStyle(.secondary) }
+                    if traditional.isEmpty { Text("没有与本次光学档案明确关联的四诊资料；不代入其他历史记录。").foregroundStyle(.secondary) }
+                    if let traditionalMessage { Text(traditionalMessage).font(.footnote).foregroundStyle(.secondary) }
                     ForEach(traditional) { record in
                         DisclosureGroup(record.observer.rawValue + " · " + record.date.formatted()) {
                             ForEach(PulseTraditionalRecord.Exam.allCases, id: \.self) { exam in
@@ -206,7 +208,8 @@ struct PulseAssessmentReportView: View {
                             }
                         }
                     }
-                    NavigationLink("补充或查看四诊资料") { PulseFourExaminationView() }
+                    Button("补充本次四诊资料") { showingTraditional = true }
+                        .accessibilityIdentifier("pulse-assessment-add-four-exam")
                 }
                 PulsePanel("报告与专业资料", symbol: "heart.text.square") {
                     Button { saveSnapshot() } label: {
@@ -221,7 +224,7 @@ struct PulseAssessmentReportView: View {
                     ShareLink(item:reportText) { Label("分享本次报告",systemImage:"square.and.arrow.up") }.disabled(loading || !refreshFinished)
                     if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText, rounds: input.rounds, traces: evidence.map(\.trace), constitution: constitution).id(reportText) }
                     Button("中医体质重新辨识") { showingConstitution = true }
-                    NavigationLink("四诊专业记录") { PulseFourExaminationView() }
+                    Button("四诊专业记录") { showingTraditional = true }
                     NavigationLink("实际健康记录与趋势") { PulseAdditionalHealthView() }
                 }
             }
@@ -237,6 +240,21 @@ struct PulseAssessmentReportView: View {
                     })
                     .toolbar { ToolbarItem(placement: .cancellationAction) {
                         Button("取消") { showingConstitution = false }
+                    } }
+                }
+            }
+            .sheet(isPresented: $showingTraditional, onDismiss: {
+                loadEvidence()
+                loadConstitution()
+                loadTraditional()
+                if savedSnapshot != nil { saveMessage = "已保存的旧报告快照不变；当前补充资料可重新导出。" }
+            }) {
+                NavigationStack {
+                    PulseFourExaminationView(preferredOpticalIDs: evidence.compactMap(\.recordID), onSaved: {
+                        showingTraditional = false
+                    })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { showingTraditional = false }
                     } }
                 }
             }
@@ -303,6 +321,7 @@ struct PulseAssessmentReportView: View {
         if rateMatches.isEmpty { lines.append("无可匹配的 Apple Watch 心率或 ECG 参考。") }
         for match in rateMatches { lines += match.textLines }
         lines += ["证据关联解读"] + PulseEvidenceReview.textLines(findings)
+        if let traditionalMessage { lines.append(traditionalMessage) }
         lines.append("本次脉搏深度分析")
         if evidence.isEmpty { lines.append("无可用本次波形或间期明细。") }
         if let evidenceMessage { lines.append(evidenceMessage) }
@@ -345,15 +364,24 @@ struct PulseAssessmentReportView: View {
     }
     @MainActor private func loadTraditional() {
         let ids = Set(evidence.compactMap(\.recordID))
+        let now = Date()
+        evidenceReviewDate = now
         do { palpationHistory = try PulseTraditionalStore.read("palpation-v1.json", as: PulseTraditionalRecord.Palpation.self) }
         catch { palpationHistory = [] }
         do {
-            traditional = try PulseTraditionalStore.read("four-exam-v1.json", as: PulseTraditionalRecord.FourExam.self)
-                .filter { item in item.date.timeIntervalSince1970.isFinite && item.date <= Date() && item.opticalRecordID.map(ids.contains) == true }
-                .compactMap { item in PulseTraditionalRecord.FourExam(id: item.id, date: item.date, observer: item.observer, notes: item.notes, opticalRecordID: item.opticalRecordID, palpationRecordID: item.palpationRecordID, constitutionRecordID: item.constitutionRecordID, professionalConclusion: item.professionalConclusion) }
-                .sorted { $0.date > $1.date }
-            traditional = Array(traditional.prefix(5))
-            traditionalMessage = nil
+            let all = try PulseTraditionalStore.read("four-exam-v1.json", as: PulseTraditionalRecord.FourExam.self)
+            let counts = Dictionary(grouping: all, by: \.id)
+            let linked = all.filter { $0.opticalRecordID.map(ids.contains) == true }
+            let valid = linked.filter { item in
+                guard counts[item.id]?.count == 1, item.date.timeIntervalSince1970.isFinite, item.date <= now,
+                      let rebuilt = PulseTraditionalRecord.FourExam(id: item.id, date: item.date, observer: item.observer, notes: item.notes, opticalRecordID: item.opticalRecordID, palpationRecordID: item.palpationRecordID, constitutionRecordID: item.constitutionRecordID, professionalConclusion: item.professionalConclusion) else { return false }
+                return rebuilt == item
+            }.sorted { $0.date > $1.date }
+            traditional = Array(valid.prefix(5))
+            var notices: [String] = []
+            if valid.count != linked.count { notices.append("部分关联资料重复或校验失败，未纳入本报告。") }
+            if valid.count > 5 { notices.append("本报告仅呈现最近5份有效关联资料；完整资料保留在四诊记录中。") }
+            traditionalMessage = notices.isEmpty ? nil : notices.joined(separator: "\n")
         } catch { traditional = []; traditionalMessage = "本地四诊资料读取失败，原文件未覆盖。" }
     }
     @MainActor private func loadConstitution() {
