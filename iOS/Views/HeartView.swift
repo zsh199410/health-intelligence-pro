@@ -38,6 +38,29 @@ struct HeartView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("ecg-center-entry")
                     NavigationLink {
+                        PulseCenterView()
+                    } label: {
+                        HealthCard {
+                            HStack(alignment: .center, spacing: 12) {
+                                Image(systemName: "waveform")
+                                    .font(.title2)
+                                    .foregroundStyle(HealthTheme.teal)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("把脉中心").font(.headline)
+                                        .foregroundStyle(HealthTheme.ink)
+                                    Text("完整流程 · 手表手机同测 · 中医风")
+                                        .font(.caption).foregroundStyle(HealthTheme.muted)
+                                }
+                                Spacer(minLength: 4)
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("ppg-heart-entry")
+                    NavigationLink {
                         CardiovascularRecoveryView()
                     } label: {
                         HealthCard {

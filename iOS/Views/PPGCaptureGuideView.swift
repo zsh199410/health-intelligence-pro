@@ -1,254 +1,222 @@
 import SwiftUI
 
-/// 指尖脉搏采集放置示意图：纯 SwiftUI 矢量绘制，不含图片资源。
-/// 事实口径（codex/phase3-waveform，PPGCameraCapture.swift）：
-/// 后置广角镜头（.builtInWideAngleCamera，position: .back）＋闪光灯作补光（手电，0.1 亮度）。
-/// 机型布局按 iPhone 16 Pro Max 背面：三摄三角布局，广角左上、超广角左下、长焦右侧，
-/// 闪光灯在相机台右上、激光雷达在右下。图示只作方位示意，标签以功能为准。
-enum PPGFingertipPlacement {
-    case correct
-    case lensOnly
-    case flashOnly
-    case tilted
-    case pressed
-    case moving
+/// A functional close-up rather than a claim about the physical lens layout.
+/// Distinct numbered finger pads make the verified two-finger method explicit.
+enum PPGFingertipPlacement: CaseIterable {
+    case correct, lensOnly, flashOnly, tilted, pressed, moving
 }
 
 struct PPGPhoneBackDiagramView: View {
     var placement: PPGFingertipPlacement = .correct
-    var showLabels: Bool = true
-
+    var showLabels = true
+    var step: Int = 3
+    var movement: CGFloat = 0
+    private var good: Bool { placement == .correct }
     var body: some View {
-        ZStack {
-            phoneBody
-            cameraPlateau
-            lensView(center: CGPoint(x: 50, y: 50), radius: 16, highlighted: true)
-            lensView(center: CGPoint(x: 50, y: 104), radius: 16, highlighted: false)
-            lensView(center: CGPoint(x: 104, y: 77), radius: 16, highlighted: false)
-            flashView
-            lidarView
-            fingertip
+        VStack(spacing: 10) {
             if showLabels {
-                labels
+                HStack(spacing: 12) {
+                    Label("1 食指 · 主镜头", systemImage: "1.circle.fill").foregroundStyle(.blue)
+                    Spacer(minLength: 0)
+                    Label("2 中指 · 闪光灯", systemImage: "2.circle.fill").foregroundStyle(.orange)
+                }
+                .font(.caption.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            GeometryReader { geometry in
+                let w = geometry.size.width, h = geometry.size.height
+                let left = w * 0.28, right = w * 0.72, y = h * 0.46
+                let diameter = min(w * 0.22, h * 0.34)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 22).fill(Color(uiColor: .secondarySystemBackground))
+                    RoundedRectangle(cornerRadius: 22).strokeBorder(.secondary.opacity(0.3))
+                    Circle().fill(Color.black.opacity(0.85)).overlay {
+                        Circle().strokeBorder(Color.blue, lineWidth: 3)
+                    }.frame(width: diameter, height: diameter).position(x: left, y: y)
+                    Circle().fill(Color.yellow.opacity(0.85)).overlay {
+                        Circle().strokeBorder(Color.orange, lineWidth: 3)
+                    }.frame(width: diameter * 0.68, height: diameter * 0.68).position(x: right, y: y)
+                    if placement != .flashOnly && (!good || step >= 1) {
+                        pad(number: "1", color: .blue, diameter: diameter, pressed: placement == .pressed)
+                            .rotationEffect(.degrees(placement == .tilted ? -24 : 0))
+                            .position(x: left + (placement == .moving ? diameter * 0.28 : 0),
+                                      y: y + (good ? movement : 0))
+                    }
+                    if placement != .lensOnly && (!good || step >= 2) {
+                        pad(number: "2", color: .orange, diameter: diameter, pressed: placement == .pressed)
+                            .rotationEffect(.degrees(placement == .tilted ? 24 : 0))
+                            .position(x: right, y: y + (good ? movement : 0))
+                    }
+                    if good && step >= 3 {
+                        RoundedRectangle(cornerRadius: 25)
+                            .strokeBorder(.green, style: StrokeStyle(lineWidth: 3, dash: [7, 5]))
+                            .frame(width: w * 0.92, height: h * 0.83)
+                            .position(x: w / 2, y: h / 2)
+                    }
+                    if placement == .tilted || placement == .lensOnly || placement == .flashOnly {
+                        Image(systemName: "sun.max.fill").foregroundStyle(.orange).font(.title2)
+                            .position(x: w * 0.89, y: h * 0.13)
+                    }
+                    if placement == .pressed {
+                        Image(systemName: "arrow.down.circle.fill").foregroundStyle(.red).font(.title2)
+                            .position(x: w / 2, y: h * 0.16)
+                    }
+                    if placement == .moving {
+                        Image(systemName: "arrow.left.and.right").foregroundStyle(.red).font(.title2)
+                            .position(x: w / 2, y: h * 0.18)
+                    }
+                }
+            }
+            .frame(height: 158)
+            .accessibilityHidden(true)
+            if showLabels {
+                Text(good && step >= 3 ? "绿色虚线：另一只手遮住周边漏光，勿增加压力" : "功能位置示意 · 不是固定机型的镜头排列")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: 320, height: 400)
-        .accessibilityLabel("手机背面示意图：后置广角镜头在左上，闪光灯在右上")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("双指放置示意：食指盖实际后置主镜头，中指盖闪光灯，轻贴，遮住周边漏光")
     }
-
-    private var phoneBody: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 28)
-                .fill(Color(.secondarySystemBackground))
-                .frame(width: 180, height: 380)
-            RoundedRectangle(cornerRadius: 28)
-                .stroke(Color.primary.opacity(0.25), lineWidth: 1)
-                .frame(width: 180, height: 380)
-        }
-        .position(x: 100, y: 200)
-    }
-
-    private var cameraPlateau: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(.tertiarySystemBackground))
-                .frame(width: 110, height: 110)
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.primary.opacity(0.2), lineWidth: 1)
-                .frame(width: 110, height: 110)
-        }
-        .position(x: 77, y: 77)
-    }
-
-    private func lensView(center: CGPoint, radius: CGFloat, highlighted: Bool) -> some View {
-        ZStack {
-            Circle()
-                .fill(Color(.systemBackground))
-                .frame(width: radius * 2, height: radius * 2)
-            Circle()
-                .stroke(highlighted ? Color.accentColor : Color.primary.opacity(0.35), lineWidth: highlighted ? 2 : 1)
-                .frame(width: radius * 2, height: radius * 2)
-            Circle()
-                .fill(Color.primary.opacity(0.5))
-                .frame(width: radius, height: radius)
-            Circle()
-                .fill(Color.white.opacity(0.7))
-                .frame(width: radius * 0.35, height: radius * 0.35)
-                .offset(x: -radius * 0.25, y: -radius * 0.25)
-        }
-        .position(center)
-    }
-
-    private var flashView: some View {
-        RoundedRectangle(cornerRadius: 6)
-            .fill(Color.yellow.opacity(0.85))
-            .frame(width: 22, height: 12)
-            .position(x: 104, y: 38)
-    }
-
-    private var lidarView: some View {
-        Circle()
-            .fill(Color.primary.opacity(0.35))
-            .frame(width: 14, height: 14)
-            .position(x: 104, y: 112)
-    }
-
-    @ViewBuilder
-    private var fingertip: some View {
-        switch placement {
-        case .correct:
-            fingertipShape(center: CGPoint(x: 77, y: 44), width: 100, height: 48, rotation: 0, ghost: false)
-        case .lensOnly:
-            fingertipShape(center: CGPoint(x: 50, y: 50), width: 54, height: 50, rotation: 0, ghost: false)
-        case .flashOnly:
-            fingertipShape(center: CGPoint(x: 104, y: 38), width: 54, height: 42, rotation: 0, ghost: false)
-        case .tilted:
-            fingertipShape(center: CGPoint(x: 77, y: 44), width: 100, height: 48, rotation: 28, ghost: false)
-        case .pressed:
-            fingertipShape(center: CGPoint(x: 77, y: 44), width: 110, height: 30, rotation: 0, ghost: false)
-            Image(systemName: "chevron.down")
-                .foregroundStyle(Color.red)
-                .position(x: 60, y: 12)
-            Image(systemName: "chevron.down")
-                .foregroundStyle(Color.red)
-                .position(x: 94, y: 12)
-        case .moving:
-            fingertipShape(center: CGPoint(x: 62, y: 44), width: 100, height: 48, rotation: 0, ghost: true)
-            fingertipShape(center: CGPoint(x: 92, y: 44), width: 100, height: 48, rotation: 0, ghost: false)
-        }
-    }
-
-    private func fingertipShape(center: CGPoint, width: CGFloat, height: CGFloat, rotation: Double, ghost: Bool) -> some View {
-        Capsule()
-            .fill(Color.accentColor.opacity(ghost ? 0.07 : 0.18))
-            .overlay(Capsule().stroke(Color.accentColor.opacity(ghost ? 0.3 : 0.8), lineWidth: 1.5))
-            .frame(width: width, height: height)
-            .rotationEffect(.degrees(rotation))
-            .position(center)
-    }
-
-    private var labels: some View {
-        Group {
-            Path { path in
-                path.move(to: CGPoint(x: 68, y: 50))
-                path.addLine(to: CGPoint(x: 192, y: 62))
+    private func pad(number: String, color: Color, diameter: CGFloat, pressed: Bool) -> some View {
+        VStack(spacing: 0) {
+            ZStack {
+                RoundedRectangle(cornerRadius: diameter * 0.48)
+                    .fill(Color(red: 0.94, green: 0.76, blue: 0.61))
+                RoundedRectangle(cornerRadius: diameter * 0.48)
+                    .strokeBorder(color, lineWidth: 3)
+                Text(number).font(.title2.bold()).foregroundStyle(.black)
             }
-            .stroke(Color.secondary, lineWidth: 1)
-            Text("后置广角镜头")
-                .font(.caption)
-                .position(x: 252, y: 62)
-            Path { path in
-                path.move(to: CGPoint(x: 116, y: 38))
-                path.addLine(to: CGPoint(x: 192, y: 28))
-            }
-            .stroke(Color.secondary, lineWidth: 1)
-            Text("闪光灯 · 0.1 亮度补光")
-                .font(.caption)
-                .position(x: 252, y: 28)
-            Path { path in
-                path.move(to: CGPoint(x: 127, y: 44))
-                path.addLine(to: CGPoint(x: 192, y: 44))
-            }
-            .stroke(Color.secondary, lineWidth: 1)
-            Text("指腹")
-                .font(.caption)
-                .bold()
-                .position(x: 252, y: 44)
+            .frame(width: diameter * 1.22, height: diameter * (pressed ? 0.88 : 1.25))
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color(red: 0.94, green: 0.76, blue: 0.61))
+                .frame(width: diameter * 0.83, height: diameter * 0.36)
         }
     }
 }
 
-struct PPGCaptureGuideView: View {
+struct PPGPlacementAnimationView: View {
+    var identifierPrefix = "ppg-guide"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var playing = true
+    @State private var selected = 0
+    @State private var started = Date()
+    private let titles = ["找到部件", "食指盖主镜头", "中指盖闪光灯", "遮光并轻贴静止"]
+    private let instructions = [
+        "将手机放稳，确认实际使用的后置主镜头和闪光灯。",
+        "食指指腹轻盖主镜头，不用指甲，不用力压。",
+        "同一只手的中指覆盖闪光灯，两个位置同时盖严。",
+        "另一只手遮住周围强光，保持静止；定位成功后会自动开始。"
+    ]
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("正确放置手指")
-                    .font(.title2)
-                    .bold()
-                PPGPhoneBackDiagramView(placement: .correct, showLabels: true)
-                    .frame(maxWidth: .infinity)
-                Text("请将食指指腹轻轻覆盖后置广角镜头和闪光灯，保持静止约 12 秒。")
-                    .font(.body)
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("同时做到")
-                        .font(.headline)
-                    bulletRow(text: "同时覆盖镜头和补光灯", correct: true)
-                    bulletRow(text: "不要按压过重", correct: true)
-                    bulletRow(text: "保持手指稳定不移动", correct: true)
-                    bulletRow(text: "若提示信号差，请重新放置后再测量", correct: true)
-                }
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("正确放置")
-                        .font(.headline)
-                    HStack(alignment: .center, spacing: 12) {
-                        PPGPhoneBackDiagramView(placement: .correct, showLabels: false)
-                            .scaleEffect(0.25)
-                            .frame(width: 80, height: 100)
-                        VStack(alignment: .leading, spacing: 6) {
-                            bulletRow(text: "指腹完整覆盖镜头和闪光灯", correct: true)
-                            bulletRow(text: "手指轻放", correct: true)
-                            bulletRow(text: "保持静止", correct: true)
-                            bulletRow(text: "约 12 秒自动结束", correct: true)
-                        }
+        VStack(alignment: .leading, spacing: 12) {
+            TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !playing || reduceMotion)) { timeline in
+                let elapsed = max(0, timeline.date.timeIntervalSince(started))
+                let index = playing && !reduceMotion ? Int(elapsed / 2.5) % titles.count : selected
+                let phase = elapsed.truncatingRemainder(dividingBy: 2.5)
+                let offset: CGFloat = playing && !reduceMotion && (index == 1 || index == 2) ? CGFloat(max(0, 1 - phase / 0.6)) * -24 : 0
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("步骤 \(index + 1)/4").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(titles[index]).font(.headline)
                     }
+                    PPGPhoneBackDiagramView(step: index, movement: offset)
+                    Text(instructions[index]).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    ProgressView(value: Double(index + 1), total: 4)
                 }
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("错误放置")
-                        .font(.headline)
-                    wrongRow(placement: .lensOnly, caption: "只盖住镜头，没盖住闪光灯")
-                    wrongRow(placement: .flashOnly, caption: "只盖住闪光灯，没盖住镜头")
-                    wrongRow(placement: .pressed, caption: "手指压太重")
-                    wrongRow(placement: .tilted, caption: "手指倾斜 / 松开漏光")
-                    wrongRow(placement: .moving, caption: "采集中移动")
-                }
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("采集中提示")
-                        .font(.headline)
-                    promptRow(text: "请保持手指稳定")
-                    promptRow(text: "请完整覆盖镜头和补光灯")
-                    promptRow(text: "检测到抖动，请重新放置")
-                    promptRow(text: "信号质量较差，请调整手指位置")
-                }
-                Text("示意图仅作方位示意；请以本机背面实际镜头与闪光灯位置为准。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                .accessibilityIdentifier(identifierPrefix + "-step")
             }
-            .padding()
-        }
-    }
-
-    private func bulletRow(text: String, correct: Bool) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            if correct {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.green)
-            } else {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(Color.red)
+            HStack {
+                if !reduceMotion {
+                    Button {
+                        playing.toggle()
+                        selected = 0
+                        started = Date()
+                    } label: {
+                        Label(playing ? "暂停动画" : "播放动画", systemImage: playing ? "pause.circle" : "play.circle")
+                    }.buttonStyle(.bordered).accessibilityIdentifier(identifierPrefix + "-play")
+                }
+                Spacer()
+                Button {
+                    playing = false; selected = (selected + 1) % titles.count
+                } label: { Label("下一步", systemImage: "arrow.right.circle") }
+                    .buttonStyle(.bordered).accessibilityIdentifier(identifierPrefix + "-next")
             }
-            Text(text)
-            Spacer()
+            if reduceMotion { Text("已遵循系统减少动态效果设置，可手动切换步骤。").font(.caption).foregroundStyle(.secondary) }
         }
+        .onAppear { started = Date(); if reduceMotion { playing = false } }
+    }
+}
+
+struct PPGCaptureGuideView: View {
+    var precision = false
+    var body: some View {
+        List {
+            Section("四步动画演示") { PPGPlacementAnimationView() }
+            Section("正确动作") {
+                Label("食指盖主镜头，中指盖闪光灯", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("另一只手从周边遮光，别压测量手指", systemImage: "hand.raised")
+                Label("手机放稳，前臂有支撑，轻贴且不动", systemImage: "checkmark.circle")
+                Text(precision ? "每轮约30秒，轮间休息至少15秒，同一只手完成三轮。" : "定位完成后自动开始，采集约12秒；无需一直用力。")
+                Text("不同机型的镜头与闪光灯位置不同；图中是功能示意，请以实际主镜头为准。").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("常见错误与改正") {
+                wrong(.lensOnly, "只盖镜头", "中指补盖闪光灯，两处同时盖严。")
+                wrong(.flashOnly, "只盖闪光灯", "食指补盖实际使用的主镜头。")
+                wrong(.tilted, "边缘漏光", "轻贴，另一只手遮住周边强光。")
+                wrong(.pressed, "按得过重", "放松压力，不要压到指腹发白或不适。")
+                wrong(.moving, "采集中移动", "前臂与手机放稳；失败后按提示重测。")
+            }
+            Section("左右手如何选择") {
+                Text("日常选择舒适且容易覆盖的一侧。连续趋势尽量固定同一侧、同样姿势；精准三轮中不要换手。想对照双手时分别测量并标记，不能由差值诊断脏腑或血管病。")
+                Text("测量的是覆盖主镜头的食指脉搏信号，不是手腕寸关尺切诊。").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("何时停止") {
+                Label("手指发热、疼痛或明显不适，立即停止并移开手指。", systemImage: "exclamationmark.triangle")
+                Text("定位超时、相机中断或质量不通过时，本次不生成有效脉率。")
+            }
+        }
+        .listStyle(.insetGrouped)
     }
 
-    private func promptRow(text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "info.circle")
-                .foregroundStyle(Color.secondary)
-            Text(text)
-            Spacer()
-        }
-    }
-
-    private func wrongRow(placement: PPGFingertipPlacement, caption: String) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+    private func wrong(_ placement: PPGFingertipPlacement, _ title: String, _ correction: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: "xmark.circle.fill").font(.headline).foregroundStyle(.red)
             PPGPhoneBackDiagramView(placement: placement, showLabels: false)
-                .scaleEffect(0.25)
-                .frame(width: 80, height: 100)
-            Image(systemName: "xmark.circle.fill")
-                .foregroundStyle(Color.red)
-            Text(caption)
-            Spacer()
+            Text(correction).font(.subheadline)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+
+/// Correction guidance uses existing capture reasons, not inferred diagnoses.
+struct PPGCorrectionGuide {
+    let title: String
+    let instruction: String
+    let placement: PPGFingertipPlacement?
+    static func forRejection(_ code: String?, message: String) -> Self? {
+        if message.contains("温度") || message.contains("发热") {
+            return .init(title: "先降温", instruction: "移开手指，等待手机和手指恢复舒适后再测。", placement: nil)
+        }
+        if message.contains("中断") || message.contains("权限") {
+            return .init(title: "重新准备", instruction: "检查相机可用性和权限，回到前台后重试。", placement: nil)
+        }
+        switch code {
+        case "Q-CLIP", "C-COVERAGE", "Q-CONTACT":
+            return .init(title: "检查覆盖与漏光", instruction: "两根手指分别盖严主镜头和闪光灯，轻贴，另一只手遮光。", placement: .tilted)
+        case "Q-TIME", "E-SEGMENT", "E-INTERVALS", "E-PEAKS":
+            return .init(title: "重新稳定采集", instruction: "放稳手机和手臂，不换手，不移动；测量失败也可能有其他原因。", placement: .moving)
+        case "Q-FLAT", "E-SWING":
+            return .init(title: "检查指腹接触", instruction: "放松压力，确认食指盖的是实际主镜头。信号偏弱并不等于脉弱。", placement: .pressed)
+        case "P-DURATION", "Q-DUR":
+            return .init(title: "采集时长不足", instruction: "定位成功后保持静止直到自动结束，不要提前移开。", placement: .moving)
+        default:
+            if message.contains("盖严") || message.contains("位置") {
+                return .init(title: "重新放置双指", instruction: "食指盖主镜头、中指盖闪光灯，两处同时轻盖。", placement: .lensOnly)
+            }
+            return nil
         }
     }
 }

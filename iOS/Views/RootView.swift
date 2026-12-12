@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import HealthCore
 
 struct RootView: View {
@@ -8,6 +9,12 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showOnboarding = false
     @State private var selectedTab = 0
+    @State private var updateInfo: UpdateInfo?
+    @State private var downloadedIPA: URL?
+    @State private var pendingShare: URL?
+    @State private var updateStatus: String?
+    @State private var downloadProgress: Double?
+    @State private var activeDownloader: UpdateDownloader?
 
     /// UI-test launch arguments win; otherwise the stored preference;
     /// otherwise the system. Changing it never reloads cards or resets
@@ -53,6 +60,49 @@ struct RootView: View {
                 onboardingComplete = false
             }
             if onboardingComplete == false { showOnboarding = true }
+            checkForUpdate()
+        }
+        .sheet(item: $updateInfo) { info in
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(spacing: 4) {
+                    Text("发现新版本").font(.headline)
+                    Text("最新版本 2.0.0 (\(info.build))")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                ScrollView {
+                    Text(info.notes)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if let updateStatus {
+                    Text(updateStatus).font(.footnote).foregroundStyle(.secondary)
+                }
+                if let downloadProgress {
+                    ProgressView(value: downloadProgress) {
+                        Text("下载中 \(Int(downloadProgress * 100))%")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                HStack {
+                    Button("稍后再说") { updateInfo = nil }
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("立即更新") { downloadUpdate() }
+                        .fontWeight(.semibold)
+                }
+            }
+            .padding(20)
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
+            .onDisappear {
+                if let pendingShare {
+                    downloadedIPA = pendingShare
+                    self.pendingShare = nil
+                }
+            }
+        }
+        .sheet(item: $downloadedIPA) { url in
+            ShareSheet(items: [url])
         }
         .alert("提示", isPresented: Binding(
             get: { health.message != nil },
@@ -61,6 +111,68 @@ struct RootView: View {
             Button("好的", role: .cancel) { health.message = nil }
         } message: { Text(health.message ?? "") }
     }
+    // MARK: - Owner-requested in-app update check (her NAS receiver)
+
+    struct UpdateInfo: Decodable, Identifiable {
+        var id: Int { build }
+        let build: Int
+        let notes: String
+        let file: String
+    }
+
+    private func updateRequest(_ path: String) -> URLRequest {
+        var request = URLRequest(url: URL(string: "https://ppg.vip668.xin" + path)!)
+        request.setValue("rlQ7G0YNnGVVSgZtbiQ7_wDe_JoWKcCR", forHTTPHeaderField: "X-Report-Key")
+        return request
+    }
+
+    private func checkForUpdate() {
+        let current = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
+        URLSession.shared.dataTask(with: updateRequest("/file?k=version.json")) { data, _, _ in
+            guard let data,
+                  let info = try? JSONDecoder().decode(UpdateInfo.self, from: data),
+                  info.build > current else { return }
+            DispatchQueue.main.async { updateInfo = info }
+        }.resume()
+    }
+
+    private func downloadUpdate() {
+        guard let info = updateInfo else { return }
+        updateStatus = "正在下载安装包…"
+        downloadProgress = 0
+        let downloader = UpdateDownloader()
+        downloader.onProgress = { fraction in
+            DispatchQueue.main.async { downloadProgress = fraction }
+        }
+        downloader.onFinish = { url, status in
+            guard let url, status == 200 else {
+                DispatchQueue.main.async {
+                    downloadProgress = nil
+                    updateStatus = "下载失败（\(status)），请检查网络后重试"
+                }
+                return
+            }
+            let dest = FileManager.default.temporaryDirectory
+                .appendingPathComponent(info.file)
+            try? FileManager.default.removeItem(at: dest)
+            guard (try? FileManager.default.moveItem(at: url, to: dest)) != nil else {
+                DispatchQueue.main.async {
+                    downloadProgress = nil
+                    updateStatus = "保存失败，请重试"
+                }
+                return
+            }
+            DispatchQueue.main.async {
+                downloadProgress = 1
+                updateStatus = "下载完成，正在打开分享…"
+                pendingShare = dest
+                updateInfo = nil
+            }
+        }
+        downloader.start(request: updateRequest("/file?k=" + info.file))
+        activeDownloader = downloader
+    }
+
 }
 
 /// Applies `.dynamicTypeSize` only when a size is forced (screenshot tests).
@@ -73,6 +185,57 @@ private extension View {
             self.dynamicTypeSize(size)
         } else {
             self
+        }
+    }
+}
+
+extension URL: @retroactive Identifiable {
+    public var id: String { absoluteString }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+/// Download with progress callbacks for the in-app update sheet.
+final class UpdateDownloader: NSObject, URLSessionDownloadDelegate {
+    var onProgress: ((Double) -> Void)?
+    var onFinish: ((URL?, Int) -> Void)?
+    private var session: URLSession?
+
+    func start(request: URLRequest) {
+        let config = URLSessionConfiguration.default
+        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        session?.downloadTask(with: request).resume()
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        onProgress?(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {
+        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
+        // The temp file is deleted when this returns; hand over a copy.
+        let copy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("update-download-\(UUID().uuidString).ipa")
+        try? FileManager.default.copyItem(at: location, to: copy)
+        onFinish?(copy, status)
+        session.finishTasksAndInvalidate()
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    didCompleteWithError error: Error?) {
+        if error != nil {
+            onFinish?(nil, (task.response as? HTTPURLResponse)?.statusCode ?? 0)
+            session.finishTasksAndInvalidate()
         }
     }
 }

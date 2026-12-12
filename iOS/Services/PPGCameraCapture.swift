@@ -1,21 +1,62 @@
 import AVFoundation
 import Combine
 import HealthCore
+import UIKit
 
 /// Session, capture state and sample callbacks are confined to one serial queue.
 /// Presentation snapshots are published on the main thread.
+///
+/// Acquisition runs a short settle phase first (torch adaptation, exposure
+/// lock, head frames discarded) and then the analysis window. Quality bars
+/// are unchanged; the settle phase only stops illumination and placement
+/// transients from being judged as signal instability.
 final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    @Published private(set) var message = "等待开始采集"
-    @Published private(set) var busy = false
+    static let settleDuration: TimeInterval = 2
+    static let duration: TimeInterval = 12
+    let measurementDuration: TimeInterval
+    private var totalDuration: TimeInterval { Self.settleDuration + measurementDuration }
 
-    @Published private(set) var waveform: [PPGCameraFrame] = []
-    @Published private(set) var estimate: PPGPulseEstimator.Estimate?
+    init(precision: Bool = false) {
+        measurementDuration = precision ? PulsePrecisionSeries.targetDuration : Self.duration
+        super.init()
+    }
+    private static let torchLevels: [Float] = [0.05, 0.1, 0.2, 0.35, 0.5]
 
-    @Published private(set) var acquisitionWindow: ClosedRange<Date>?
+    enum Stage: Equatable {
+        case idle, requestingPermission, preparing, acquiring, completed, stopped, failed
+
+        var isBusy: Bool {
+            self == .requestingPermission || self == .preparing || self == .acquiring
+        }
+    }
+
+    /// Publish a coherent snapshot, so a new attempt cannot display an old
+    /// estimate beside new frames or report success before hardware teardown.
+    struct Snapshot {
+        let stage: Stage
+        let message: String
+        var elapsed: TimeInterval = 0
+        var waveform: [PPGCameraFrame] = []
+        var estimate: PPGPulseEstimator.Estimate?
+        var acquisitionWindow: ClosedRange<Date>?
+        var diagnostics: PPGDiagnostics?
+        var rejectCode: String?
+        var torchLevel: Float?
+        var peakCount: Int?
+        var intervalCV: Double?
+        var channel: String?
+    }
+
+    private var lastCovered: Bool?
+    @Published private(set) var snapshot = Snapshot(stage: .idle, message: "等待开始采集")
+    var busy: Bool { snapshot.stage.isBusy }
 
     private var clockAnchor: (pts: TimeInterval, date: Date)?
-    private var lastPreviewTime: Double?
-    private var contactFrames = 0
+    private var lastFrameReceivedAt: TimeInterval?
+    private var startedAt: TimeInterval?
+    private var measureStartedAt: TimeInterval?
+    private var coveredSince: TimeInterval?
+    private var torchLevel: Float = 0.1
     private let queue = DispatchQueue(label: "health.ppg.capture")
     private var captureID: UUID?
     private var session: AVCaptureSession?
@@ -28,14 +69,15 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             guard self.captureID == nil else { return }
             let id = UUID()
             self.captureID = id
-            self.contactFrames = 0
-            self.lastPreviewTime = nil
-            DispatchQueue.main.async {
-                self.acquisitionWindow = nil
-                self.waveform = []
-                self.estimate = nil
-            }
-            self.publish("等待相机权限", busy: true)
+            self.frames.removeAll()
+            self.clockAnchor = nil
+            self.startedAt = nil
+            self.lastFrameReceivedAt = nil
+            self.measureStartedAt = nil
+            self.coveredSince = nil
+            self.lastCovered = nil
+            self.torchLevel = 0.1
+            self.publish(Snapshot(stage: .requestingPermission, message: "等待相机权限"))
             AVCaptureDevice.requestAccess(for: .video) { allowed in
                 self.queue.async {
                     guard self.captureID == id else { return }
@@ -43,6 +85,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                         self.finish("相机权限未开启，请在系统设置中允许访问后重试。")
                         return
                     }
+                    self.publish(Snapshot(stage: .preparing, message: "正在准备后置相机与补光灯"))
                     self.configure(id: id)
                 }
             }
@@ -51,7 +94,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
 
     func stop() {
         queue.async {
-            if self.captureID != nil { self.finish("采集已停止") }
+            if self.captureID != nil {
+                self.finish("采集已停止，本次未生成结果。", stage: .stopped)
+            }
         }
     }
 
@@ -86,7 +131,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         do {
             try camera.lockForConfiguration()
             defer { camera.unlockForConfiguration() }
-            try camera.setTorchModeOn(level: 0.1)
+            try camera.setTorchModeOn(level: torchLevel)
         } catch {
             finish("补光灯暂时不可用，请稍后重试。")
             return
@@ -96,33 +141,250 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             let pts = CMClockGetTime(clock).seconds
             if pts.isFinite { clockAnchor = (pts, Date()) }
         }
-        publish("采集中，请保持手指静止。", busy: true)
-        queue.asyncAfter(deadline: .now() + 12) { [weak self] in
-            guard let self, self.captureID == id else { return }
-            if let anchor = self.clockAnchor, let first = self.frames.first, let last = self.frames.last,
-               last.timestamp >= first.timestamp {
-                let start = anchor.date.addingTimeInterval(first.timestamp - anchor.pts)
-                let end = anchor.date.addingTimeInterval(last.timestamp - anchor.pts)
-                DispatchQueue.main.async { self.acquisitionWindow = start...end }
-            }
-            let quality = PPGCaptureQuality.assess(self.frames)
-            guard quality == .readyForAnalysis else { self.finish(self.description(for: quality)); return }
-            guard Double(self.contactFrames) >= 0.90 * Double(self.frames.count) else {
-                self.finish("指尖覆盖信号不稳定，请调整位置后重测。")
-                return
-            }
-            guard let estimate = PPGPulseEstimator.estimate(self.frames) else {
-                self.finish("未提取到足够稳定的脉搏间期，请保持静止后重测。")
-                return
-            }
-            DispatchQueue.main.async { self.estimate = estimate }
-            self.finish("已完成本次光学采集。")
+        startedAt = ProcessInfo.processInfo.systemUptime
+        publish(Snapshot(stage: .acquiring, message: "请将指腹盖严镜头和闪光灯，放好后自动开始。",
+                         torchLevel: torchLevel))
+        scheduleTick(id: id)
+    }
+
+    private func adaptTorch(id: UUID) {
+        guard captureID == id, let camera, !frames.isEmpty else { return }
+        let recent = Array(frames.suffix(15))
+        let meanRed = recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
+        let meanClipped = recent.reduce(0) { $0 + $1.clippedFraction } / Double(recent.count)
+        guard let index = Self.torchLevels.firstIndex(of: torchLevel) else { return }
+        var next = index
+        if meanClipped > 0.1 || meanRed > 0.78 {
+            next = max(0, index - 1)
+        } else if meanRed < 0.45 {
+            next = min(Self.torchLevels.count - 1, index + 1)
         }
+        guard next != index else { return }
+        let level = Self.torchLevels[next]
+        do {
+            try camera.lockForConfiguration()
+            defer { camera.unlockForConfiguration() }
+            try camera.setTorchModeOn(level: level)
+            torchLevel = level
+        } catch {
+            // Keep the current level; diagnostics still record what was used.
+        }
+    }
+
+    private func lockCameraSettings(id: UUID) {
+        guard captureID == id, let camera else { return }
+        do {
+            try camera.lockForConfiguration()
+            defer { camera.unlockForConfiguration() }
+            if camera.isExposureModeSupported(.locked) { camera.exposureMode = .locked }
+            if camera.isWhiteBalanceModeSupported(.locked) { camera.whiteBalanceMode = .locked }
+            if camera.isFocusModeSupported(.locked) { camera.focusMode = .locked }
+        } catch {
+            // Locking is best-effort; quality gates still judge the result.
+        }
+    }
+
+    /// Monotonic elapsed time is a progress indication, not signal quality.
+    /// The timer also checks conditions when no camera frames arrive.
+    private func scheduleTick(id: UUID) {
+        queue.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            self?.tick(id: id)
+        }
+    }
+
+    private func tick(id: UUID) {
+        guard captureID == id, let startedAt else { return }
+        guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
+            finish("设备温度升高，采集已停止。")
+            return
+        }
+        guard session?.isRunning == true, session?.isInterrupted == false else {
+            finish("相机采集被中断，请重新测量。")
+            return
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let failure = PPGCaptureSafety.failure(now: now, started: startedAt, lastFrame: lastFrameReceivedAt) {
+            let message = failure == .illuminationLimit
+                ? "补光已达安全时限，已停止。请移开手指休息后重试。"
+                : "相机未持续提供新画面，已关闭补光，请重新测量。"
+            finish(message, rejectCode: failure.rawValue)
+            return
+        }
+        if measureStartedAt == nil {
+            if now - startedAt > 60 {
+                finish("长时间未盖严，请调整手指位置后重试。")
+                return
+            }
+            let recent = Array(frames.suffix(24))
+            let contactRatio = recent.isEmpty ? 0
+                : Double(recent.filter(\.contact).count) / Double(recent.count)
+            let meanRed = recent.isEmpty ? 0
+                : recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
+            let meanGreen = recent.isEmpty ? 0
+                : recent.reduce(0) { $0 + $1.greenLevel } / Double(recent.count)
+            let meanBlue = recent.isEmpty ? 0
+                : recent.reduce(0) { $0 + $1.blueLevel } / Double(recent.count)
+            // Ambient light leaking around the fingers raises green/blue
+            // far above the torch-only level; owner-verified that shading
+            // the camera restores a clean signal in bright rooms.
+            let ambientLeak = PulseAmbientQuality.suspected(contactFraction: contactRatio, meanGreen: meanGreen, meanBlue: meanBlue)
+            if contactRatio >= 0.9 && meanRed >= 0.3 && meanRed <= 0.85 && !ambientLeak {
+                if coveredSince == nil { coveredSince = now }
+                if let since = coveredSince, now - since >= 1.0 {
+                    measureStartedAt = now
+                    frames.removeAll()
+                    DispatchQueue.main.async {
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    }
+                    queue.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.adaptTorch(id: id) }
+                    queue.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.adaptTorch(id: id) }
+                    queue.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.lockCameraSettings(id: id) }
+                }
+            } else {
+                coveredSince = nil
+                if meanRed < 0.3 && contactRatio >= 0.5 { adaptTorch(id: id) }
+            }
+            let visible = Array(frames.suffix(96))
+            let contrast = recent.isEmpty ? SIMD2<Double>.zero
+                : recent.reduce(SIMD2<Double>.zero) { $0 + ($1.spatialContrast ?? .zero) }
+                    / Double(recent.count)
+            var hint = "请将指腹盖严镜头和闪光灯，放好后自动开始。"
+            if coveredSince != nil {
+                hint = "位置良好，保持静止，马上开始…"
+            } else if ambientLeak {
+                hint = "环境光太强：用另一只手遮住镜头周围，或到暗一点的地方再测。"
+            } else if abs(contrast.x) > 0.04 || abs(contrast.y) > 0.04 {
+                // Brighter side is leaking light; move the fingertip toward it.
+                var moves: [String] = []
+                if contrast.x > 0.04 { moves.append("向左移一点") }
+                if contrast.x < -0.04 { moves.append("向右移一点") }
+                if contrast.y > 0.04 { moves.append("向上移一点") }
+                if contrast.y < -0.04 { moves.append("向下移一点") }
+                hint = moves.joined(separator: "，") + "，盖严漏光的一侧。"
+            } else if contactRatio >= 0.5 && meanRed < 0.3 {
+                hint = "有点暗：手指轻一点，别用力压，补光正在增强。"
+            } else if contactRatio < 0.5 {
+                hint = "还没盖严：指腹完全覆盖镜头和闪光灯，轻贴勿压。"
+            }
+            publish(Snapshot(
+                stage: .acquiring,
+                message: hint,
+                elapsed: 0,
+                waveform: visible,
+                torchLevel: torchLevel))
+            scheduleTick(id: id)
+            return
+        }
+        let totalElapsed = max(0, now - (measureStartedAt ?? now))
+        if totalElapsed >= totalDuration {
+            complete()
+            return
+        }
+
+        let visible: [PPGCameraFrame]
+        if let timestamp = frames.last?.timestamp {
+            visible = Array(frames.filter { timestamp - $0.timestamp <= 4 })
+        } else {
+            visible = []
+        }
+        let settling = totalElapsed < Self.settleDuration
+        let recent = Array(frames.suffix(24))
+        let contactRatio = recent.isEmpty ? 0
+            : Double(recent.filter(\.contact).count) / Double(recent.count)
+        let meanRed = recent.isEmpty ? 0
+            : recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
+        let meanGreen = recent.isEmpty ? 0 : recent.reduce(0) { $0 + $1.greenLevel } / Double(recent.count)
+        let meanBlue = recent.isEmpty ? 0 : recent.reduce(0) { $0 + $1.blueLevel } / Double(recent.count)
+        let ambientLeak = PulseAmbientQuality.suspected(contactFraction: contactRatio, meanGreen: meanGreen, meanBlue: meanBlue)
+        let guidance: String
+        if ambientLeak {
+            guidance = "疑似漏光，请用另一只手遮住镜头周围，保持指腹轻贴。"
+        } else if contactRatio < 0.5 {
+            guidance = "未盖严：请将指腹完全覆盖镜头和闪光灯。"
+        } else if meanRed < 0.3 {
+            guidance = "信号偏暗：补光正在增强，轻贴勿压。"
+        } else if settling {
+            guidance = "覆盖良好，正在稳定补光与曝光，保持静止。"
+        } else {
+            guidance = "覆盖良好，采集中，请保持手指静止。"
+        }
+        let covered = contactRatio >= 0.5
+        if lastCovered != covered {
+            if lastCovered != nil {
+                DispatchQueue.main.async {
+                    UINotificationFeedbackGenerator()
+                        .notificationOccurred(covered ? .success : .warning)
+                }
+            }
+            lastCovered = covered
+        }
+        publish(Snapshot(
+            stage: .acquiring,
+            message: guidance,
+            elapsed: max(0, totalElapsed - Self.settleDuration),
+            waveform: visible,
+            diagnostics: PPGCaptureQuality.diagnostics(analysisFrames()),
+            torchLevel: torchLevel))
+        scheduleTick(id: id)
+    }
+
+    /// Frames after the settle head. Frame timestamps are camera presentation
+    /// times, so differences are valid even though the origin is arbitrary.
+    private func analysisFrames() -> [PPGCameraFrame] {
+        guard let first = frames.first else { return [] }
+        return frames.filter { $0.timestamp - first.timestamp >= Self.settleDuration }
+    }
+
+    private func complete() {
+        let analysis = analysisFrames()
+        let diagnostics = PPGCaptureQuality.diagnostics(analysis)
+            ?? PPGCaptureQuality.diagnostics(frames)
+        if measurementDuration > Self.duration,
+           (diagnostics?.duration ?? 0) < PulsePrecisionSeries.minimumMeasuredDuration {
+            finish("有效采集不足 29 秒，请重测本轮。", waveform: analysis,
+                   diagnostics: diagnostics, rejectCode: "P-DURATION")
+            return
+        }
+        let quality = PPGCaptureQuality.assess(analysis)
+        guard quality == .readyForAnalysis else {
+            finish(description(for: quality), waveform: analysis,
+                   diagnostics: diagnostics, rejectCode: quality.code)
+            return
+        }
+        let contactFraction = diagnostics?.contactFraction ?? 0
+        guard contactFraction >= 0.90 else {
+            finish("指尖覆盖信号不稳定，请调整位置后重测。", waveform: analysis,
+                   diagnostics: diagnostics, rejectCode: "C-COVERAGE")
+            return
+        }
+        let diagnosis = PPGPulseEstimator.diagnose(analysis)
+        guard let estimate = diagnosis.estimate else {
+            let message = diagnosis.reasonCode == "E-CHANNEL-CONFLICT"
+                ? "颜色通道检出的脉率不一致，请遮光、轻贴并保持静止后重测。"
+                : "未提取到足够稳定的脉搏间期，请保持静止后重测。"
+            finish(message, waveform: analysis,
+                   diagnostics: diagnostics, rejectCode: diagnosis.reasonCode,
+                   peakCount: diagnosis.peakCount, intervalCV: diagnosis.intervalCV,
+                   channel: diagnosis.channel)
+            return
+        }
+        var window: ClosedRange<Date>?
+        if let anchor = clockAnchor, let first = analysis.first, let last = analysis.last {
+            let start = anchor.date.addingTimeInterval(first.timestamp - anchor.pts)
+            let end = anchor.date.addingTimeInterval(last.timestamp - anchor.pts)
+            if end >= start { window = start...end }
+        }
+        // Capture the whole actual time-stamped analysis window, not the
+        // four-second preview. Only an accepted result retains its frames.
+        finish("本次信号通过实验初筛。", stage: .completed,
+               waveform: analysis, estimate: estimate, window: window,
+               diagnostics: diagnostics, peakCount: diagnosis.peakCount,
+               intervalCV: diagnosis.intervalCV, channel: diagnosis.channel)
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
-        guard output === self.output else { return }
+        guard output === self.output, captureID != nil else { return }
         guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
             finish("设备温度升高，采集已停止。")
             return
@@ -143,8 +405,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         var clipped = 0
         var count = 0
         let pixels = base.assumingMemoryBound(to: UInt8.self)
-        for y in stride(from: height / 4, to: height * 3 / 4, by: 8) {
-            for x in stride(from: width / 4, to: width * 3 / 4, by: 8) {
+        for y in stride(from: height * 3 / 8, to: height * 5 / 8, by: 4) {
+            for x in stride(from: width * 3 / 8, to: width * 5 / 8, by: 4) {
                 let offset = y * rowBytes + x * 4
                 let red = Int(pixels[offset + 2])
                 green += Int(pixels[offset + 1])
@@ -161,25 +423,38 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         let vertical = Double(topSum) / Double(topCount) - Double(sum - topSum) / Double(count - topCount)
         let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         guard timestamp.isFinite else { finish("相机帧时间异常，请重测。"); return }
+        // Queued pre-illumination frames fall inside the settle head and are
+        // discarded by analysisFrames(); do not filter by clock anchor, whose
+        // epoch can differ from frame presentation times and drop everything.
         // A red-dominant, illuminated ROI is a contact heuristic, not a
         // validated classifier. Aggregate only channel statistics on-device.
-        if sum > count * 40 && Double(sum) > 1.25 * Double(max(green, blue)) {
-            contactFrames += 1
-        }
+        let contact = sum > count * 40 && Double(sum) > 1.25 * Double(max(green, blue))
+        lastFrameReceivedAt = ProcessInfo.processInfo.systemUptime
         frames.append(PPGCameraFrame(timestamp: timestamp,
                                      redLevel: Double(sum) / Double(255 * count),
                                      clippedFraction: Double(clipped) / Double(count),
-                                     spatialContrast: SIMD2(horizontal, vertical) / 510))
-        if lastPreviewTime == nil || timestamp - (lastPreviewTime ?? timestamp) >= 0.2 {
-            lastPreviewTime = timestamp
-            let visible = Array(frames.filter { timestamp - $0.timestamp <= 4 })
-            DispatchQueue.main.async { self.waveform = visible }
-        }
+                                     spatialContrast: SIMD2(horizontal, vertical) / 510,
+                                     greenLevel: Double(green) / Double(255 * count),
+                                     blueLevel: Double(blue) / Double(255 * count),
+                                     contact: contact))
     }
 
-    private func finish(_ message: String) {
+    private func finish(_ message: String, stage: Stage = .failed,
+                        waveform: [PPGCameraFrame] = [],
+                        estimate: PPGPulseEstimator.Estimate? = nil,
+                        window: ClosedRange<Date>? = nil,
+                        diagnostics: PPGDiagnostics? = nil,
+                        rejectCode: String? = nil,
+                        peakCount: Int? = nil,
+                        intervalCV: Double? = nil,
+                        channel: String? = nil) {
+        DispatchQueue.main.async {
+            UINotificationFeedbackGenerator()
+                .notificationOccurred(stage == .completed ? .success : .error)
+        }
         captureID = nil
         clockAnchor = nil
+        startedAt = nil
         if let camera, camera.isTorchActive, (try? camera.lockForConfiguration()) != nil {
             camera.torchMode = .off
             camera.unlockForConfiguration()
@@ -190,14 +465,16 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         output = nil
         camera = nil
         frames.removeAll()
-        publish(message, busy: false)
+        publish(Snapshot(stage: stage, message: message,
+                         elapsed: stage == .completed ? measurementDuration : 0,
+                         waveform: waveform, estimate: estimate, acquisitionWindow: window,
+                         diagnostics: diagnostics, rejectCode: rejectCode,
+                         torchLevel: torchLevel, peakCount: peakCount,
+                         intervalCV: intervalCV, channel: channel))
     }
 
-    private func publish(_ message: String, busy: Bool) {
-        DispatchQueue.main.async {
-            self.message = message
-            self.busy = busy
-        }
+    private func publish(_ snapshot: Snapshot) {
+        DispatchQueue.main.async { self.snapshot = snapshot }
     }
 
     private func description(for result: PPGCaptureQuality.Result) -> String {

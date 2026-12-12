@@ -64,9 +64,9 @@ final class ScreenshotsTests: XCTestCase {
         // diagram and the guide section, not only the scrolled tail.
         app.swipeDown()
         capture("ppg-idle", prefix: "light")
-        // The guide sheet opens from the "放置示意图" button below the
+        // The guide sheet opens from the "查看完整放置指南" button below the
         // status line; scroll it into view, open it and dismiss it.
-        let guideButton = app.buttons["放置示意图"]
+        let guideButton = app.buttons["查看完整放置指南"]
         for _ in 0..<5 {
             if guideButton.exists && guideButton.isHittable { break }
             app.swipeUp()

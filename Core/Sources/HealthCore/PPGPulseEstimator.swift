@@ -8,38 +8,194 @@ public enum PPGPulseEstimator {
         public let intervals: [TimeInterval]
     }
 
-    /// Peaks are local maxima of inverted optical intensity after removing its
-    /// slow baseline and smoothing camera noise. Filter coefficients use the
-    /// actual presentation-time differences, including at variable frame rates.
-    public static func estimate(_ frames: [PPGCameraFrame]) -> Estimate? {
-        guard PPGCaptureQuality.assess(frames) == .readyForAnalysis,
-              let first = frames.first, let last = frames.last else { return nil }
+    /// Outcome plus desensitized review fields. A nil estimate always carries
+    /// a stable reason code; peak/interval statistics describe the best stable
+    /// segment found, even when it is not long enough to accept.
+    public struct Diagnosis {
+        public let estimate: Estimate?
+        public let reasonCode: String
+        public let peakCount: Int
+        public let intervalMedian: TimeInterval?
+        public let intervalCV: Double?
+        /// Channel that produced this diagnosis: "red", "green" or "blue".
+        public let channel: String
+    }
 
-        var baseline = first.redLevel
+    public static func estimate(_ frames: [PPGCameraFrame]) -> Estimate? {
+        diagnose(frames).estimate
+    }
+
+    /// Each color channel is detrended (linear trend removed, then slow
+    /// baseline tracking), normalized by its mean level so channels are
+    /// comparable, and peak-detected independently. The channel with the
+    /// strongest relative pulsation is tried first; acceptance bars are the
+    /// same for every channel. Fingertip recordings often pulsate more
+    /// strongly in green than in red, while red drifts with pressure and
+    /// illumination, so a single fixed channel misses valid recordings.
+    ///
+    /// Acceptance requires one contiguous stable heartbeat segment: every
+    /// interval inside the segment stays within the same range and consistency
+    /// bars as before, and the segment must span most of the window. Unstable
+    /// head/tail portions (settling, initial motion) may fall outside the
+    /// segment, but an interior missing or extra beat still rejects the
+    /// recording instead of being deleted.
+    public static func diagnose(_ frames: [PPGCameraFrame]) -> Diagnosis {
+        guard PPGCaptureQuality.assess(frames) == .readyForAnalysis,
+              frames.first != nil, frames.last != nil else {
+            return Diagnosis(estimate: nil, reasonCode: "E-QUALITY", peakCount: 0,
+                             intervalMedian: nil, intervalCV: nil, channel: "red")
+        }
+        let channels: [(name: String, values: [Double])] = [
+            ("red", frames.map(\.redLevel)),
+            ("green", frames.map(\.greenLevel)),
+            ("blue", frames.map(\.blueLevel))
+        ]
+        var attempts: [(swing: Double, diagnosis: Diagnosis)] = []
+        for channel in channels {
+            let mean = channel.values.reduce(0, +) / Double(max(1, channel.values.count))
+            guard mean > 0.02 else { continue }
+            let samples = Self.detrendedSamples(frames: frames, values: channel.values)
+                .map { (time: $0.time, value: $0.value / mean) }
+            let levels = samples.map(\.value).sorted()
+            guard levels.count >= 3 else { continue }
+            let swing = levels[(levels.count - 1) * 9 / 10] - levels[(levels.count - 1) / 10]
+            attempts.append((swing, Self.diagnoseChannel(
+                frames: frames, samples: samples, swing: swing, channel: channel.name)))
+        }
+        let ordered = attempts.sorted { $0.swing > $1.swing }
+        let valid = ordered.filter { $0.diagnosis.estimate != nil }
+        // Independently analyzable channels must agree. A large optical swing
+        // alone cannot resolve motion, harmonics or conflicting periodicities.
+        // This is an experimental rejection threshold, not an accuracy claim.
+        if let low = valid.compactMap({ $0.diagnosis.estimate?.beatsPerMinute }).min(),
+           let high = valid.compactMap({ $0.diagnosis.estimate?.beatsPerMinute }).max(),
+           high - low > max(5, 0.10 * low), let best = valid.first {
+            return Diagnosis(estimate: nil, reasonCode: "E-CHANNEL-CONFLICT",
+                             peakCount: best.diagnosis.peakCount,
+                             intervalMedian: best.diagnosis.intervalMedian,
+                             intervalCV: best.diagnosis.intervalCV, channel: best.diagnosis.channel)
+        }
+        if let accepted = valid.first {
+            return accepted.diagnosis
+        }
+        if let best = ordered.max(by: { $0.diagnosis.peakCount < $1.diagnosis.peakCount }) {
+            return best.diagnosis
+        }
+        return Diagnosis(estimate: nil, reasonCode: "E-SWING", peakCount: 0,
+                         intervalMedian: nil, intervalCV: nil, channel: "red")
+    }
+
+    /// Linear trend removal first, so a steady brightness ramp from pressure
+    /// or illumination cannot widen the detection thresholds, then slow
+    /// baseline tracking and light smoothing. Filter coefficients use actual
+    /// presentation-time differences, including at variable frame rates.
+    private static func detrendedSamples(frames: [PPGCameraFrame],
+                                         values: [Double]) -> [(time: TimeInterval, value: Double)] {
+        guard let first = frames.first else { return [] }
+        let times = frames.map { $0.timestamp - first.timestamp }
+        let count = Double(frames.count)
+        let meanTime = times.reduce(0, +) / count
+        let meanValue = values.reduce(0, +) / count
+        let denominator = times.reduce(0) { $0 + ($1 - meanTime) * ($1 - meanTime) }
+        let slope = denominator > 0
+            ? zip(times, values).reduce(0) { $0 + ($1.0 - meanTime) * ($1.1 - meanValue) } / denominator
+            : 0
+        let detrended = zip(times, values).map { $0.1 - slope * ($0.0 - meanTime) }
+
+        var baseline = detrended.first ?? 0
         var smoothed = 0.0
         var previousTime = first.timestamp
         var samples: [(time: TimeInterval, value: Double)] = []
-        for frame in frames.dropFirst() {
+        for (frame, value) in zip(frames.dropFirst(), detrended.dropFirst()) {
             let dt = frame.timestamp - previousTime
-            baseline += (1 - exp(-dt / 0.5)) * (frame.redLevel - baseline)
-            smoothed += (1 - exp(-dt / 0.06)) * (baseline - frame.redLevel - smoothed)
+            baseline += (1 - exp(-dt / 0.25)) * (value - baseline)
+            smoothed += (1 - exp(-dt / 0.04)) * (baseline - value - smoothed)
             previousTime = frame.timestamp
             if frame.timestamp - first.timestamp >= 1 {
                 samples.append((frame.timestamp, smoothed))
             }
         }
+        return samples
+    }
 
-        let levels = samples.map(\.value).sorted()
-        guard levels.count >= 3 else { return nil }
+    private static func diagnoseChannel(frames: [PPGCameraFrame],
+                                        samples: [(time: TimeInterval, value: Double)],
+                                        swing: Double, channel: String) -> Diagnosis {
+        func reject(_ code: String, peaks: Int = 0,
+                    median: TimeInterval? = nil, cv: Double? = nil) -> Diagnosis {
+            Diagnosis(estimate: nil, reasonCode: code, peakCount: peaks,
+                      intervalMedian: median, intervalCV: cv, channel: channel)
+        }
+        guard let first = frames.first, let last = frames.last else {
+            return reject("E-QUALITY")
+        }
+        // Relative swing gate on the DC-normalized signal (0.2% modulation).
+        guard swing >= 0.002 else { return reject("E-SWING") }
+
+        // Thresholds from the whole window first. If that finds more peaks
+        // with thresholds from the later window only, use those, so a
+        // large-amplitude settling head cannot mask the stable pulse.
+        let tail = samples.filter { $0.time - first.timestamp >= 3 }
+        var times = Self.peakTimes(samples: samples, thresholdSamples: samples)
+        let retry = Self.peakTimes(samples: samples, thresholdSamples: tail)
+        if retry.count > times.count { times = retry }
+        guard times.count >= 2 else { return reject("E-PEAKS", peaks: times.count) }
+        let intervals = zip(times.dropFirst(), times).map { $0.0 - $0.1 }
+
+        // Longest contiguous run of intervals that are each in range and
+        // consistent with the run median. Interior defects break the run.
+        var best: (start: Int, end: Int)? // interval indices, inclusive
+        for start in intervals.indices {
+            guard (0.33...1.5).contains(intervals[start]) else { continue }
+            var end = start
+            while end + 1 < intervals.count {
+                let candidate = Array(intervals[start...end + 1])
+                let median = Self.median(candidate)
+                guard candidate.allSatisfy({ (0.33...1.5).contains($0)
+                    && abs($0 - median) <= 0.20 * median }) else { break }
+                end += 1
+            }
+            if let current = best {
+                if times[end + 1] - times[start] > times[current.end + 1] - times[current.start] {
+                    best = (start, end)
+                }
+            } else {
+                best = (start, end)
+            }
+        }
+
+        guard let segment = best else { return reject("E-INTERVALS", peaks: times.count) }
+        let segmentIntervals = Array(intervals[segment.start...segment.end])
+        let median = Self.median(segmentIntervals)
+        let mean = segmentIntervals.reduce(0, +) / Double(segmentIntervals.count)
+        let variance = segmentIntervals.reduce(0) { $0 + ($1 - mean) * ($1 - mean) }
+            / Double(segmentIntervals.count)
+        let cv = mean > 0 ? sqrt(variance) / mean : nil
+        let segmentPeaks = segmentIntervals.count + 1
+        let segmentSpan = times[segment.end + 1] - times[segment.start]
+        guard segmentPeaks >= 6,
+              segmentSpan >= 0.65 * (last.timestamp - first.timestamp - 1) else {
+            return reject("E-SEGMENT", peaks: times.count, median: median, cv: cv)
+        }
+        return Diagnosis(
+            estimate: Estimate(beatsPerMinute: 60 / median, intervals: segmentIntervals),
+            reasonCode: "E-OK", peakCount: times.count,
+            intervalMedian: median, intervalCV: cv, channel: channel)
+    }
+
+    /// Hysteresis peak detection: each excursion must cross both thresholds.
+    /// An isolated spike or multiple local maxima during a single excursion
+    /// count once.
+    private static func peakTimes(samples: [(time: TimeInterval, value: Double)],
+                                  thresholdSamples: [(time: TimeInterval, value: Double)]) -> [TimeInterval] {
+        let levels = thresholdSamples.map(\.value).sorted()
+        guard levels.count >= 3 else { return [] }
         let p10 = levels[(levels.count - 1) / 10]
         let p90 = levels[(levels.count - 1) * 9 / 10]
         let swing = p90 - p10
-        guard swing >= 0.001 else { return nil }
-        let lower = p10 + swing * 0.3
-        let upper = p10 + swing * 0.7
-
-        // Each excursion must cross both hysteresis thresholds. An isolated
-        // spike or multiple local maxima during a single excursion count once.
+        guard swing >= 0.002 else { return [] }
+        let lower = p10 + swing * 0.25
+        let upper = p10 + swing * 0.6
         var peak: (time: TimeInterval, value: Double)?
         var times: [TimeInterval] = []
         var armed = false
@@ -52,17 +208,12 @@ public enum PPGPulseEstimator {
                 peak = sample
             }
         }
+        return times
+    }
 
-        guard times.count >= 6, let start = times.first, let end = times.last,
-              end - start >= 0.65 * (last.timestamp - first.timestamp - 1) else { return nil }
-        let intervals = zip(times.dropFirst(), times).map { $0.0 - $0.1 }
-        let sorted = intervals.sorted()
+    private static func median(_ values: [TimeInterval]) -> TimeInterval {
+        let sorted = values.sorted()
         let middle = sorted.count / 2
-        let median = (sorted[(sorted.count - 1) / 2] + sorted[middle]) / 2
-        // Reject the recording rather than deleting missing or extra beats.
-        guard intervals.allSatisfy({ (0.33...1.5).contains($0) && abs($0 - median) <= 0.20 * median }) else {
-            return nil
-        }
-        return Estimate(beatsPerMinute: 60 / median, intervals: intervals)
+        return (sorted[(sorted.count - 1) / 2] + sorted[middle]) / 2
     }
 }
