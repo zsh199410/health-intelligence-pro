@@ -23,6 +23,12 @@ jobs:
           xcodebuild -version
           git rev-parse HEAD
 
+      - name: Core regression before candidate packaging
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s Scripts -p 'test_*.py' -v
+          (cd Core && swift test)
+
       - name: Generate temporary iPhone-only Xcode project
         run: |
           set -euo pipefail
@@ -92,6 +98,10 @@ jobs:
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")
           build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")
           test -n "$version" && test -n "$build"
+          if [[ "$GITHUB_REF_NAME" == "gpt/ipa-build50-f70d16e-20261212" ]]; then
+            test "$version" = "2.0.0" && test "$build" = "50"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = "app.rose4354.lettuce4008"
+          fi
           if [[ "$GITHUB_REF_NAME" == "gpt/build26-candidate-20261127" ]]; then
             test "$version" = "2.0.0" && test "$build" = "26"
           elif [[ "$GITHUB_REF_NAME" == "gpt/build27-unified-20261127" ]]; then
@@ -114,6 +124,7 @@ jobs:
             'Use a matching bundle identifier and check the final signed entitlements.' \
             'Never upload P12, its password, or provisioning profiles to this public repository.' \
             'A successful unsigned build does not verify HealthKit access or on-device launch.' \
+            "Candidate from development source f70d16e33847bc64febe00719358dd7a9343d234; separate build branch." \
             "Version: $version ($build)" \
             "Source commit: ${GITHUB_SHA}" \
             > dist/README-SIGN-BEFORE-INSTALL.txt
