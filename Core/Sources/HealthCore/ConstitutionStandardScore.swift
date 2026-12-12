@@ -44,6 +44,25 @@ public enum ConstitutionStandardScore {
             self.applicableItem = applicableItem; self.answers = answers; self.results = results
         }
     }
+    /// Recompute persisted answers; never trust cached result rows or future dates.
+    public static func verified(_ record: Record, through now: Date) -> Record? {
+        guard record.version == version, record.date.timeIntervalSince1970.isFinite,
+              now.timeIntervalSince1970.isFinite, record.date <= now,
+              let rebuilt = Record(id: record.id, date: record.date, applicableItem: record.applicableItem, answers: record.answers),
+              rebuilt.results == record.results else { return nil }
+        return rebuilt
+    }
+    public static func latestVerified(_ records: [Record], through now: Date) -> Record? {
+        records.compactMap { verified($0, through: now) }.max {
+            $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date < $1.date
+        }
+    }
+    /// Show all qualifying types, not an invented single dominant diagnosis.
+    public static func highlighted(_ record: Record) -> [Result] {
+        let yes = record.results.filter { $0.outcome == .yes || $0.outcome == .mostly }
+        let selected = yes.isEmpty ? record.results.filter { $0.outcome == .tendency } : yes
+        return selected.sorted { $0.score == $1.score ? $0.table.rawValue < $1.table.rawValue : $0.score > $1.score }
+    }
     public static func evaluate(_ answers: [Table: [Int]]) -> [Result]? {
         var scores: [Table: (raw: Int, score: Double)] = [:]
         for table in Table.allCases {

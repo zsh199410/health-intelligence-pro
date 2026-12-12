@@ -35,4 +35,26 @@ final class ConstitutionStandardScoreTests: XCTestCase {
         answers = baseline(); answers[.special] = [1, 2, 3, 6]
         XCTAssertNil(C.evaluate(answers))
     }
+    func testVerifiedLatestAndMultipleQualifyingTypes() throws {
+        let now = Date(timeIntervalSince1970: 1000)
+        var answers = baseline()
+        answers[.yin] = [3, 3, 3]; answers[.stasis] = [3, 3, 3]
+        let old = try XCTUnwrap(C.Record(date: now.addingTimeInterval(-10), applicableItem: .a6item3, answers: baseline()))
+        let current = try XCTUnwrap(C.Record(date: now, applicableItem: .a6item4, answers: answers))
+        let future = try XCTUnwrap(C.Record(date: now.addingTimeInterval(1), applicableItem: .a6item3, answers: baseline()))
+        XCTAssertEqual(C.latestVerified([future, old, current], through: now), current)
+        XCTAssertEqual(C.highlighted(current).map(\.table), [.yin, .stasis])
+        XCTAssertNil(C.verified(future, through: now))
+        XCTAssertEqual(C.highlighted(old).map(\.table), [.balanced])
+    }
+    func testTamperedCachedResultRejected() throws {
+        let now = Date(timeIntervalSince1970: 1000)
+        let record = try XCTUnwrap(C.Record(date: now, applicableItem: .a6item3, answers: baseline()))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(record)) as? [String: Any])
+        var rows = try XCTUnwrap(object["results"] as? [[String: Any]])
+        rows[0]["score"] = 99
+        object["results"] = rows
+        let changed = try JSONDecoder().decode(C.Record.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(C.verified(changed, through: now))
+    }
 }

@@ -6,7 +6,8 @@ import HealthCore
 struct ConstitutionStandardScoreView: View {
     private typealias C = ConstitutionStandardScore
     @State private var values: [C.Table: [Int: Int]] = [:]
-    @State private var applicable: C.ApplicableItem = .a6item3
+    @State private var applicable: C.ApplicableItem?
+    var onSaved: ((C.Record) -> Void)? = nil
     @State private var records: [C.Record] = []
     @State private var message: String?
     @State private var result: C.Record?
@@ -39,7 +40,7 @@ struct ConstitutionStandardScoreView: View {
     }
 
     private func indices(_ table: C.Table) -> [Int] {
-        if table == .dampHeat { return [1, 2, applicable.rawValue] }
+        if table == .dampHeat { return [1, 2] + (applicable.map { [$0.rawValue] } ?? []) }
         return Array(1...table.count)
     }
 
@@ -62,24 +63,27 @@ struct ConstitutionStandardScoreView: View {
 
     private var mainTypes: [C.Result] {
         guard let result else { return [] }
-        let yes = result.results.filter { $0.outcome == .yes || $0.outcome == .mostly }
-        if !yes.isEmpty { return yes.sorted { $0.score > $1.score } }
-        return result.results.filter { $0.outcome == .tendency }.sorted { $0.score > $1.score }
+        return C.highlighted(result)
     }
 
     var body: some View {
         Form {
             Section {
-                Text("按近一年的感受逐题点选，答完 29 题点「看我的体质结果」。体质由问卷判定，把脉结果在综合报告里对照展示。")
+                Text("按近一年的感受逐题点选，答完 29 个计分项（26 道独立题，重复题自动同步）点「看我的体质结果」。体质由问卷判定，把脉结果在综合报告里对照展示。")
                     .font(.footnote)
                 Picker("适用条目", selection: $applicable) {
-                    Text("女性条目").tag(C.ApplicableItem.a6item3)
-                    Text("男性条目").tag(C.ApplicableItem.a6item4)
+                    Text("请选择").tag(nil as C.ApplicableItem?)
+                    Text("女性条目").tag(Optional(C.ApplicableItem.a6item3))
+                    Text("男性条目").tag(Optional(C.ApplicableItem.a6item4))
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: applicable) { _, _ in result = nil }
+                .onChange(of: applicable) { _, _ in
+                    values[.dampHeat]?[3] = nil
+                    values[.dampHeat]?[4] = nil
+                    result = nil
+                }
                 ProgressView(value: Double(completedCount), total: 29)
-                Text("已答 \(completedCount)/29 题（重复题自动同步）").font(.caption)
+                Text("已完成 \(completedCount)/29 个计分项（重复题自动同步）").font(.caption)
             }
             if let result {
                 Section("您的体质结果") {
@@ -99,7 +103,7 @@ struct ConstitutionStandardScoreView: View {
                     }
                     Text("按 GB/T 46939-2025 转化分规则计算，可同时有多种偏颇体质；这是体质辨识参考，不是医学诊断。")
                         .font(.footnote).foregroundStyle(.secondary)
-                    Button("保存到健康档案") {
+                    Button(onSaved == nil ? "保存到健康档案" : "保存并返回身体报告") {
                         do {
                             var current = try PulseConstitutionScoreStore.read()
                             current.removeAll { $0.id == result.id }
@@ -107,6 +111,7 @@ struct ConstitutionStandardScoreView: View {
                             try PulseConstitutionScoreStore.write(current)
                             records = current
                             message = "已保存，综合报告会带上这次体质结果。"
+                            onSaved?(result)
                         } catch { message = "保存失败，原档案未覆盖。" }
                     }
                 }
@@ -131,12 +136,22 @@ struct ConstitutionStandardScoreView: View {
             }
             Section {
                 Button("看我的体质结果") {
+                    guard let applicable else { return }
                     result = C.Record(date: Date(), applicableItem: applicable, answers: answers)
                     message = result == nil ? "还有题目没答完，请补齐。" : nil
+                    if let result, onSaved != nil {
+                        do {
+                            var current = try PulseConstitutionScoreStore.read()
+                            current.removeAll { $0.id == result.id }; current.append(result)
+                            try PulseConstitutionScoreStore.write(current)
+                            records = current
+                            onSaved?(result)
+                        } catch { message = "保存失败，请重试，原档案未覆盖。" }
+                    }
                 }
-                .disabled(completedCount != 29)
+                .disabled(applicable == nil || completedCount != 29)
                 if completedCount != 29 {
-                    Text("还差 \(29 - completedCount) 题").font(.caption).foregroundStyle(.secondary)
+                    Text("还差 \(29 - completedCount) 个计分项").font(.caption).foregroundStyle(.secondary)
                 }
                 if let message { Text(message).font(.footnote).foregroundStyle(.secondary) }
             }

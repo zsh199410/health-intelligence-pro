@@ -13,6 +13,10 @@ struct PulseAssessmentReportView: View {
     @State private var refreshFinished = false
     @State private var savedSnapshot: PulseAssessmentSnapshot?
     @State private var saveMessage: String?
+    @State private var constitution: ConstitutionStandardScore.Record?
+    @State private var constitutionMessage: String?
+    @State private var showingConstitution = false
+    @State private var constitutionLoaded = false
     @State private var message: String?
     @State private var store = HKHealthStore()
 
@@ -72,6 +76,42 @@ struct PulseAssessmentReportView: View {
                     Text(input.date.formatted()).font(.caption).foregroundStyle(.secondary)
                     Text("实验初筛通过不代表医学准确性认证，也不代表心律正常。").font(.footnote)
                 }
+                Section("中医体质辨识") {
+                    if let constitution {
+                        let highlighted = ConstitutionStandardScore.highlighted(constitution)
+                        if highlighted.isEmpty {
+                            Text("未达到判定阈值").font(.title2.bold())
+                        } else {
+                            ForEach(highlighted) { item in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(item.table.label).font(.title2.bold())
+                                    Text("转化分 \(format(item.score)) / 100 · \(item.outcome.rawValue)")
+                                        .font(.headline.monospacedDigit())
+                                    ProgressView(value: item.score, total: 100)
+                                }
+                            }
+                        }
+                        Text("问卷日期：\(constitution.date.formatted())")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text(constitution.date > input.date ? "本次报告生成后补充的问卷，非光学采集时同步测量。" : "独立历史问卷结果，非本次光学推断。")
+                            .font(.caption).foregroundStyle(.secondary)
+                        DisclosureGroup("查看全部九种体质转化分") {
+                            ForEach(constitution.results) { item in
+                                LabeledContent(item.table.label, value: "\(format(item.score)) 分 · \(item.outcome.rawValue)")
+                            }
+                        }
+                        Button("重新辨识体质") { showingConstitution = true }
+                    } else {
+                        Text(constitutionLoaded ? "尚无有效体质问卷" : "正在读取体质档案…").font(.title3.bold())
+                        Text("完成问卷后，本页直接展示体质及转化分，不必重新把脉。")
+                        Button { showingConstitution = true } label: {
+                            Label("立即辨识体质 · 26 道独立题", systemImage: "list.clipboard")
+                        }.buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("pulse-assessment-constitution-start")
+                    }
+                    if let constitutionMessage { Text(constitutionMessage).font(.caption).foregroundStyle(.secondary) }
+                    Text("依据 GB/T 46939-2025 问卷计分规则，可有多种体质；不属于光学测量结果或疾病诊断。").font(.footnote).foregroundStyle(.secondary)
+                }
                 Section("身体状态摘要 · 本机规则") {
                     ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
                     if loading { ProgressView("读取已有健康记录…") }
@@ -101,7 +141,7 @@ struct PulseAssessmentReportView: View {
                 Section("报告与专业资料") {
                     Button { saveSnapshot() } label: {
                         Label(savedSnapshot == nil ? "保存本次报告" : "已保存本次报告", systemImage: "tray.and.arrow.down")
-                    }.disabled(loading || !refreshFinished || savedSnapshot != nil)
+                    }.disabled(loading || !refreshFinished || !constitutionLoaded || savedSnapshot != nil)
                     .accessibilityIdentifier("pulse-assessment-save")
                     if let savedSnapshot {
                         NavigationLink("查看已保存快照") { PulseAssessmentSnapshotView(snapshot: savedSnapshot) }
@@ -110,7 +150,7 @@ struct PulseAssessmentReportView: View {
                     Text("保存独立本地副本，可在报告历史中删除。").font(.footnote)
                     ShareLink(item:reportText) { Label("分享本次报告",systemImage:"square.and.arrow.up") }.disabled(loading || !refreshFinished)
                     if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText).id(reportText) }
-                    NavigationLink("中医体质计分") { ConstitutionStandardScoreView() }
+                    Button("中医体质重新辨识") { showingConstitution = true }
                     NavigationLink("四诊专业记录") { PulseFourExaminationView() }
                     NavigationLink("实际健康记录与趋势") { PulseAdditionalHealthView() }
                 }
@@ -119,7 +159,20 @@ struct PulseAssessmentReportView: View {
             .navigationTitle("身体状态报告")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { dismiss() } } }
+            .sheet(isPresented: $showingConstitution, onDismiss: loadConstitution) {
+                NavigationStack {
+                    ConstitutionStandardScoreView(onSaved: { record in
+                        constitution = ConstitutionStandardScore.verified(record, through: Date())
+                        showingConstitution = false
+                        if savedSnapshot != nil { saveMessage = "原报告快照不变；新体质结果可通过当前报告分享或 PDF 导出。" }
+                    })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { showingConstitution = false }
+                    } }
+                }
+            }
             .task {
+                loadConstitution()
                 do { savedSnapshot = try PulseAssessmentSnapshotStore.load().records.first { $0.id == input.id } }
                 catch { saveMessage = "历史读取失败，原档案不会被覆盖。" }
                 await refresh(authorize:false)
@@ -140,7 +193,15 @@ struct PulseAssessmentReportView: View {
         return lines
     }
     private var reportText: String {
-        var lines = ["身体状态报告 · \(input.date.formatted())"] + summary
+        var lines = ["身体状态报告 · \(input.date.formatted())", "中医体质辨识 · 独立问卷"]
+        if let constitution {
+            lines.append("GB/T 46939-2025 计分 · 问卷日期 \(constitution.date.formatted())")
+            lines.append(constitution.date > input.date ? "报告观测后补充问卷，非同期测量。" : "历史问卷，非本次光学测量。")
+            for item in constitution.results {
+                lines.append("\(item.table.label)：\(format(item.score)) 分 · \(item.outcome.rawValue)")
+            }
+        } else { lines.append("尚无有效体质问卷，不由光学推断。") }
+        lines += summary
         if let rate = input.rate { lines.append("本次实验光学脉率：\(format(rate)) 次/分") }
         if let reason = input.reason { lines.append(reason) }
         for (i, round) in input.rounds.enumerated() {
@@ -152,6 +213,16 @@ struct PulseAssessmentReportView: View {
         }
         lines.append("时段交集非逐搏同步；无数据不代表正常。未评估器官功能，不作疾病或中医辨证诊断。")
         return lines.joined(separator:"\n")
+    }
+    @MainActor private func loadConstitution() {
+        do {
+            let records = try PulseConstitutionScoreStore.read()
+            constitution = ConstitutionStandardScore.latestVerified(records, through: Date())
+            constitutionMessage = records.isEmpty || constitution != nil ? nil : "历史问卷未通过版本或计分核验，请重新辨识。"
+        } catch {
+            constitution = nil; constitutionMessage = "体质档案读取失败，原文件未覆盖。"
+        }
+        constitutionLoaded = true
     }
     @MainActor private func saveSnapshot() {
         guard !loading, refreshFinished, savedSnapshot == nil,
