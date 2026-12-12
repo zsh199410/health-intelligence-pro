@@ -7,6 +7,13 @@ public enum PulseEvidenceReview {
         case optical = "手机光学", watch = "Apple Watch", healthKit = "其他或未识别健康来源"
         case questionnaire = "国标问卷", manual = "本人观察", professional = "专业资料转录", theory = "传统理论"
     }
+    /// A user-editable device/source name is not device identity. Match the
+    /// conservative model/manufacturer policy used by existing pulse adapters.
+    public static func healthSource(deviceModel: String?, manufacturer: String?, manuallyEntered: Bool) -> Source {
+        guard !manuallyEntered, manufacturer == "Apple Inc.",
+              deviceModel == "Watch" || deviceModel == "Apple Watch" else { return .healthKit }
+        return .watch
+    }
     public struct Finding: Identifiable, Equatable, Sendable {
         public let id: String
         public let title: String

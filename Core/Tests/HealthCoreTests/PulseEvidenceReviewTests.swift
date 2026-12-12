@@ -26,6 +26,11 @@ final class PulseEvidenceReviewTests: XCTestCase {
         XCTAssertEqual(PulseSignalAvailability(PulseAssessmentEvidence(round: optical(), entries: [])).capabilities.first?.state, .limited)
     }
     func testDifferentSourcesAndFutureObservationsNeverBecomeWatchEvidence() throws {
+        XCTAssertEqual(PulseEvidenceReview.healthSource(deviceModel: "iPhone", manufacturer: "Apple Inc.", manuallyEntered: false), .healthKit)
+        XCTAssertEqual(PulseEvidenceReview.healthSource(deviceModel: nil, manufacturer: "Apple Inc.", manuallyEntered: false), .healthKit)
+        XCTAssertEqual(PulseEvidenceReview.healthSource(deviceModel: "Watch", manufacturer: "Other", manuallyEntered: false), .healthKit)
+        XCTAssertEqual(PulseEvidenceReview.healthSource(deviceModel: "Watch", manufacturer: "Apple Inc.", manuallyEntered: true), .healthKit)
+        XCTAssertEqual(PulseEvidenceReview.healthSource(deviceModel: "Watch", manufacturer: "Apple Inc.", manuallyEntered: false), .watch)
         let a = assessment()
         let valid = PulseEvidenceReview.HealthObservation(id: UUID(), name: "心率", value: "60 次/分", source: .healthKit, sourceLabel: "外部设备", start: t, end: t.addingTimeInterval(10))
         let future = PulseEvidenceReview.HealthObservation(id: UUID(), name: "心率", value: "60", source: .watch, sourceLabel: "Watch", start: t, end: t.addingTimeInterval(20))

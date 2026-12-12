@@ -359,9 +359,10 @@ struct PulseAssessmentReportView: View {
         let relation = input.relation(start:start,end:end,recentHours:hours,allowOverlap:overlap)
         guard relation != .invalid else { return nil }
         let observation = sample.map { item in
-            let isWatch = item.device?.name?.localizedCaseInsensitiveContains("watch") == true && item.device?.manufacturer == "Apple Inc." && item.metadata?[HKMetadataKeyWasUserEntered] as? Bool != true
+            let sourceClass = PulseEvidenceReview.healthSource(deviceModel: item.device?.model, manufacturer: item.device?.manufacturer,
+                manuallyEntered: item.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true)
             return PulseEvidenceReview.HealthObservation(id: item.uuid, name: name, value: value,
-                source: isWatch ? .watch : .healthKit, sourceLabel: source, start: start, end: end)
+                source: sourceClass, sourceLabel: source, start: start, end: end)
         }
         return Row(value:value,detail:relation.rawValue + " · " + source + " · " + start.formatted() + " – " + end.formatted(), observation: observation)
     }
