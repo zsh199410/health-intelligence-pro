@@ -8,6 +8,7 @@ struct PulseAssessmentReportView: View {
     let input: PulseAssessment
     @Environment(\.dismiss) private var dismiss
     @State private var rows: [String: Row] = [:]
+    @State private var rateReferences: [PulseRateReferenceReview.Reference] = []
     @State private var baseline: PulseAssessmentBaseline?
     @State private var loading = false
     @State private var refreshFinished = false
@@ -107,6 +108,26 @@ struct PulseAssessmentReportView: View {
                         }
                     }
                     Text("历史脉率比较需至少3个独立日、同手同通道及相近时长；不足则不生成差值。传统脏腑理论仅为知识来源，不是本次身体检测结果。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                PulsePanel("手机与手表心率对照", symbol: "applewatch") {
+                    if rateMatches.isEmpty {
+                        Text(loading ? "正在核对独立参考记录…" : "暂无可匹配的 Apple Watch 心率或 ECG 参考，不生成差值。")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(rateMatches) { match in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("第 \(match.roundIndex + 1) 轮 · \(match.reference.kind.rawValue)").font(.headline)
+                            LabeledContent("手机光学", value: format(match.optical.rate) + " 次/分")
+                            LabeledContent("手表参考", value: format(match.reference.rate) + " 次/分")
+                            LabeledContent("独立数值绝对差", value: format(match.absoluteDifference) + " 次/分")
+                            Text(match.relation.rawValue).font(.subheadline)
+                            Text("交集 \(format(match.overlapSeconds)) 秒 · 窗口间隔 \(format(match.gapSeconds)) 秒").font(.caption)
+                            Text(match.reference.sourceLabel + " · " + match.reference.start.formatted() + " – " + match.reference.end.formatted())
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("仅从已读取的10分钟内真实参考记录按时间选择；每条参考最多用于一轮。短时光学与较长 ECG 可能并非同一时间窗，数值差不代表测量误差或医学验证。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 PulsePanel("中医体质辨识", symbol: "heart.text.square") {
@@ -229,6 +250,9 @@ struct PulseAssessmentReportView: View {
             }
         }
     }
+    private var rateMatches: [PulseRateReferenceReview.Match] {
+        PulseRateReferenceReview.matches(input, references: rateReferences)
+    }
     private var findings: [PulseEvidenceReview.Finding] {
         PulseEvidenceReview.findings(assessment: input, evidence: evidence, history: archiveHistory,
             constitution: constitution, constitutionHistory: constitutionHistory,
@@ -275,6 +299,9 @@ struct PulseAssessmentReportView: View {
                 lines += [item.table.label + " · " + item.outcome.rawValue, detail.characteristics, detail.daily, detail.observe]
             }
         }
+        lines.append("手机与手表心率对照 · 独立数值")
+        if rateMatches.isEmpty { lines.append("无可匹配的 Apple Watch 心率或 ECG 参考。") }
+        for match in rateMatches { lines += match.textLines }
         lines += ["证据关联解读"] + PulseEvidenceReview.textLines(findings)
         lines.append("本次脉搏深度分析")
         if evidence.isEmpty { lines.append("无可用本次波形或间期明细。") }
@@ -386,6 +413,7 @@ struct PulseAssessmentReportView: View {
         let cutoff = input.date.addingTimeInterval(-31*86400)
         let predicate = HKQuery.predicateForSamples(withStart:cutoff,end:input.date,options:[.strictStartDate,.strictEndDate])
         var next: [String: Row] = [:]
+        var references: [PulseRateReferenceReview.Reference] = []
         var newBaseline: PulseAssessmentBaseline?
         let failed = Row(value:"—",detail:"读取失败",available:false)
         let missing = Row(value:"—",detail:"暂无可读取记录",available:false)
@@ -475,9 +503,39 @@ struct PulseAssessmentReportView: View {
                 }
             } catch { next["当日步数"] = failed }
         }
+        if let first = input.rounds.first, !Task.isCancelled {
+            let lower = first.start.addingTimeInterval(-600)
+            let referencePredicate = HKQuery.predicateForSamples(withStart: lower, end: input.date, options: [.strictEndDate])
+            if let type = HKObjectType.quantityType(forIdentifier: .heartRate) {
+                do {
+                    let samples = try await query(type, predicate: referencePredicate, limit: 200)
+                    for case let sample as HKQuantitySample in samples {
+                        let rate = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+                        references.append(rateReference(sample, kind: .heartRate, rate: rate))
+                    }
+                } catch { /* Independent main health rows remain available. */ }
+            }
+            if !Task.isCancelled {
+                do {
+                    let samples = try await query(HKObjectType.electrocardiogramType(), predicate: referencePredicate, limit: 50)
+                    for case let sample as HKElectrocardiogram in samples {
+                        if let quantity = sample.averageHeartRate {
+                            references.append(rateReference(sample, kind: .ecg,
+                                rate: quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))))
+                        }
+                    }
+                } catch { /* No comparison is produced for unreadable references. */ }
+            }
+        }
         guard !Task.isCancelled else { return }
         for key in groups.flatMap({ $0.1 }) where next[key] == nil { next[key] = missing }
-        rows = next; baseline = newBaseline; message = "已读取可访问记录，不要求手表补测。"
+        rows = next; baseline = newBaseline; rateReferences = references
+        message = "已读取可访问记录，不要求手表补测。"
+    }
+    private func rateReference(_ sample: HKSample, kind: PulseRateReferenceReview.Kind, rate: Double) -> PulseRateReferenceReview.Reference {
+        .init(id: sample.uuid, kind: kind, rate: rate, start: sample.startDate, end: sample.endDate,
+              source: PulseEvidenceReview.healthSource(deviceModel: sample.device?.model, manufacturer: sample.device?.manufacturer,
+                manuallyEntered: sample.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true), sourceLabel: label(sample))
     }
     private func query(_ type: HKSampleType,predicate: NSPredicate,limit: Int) async throws -> [HKSample] {
         try await withCheckedThrowingContinuation { continuation in

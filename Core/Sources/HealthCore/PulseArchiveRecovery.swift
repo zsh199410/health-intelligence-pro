@@ -44,7 +44,7 @@ public enum PulseArchiveRecovery {
             archive([pair.raw], [])?.isValid == true
         }
         guard !candidates.isEmpty else { throw RecoveryError.noRecoverableEntries }
-        let recovered = candidates.map(\.raw)
+        let recovered = candidates.map { $0.raw }
         let groupIDs = groups.compactMap { row -> UUID? in
             guard let object = row as? [String: Any], let id = object["id"] as? String else { return nil }
             return UUID(uuidString: id)
