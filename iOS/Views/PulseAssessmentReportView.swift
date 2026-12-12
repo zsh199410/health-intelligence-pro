@@ -17,6 +17,8 @@ struct PulseAssessmentReportView: View {
     @State private var constitutionMessage: String?
     @State private var showingConstitution = false
     @State private var constitutionLoaded = false
+    @State private var evidence: [PulseAssessmentEvidence] = []
+    @State private var evidenceMessage: String?
     @State private var message: String?
     @State private var store = HKHealthStore()
 
@@ -112,6 +114,28 @@ struct PulseAssessmentReportView: View {
                     if let constitutionMessage { Text(constitutionMessage).font(.caption).foregroundStyle(.secondary) }
                     Text("依据 GB/T 46939-2025 问卷计分规则，可有多种体质；不属于光学测量结果或疾病诊断。").font(.footnote).foregroundStyle(.secondary)
                 }
+                Section("本次脉搏深度分析") {
+                    if evidence.isEmpty {
+                        Text(input.rounds.isEmpty ? "本次没有有效采集，不显示历史波形或间期。" : "正在读取本次原始档案。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if let evidenceMessage { Text(evidenceMessage).font(.caption).foregroundStyle(.secondary) }
+                    ForEach(Array(evidence.enumerated()), id: \.offset) { index, item in
+                        DisclosureGroup("第 \(index + 1) 轮 · \(item.round.hand?.rawValue ?? "未标记") · \(format(item.round.rate)) 次/分") {
+                            ForEach(Array(item.textLines.enumerated()), id: \.offset) { _, line in
+                                Text(line).font(.subheadline)
+                            }
+                            if let trace = item.trace {
+                                PulseStoredTraceView(trace: trace)
+                            }
+                            if let features = item.features {
+                                PulseSignalFeaturesView(features: features, duration: item.round.end.timeIntervalSince(item.round.start))
+                            }
+                        }
+                    }
+                    Text("波形和间期仅来自本次真实采集的有效分析段；不把光学振幅或短时间间期变异当作中医脉力、脉象或临床 HRV。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Section("身体状态摘要 · 本机规则") {
                     ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
                     if loading { ProgressView("读取已有健康记录…") }
@@ -173,6 +197,7 @@ struct PulseAssessmentReportView: View {
             }
             .task {
                 loadConstitution()
+                loadEvidence()
                 do { savedSnapshot = try PulseAssessmentSnapshotStore.load().records.first { $0.id == input.id } }
                 catch { saveMessage = "历史读取失败，原档案不会被覆盖。" }
                 await refresh(authorize:false)
@@ -208,11 +233,28 @@ struct PulseAssessmentReportView: View {
             lines.append("第 \(i+1) 轮：\(format(round.rate)) 次/分；\(round.hand?.rawValue ?? "未标记")；\(round.start.formatted()) – \(round.end.formatted())；覆盖 \(round.coverage.formatted(.percent.precision(.fractionLength(1))))")
         }
         if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
+        lines.append("本次脉搏深度分析")
+        if evidence.isEmpty { lines.append("无可用本次波形或间期明细。") }
+        if let evidenceMessage { lines.append(evidenceMessage) }
+        for (index, item) in evidence.enumerated() {
+            lines.append("第 \(index + 1) 轮")
+            lines += item.textLines
+        }
+        lines.append("上述为光学有效分析段，不等同于临床 HRV 或传统脉象。")
         for (_,keys) in groups {
             for key in keys { lines.append("\(key)：\(rows[key]?.value ?? "—") · \(rows[key]?.detail ?? "尚无记录")") }
         }
         lines.append("时段交集非逐搏同步；无数据不代表正常。未评估器官功能，不作疾病或中医辨证诊断。")
         return lines.joined(separator:"\n")
+    }
+    @MainActor private func loadEvidence() {
+        do {
+            evidence = PulseAssessmentEvidence.match(input, entries: try PulseLocalArchive.load().entries)
+            evidenceMessage = nil
+        } catch {
+            evidence = PulseAssessmentEvidence.match(input, entries: [])
+            evidenceMessage = "原始档案读取失败，不替换为历史记录。"
+        }
     }
     @MainActor private func loadConstitution() {
         do {
