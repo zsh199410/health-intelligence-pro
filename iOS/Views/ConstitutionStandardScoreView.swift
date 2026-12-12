@@ -7,7 +7,11 @@ struct ConstitutionStandardScoreView: View {
     private typealias C = ConstitutionStandardScore
     @State private var values: [C.Table: [Int: Int]] = [:]
     @State private var applicable: C.ApplicableItem?
-    var onSaved: ((C.Record) -> Void)? = nil
+    private let onSaved: ((ConstitutionStandardScore.Record) -> Void)?
+
+    init(onSaved: ((ConstitutionStandardScore.Record) -> Void)? = nil) {
+        self.onSaved = onSaved
+    }
     @State private var records: [C.Record] = []
     @State private var message: String?
     @State private var result: C.Record?
@@ -131,11 +135,12 @@ struct ConstitutionStandardScoreView: View {
                             .labelsHidden()
                         }
                         .padding(.vertical, 2)
+                        .accessibilityIdentifier("constitution-item-\(table.rawValue)-\(item)")
                     }
                 }
             }
             Section {
-                Button("看我的体质结果") {
+                Button(onSaved == nil ? "看我的体质结果" : "计算体质并返回报告") {
                     guard let applicable else { return }
                     result = C.Record(date: Date(), applicableItem: applicable, answers: answers)
                     message = result == nil ? "还有题目没答完，请补齐。" : nil
@@ -150,6 +155,7 @@ struct ConstitutionStandardScoreView: View {
                     }
                 }
                 .disabled(applicable == nil || completedCount != 29)
+                .accessibilityIdentifier("constitution-calculate")
                 if completedCount != 29 {
                     Text("还差 \(29 - completedCount) 个计分项").font(.caption).foregroundStyle(.secondary)
                 }
