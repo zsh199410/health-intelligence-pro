@@ -24,6 +24,19 @@ struct PulseSnapshotComparisonView: View {
                     } else {
                         Text("脉率差不可用：两份报告需有效脉率、同手同通道同模式、时长相差不超过2秒且采集不重叠；失败报告不借用历史值。")
                     }
+                    if let now = current.tendencyPrimary, let before = previous.tendencyPrimary {
+                        Text("体质倾向变化：" + before + " → " + now
+                            + (now == before ? "（倾向未变）" : "（倾向已变）"))
+                            .font(.title3.bold())
+                        if let nowScore = current.tendencyScore, let beforeScore = previous.tendencyScore {
+                            Text("主倾向分数：" + String(format: "%.0f", beforeScore) + " → " + String(format: "%.0f", nowScore)
+                                + "。倾向为实测推测，单次变化可能来自测量条件，长期多次更可靠。")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("至少一份报告保存于 Build 56 之前、无结构化倾向记录，倾向变化不可用；原文报告仍可回看。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     if let a = current.constitution, let b = previous.constitution {
                         let changes = PulseHistoryComparison.constitutionChanges(current: a, previous: b)
                         if changes.isEmpty { Text("问卷不可对照：可能为同一份问卷、日期顺序不符或版本未核验。") }
@@ -42,6 +55,11 @@ struct PulseSnapshotComparisonView: View {
                 ContentUnavailableView("请选择两份不同日期的报告", systemImage: "doc.on.doc", description: Text("将较新的放在上方。没有保存记录时，可在测量后的报告中主动保存。"))
             }
         }.navigationTitle("历史报告对比")
+        .onAppear {
+            let sorted = records.filter(\.isValid).sorted { $0.measuredAt > $1.measuredAt }
+            if currentID == nil { currentID = sorted.first?.id }
+            if previousID == nil, sorted.count > 1 { previousID = sorted[1].id }
+        }
     }
     private func picker(_ title: String, selection: Binding<UUID?>) -> some View {
         VStack(alignment: .leading, spacing: 6) {

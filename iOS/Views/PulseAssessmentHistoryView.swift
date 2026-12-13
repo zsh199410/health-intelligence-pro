@@ -2,11 +2,15 @@ import SwiftUI
 import UIKit
 import CoreText
 import HealthCore
+import UniformTypeIdentifiers
 
 struct PulseAssessmentHistoryView: View {
     @State private var records: [PulseAssessmentSnapshot] = []
     @State private var error: String?
     @State private var pendingDelete: UUID?
+    @State private var backupURL: URL?
+    @State private var backupMessage: String?
+    @State private var importingBackup = false
 
     private func rateText(_ snapshot: PulseAssessmentSnapshot) -> String {
         guard let rate = snapshot.rate else { return snapshot.outcomeLabel }
@@ -17,6 +21,21 @@ struct PulseAssessmentHistoryView: View {
             Section {
                 NavigationLink("比较两份已保存报告") { PulseSnapshotComparisonView(records: records) }
                     .accessibilityIdentifier("pulse-report-compare")
+            }
+            Section("本地备份") {
+                Button("导出备份（档案+报告+问卷）") {
+                    do { backupURL = try PulseBackupService.exportFile(); backupMessage = nil }
+                    catch { backupMessage = "备份导出失败，原数据不变。" }
+                }
+                .accessibilityIdentifier("pulse-backup-export")
+                if let backupURL {
+                    ShareLink(item: backupURL) { Label("分享备份文件", systemImage: "square.and.arrow.up") }
+                }
+                Button("从备份恢复") { importingBackup = true }
+                    .accessibilityIdentifier("pulse-backup-import")
+                if let backupMessage { Text(backupMessage).font(.footnote).foregroundStyle(.secondary) }
+                Text("恢复只补入缺失记录，同 ID 不覆盖；校验失败不改动原数据。")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             if let error { Text(error).foregroundStyle(.secondary) }
             if records.isEmpty && error == nil {
@@ -30,6 +49,9 @@ struct PulseAssessmentHistoryView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(snapshot.measuredAt.formatted()).font(.headline)
                         Text(rateText(snapshot))
+                        if let tendency = snapshot.tendencyPrimary {
+                            Text("把脉推测：" + tendency + "倾向").font(.subheadline).foregroundStyle(.teal)
+                        }
                         Text(snapshot.precision ? "精准三轮 · 已保存快照" : "快速测量 · 已保存快照").font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -43,6 +65,18 @@ struct PulseAssessmentHistoryView: View {
         .navigationTitle("身体报告历史")
         .onAppear { reload() }
         .refreshable { reload() }
+        .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url):
+                do {
+                    let counts = try PulseBackupService.importFile(url)
+                    backupMessage = "恢复完成：新增档案 \(counts.entriesAdded)、报告 \(counts.snapshotsAdded)、问卷 \(counts.constitutionRecordsAdded)，跳过已有 \(counts.skipped)。"
+                    reload()
+                } catch { backupMessage = "恢复失败，备份未通过校验，原数据不变。" }
+            case .failure:
+                backupMessage = "未选择备份文件。"
+            }
+        }
         .confirmationDialog("删除这份本地报告？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {
             Button("删除", role: .destructive) {
                 guard let id = pendingDelete else { return }
@@ -105,8 +139,9 @@ struct PulseAssessmentPDFControls: View {
     let rounds: [PulseMeasurementSession.Optical]
     let traces: [PulseArchive.Trace?]?
     let constitution: ConstitutionStandardScore.Record?
-    init(text: String, rounds: [PulseMeasurementSession.Optical] = [], traces: [PulseArchive.Trace?]? = nil, constitution: ConstitutionStandardScore.Record? = nil) {
-        self.text = text; self.rounds = rounds; self.traces = traces; self.constitution = constitution
+    let tendency: PulseConstitutionTendency.Result?
+    init(text: String, rounds: [PulseMeasurementSession.Optical] = [], traces: [PulseArchive.Trace?]? = nil, constitution: ConstitutionStandardScore.Record? = nil, tendency: PulseConstitutionTendency.Result? = nil) {
+        self.text = text; self.rounds = rounds; self.traces = traces; self.constitution = constitution; self.tendency = tendency
     }
     @State private var imageURL: URL?
     @State private var url: URL?
@@ -158,6 +193,24 @@ struct PulseAssessmentPDFControls: View {
             try data.write(to: file, options: [.atomic, .completeFileProtection])
             imageURL = file; error = nil
         } catch { self.error = "长图保存失败，可分享 PDF。" }
+    }
+    private func drawTendency(_ result: PulseConstitutionTendency.Result, in cg: CGContext) {
+        let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 12), .foregroundColor: UIColor.black]
+        let title: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 16), .foregroundColor: UIColor.black]
+        ("把脉体质倾向 · 直接推测" as NSString).draw(in: CGRect(x: 42, y: 42, width: 511, height: 28), withAttributes: title)
+        (("本次把脉推测：" + result.primary.name + "倾向") as NSString)
+            .draw(in: CGRect(x: 42, y: 78, width: 511, height: 28), withAttributes: attrs)
+        for (index, item) in result.scores.enumerated() {
+            let y = CGFloat(130 + index * 52)
+            (item.name as NSString).draw(at: CGPoint(x: 42, y: y), withAttributes: attrs)
+            cg.setFillColor(UIColor.systemTeal.cgColor)
+            cg.fill(CGRect(x: 115, y: y, width: CGFloat(item.score / 100) * 285, height: 18))
+            (String(format: "%.0f", item.score) as NSString)
+                .draw(at: CGPoint(x: 412, y: y), withAttributes: attrs)
+        }
+        let footer = (result.primary.reasons.isEmpty ? "" : "主要依据：" + result.primary.reasons.joined(separator: "；") + "\n")
+            + result.confidenceText + "\n实测倾向推测，非国标问卷判定、非疾病诊断。"
+        (footer as NSString).draw(in: CGRect(x: 42, y: 620, width: 511, height: 140), withAttributes: attrs)
     }
     private func drawConstitution(_ record: ConstitutionStandardScore.Record, in cg: CGContext) {
         let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 12), .foregroundColor: UIColor.black]
@@ -221,6 +274,9 @@ struct PulseAssessmentPDFControls: View {
                 cg.translateBy(x: 0, y: page.height); cg.scaleBy(x: 1, y: -1)
                 CTFrameDraw(frame, cg); cg.restoreGState()
                 offset += range.length
+            }
+            if offset == attributed.length, let tendency {
+                context.beginPage(); drawTendency(tendency, in: context.cgContext)
             }
             if offset == attributed.length, let constitution,
                ConstitutionStandardScore.verified(constitution, through: Date()) != nil {

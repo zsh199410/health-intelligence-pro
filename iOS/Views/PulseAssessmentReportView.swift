@@ -287,7 +287,7 @@ struct PulseAssessmentReportView: View {
                     if let saveMessage { Text(saveMessage).font(.caption).foregroundStyle(.secondary) }
                     Text("保存独立本地副本，可在报告历史中删除。").font(.footnote)
                     ShareLink(item:reportText) { Label("分享本次报告",systemImage:"square.and.arrow.up") }.disabled(loading || !refreshFinished)
-                    if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText, rounds: input.rounds, traces: evidence.map(\.trace), constitution: constitution).id(reportText) }
+                    if refreshFinished && !loading { PulseAssessmentPDFControls(text: reportText, rounds: input.rounds, traces: evidence.map(\.trace), constitution: constitution, tendency: tendency).id(reportText) }
                     Button("中医体质重新辨识") { showingConstitution = true }
                     Button("四诊专业记录") { showingTraditional = true }
                     NavigationLink("实际健康记录与趋势") { PulseAdditionalHealthView() }
@@ -512,7 +512,7 @@ struct PulseAssessmentReportView: View {
     }
     @MainActor private func saveSnapshot() {
         guard !loading, refreshFinished, savedSnapshot == nil else { return }
-        guard let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText, traces: evidence.count == input.rounds.count ? evidence.map(\.trace) : nil, constitution: constitution) else {
+        guard let value = PulseAssessmentSnapshot(assessment: input, savedAt: Date(), text: reportText, traces: evidence.count == input.rounds.count ? evidence.map(\.trace) : nil, constitution: constitution, tendencyPrimary: tendency?.primary.name, tendencyScore: tendency?.primary.score) else {
             saveMessage = "报告内容过长或来源校验未完成，未保存不完整副本；原档案不变。"
             return
         }
