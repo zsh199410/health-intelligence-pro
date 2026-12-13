@@ -90,6 +90,17 @@ struct HeartView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("autonomic-recovery-entry")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("高血压通知基线", systemImage: "bell.badge")
+                                .font(.headline).foregroundStyle(HealthTheme.ink)
+                            Text(HypertensionBaseline.status().text)
+                                .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            Text("2026 年 11 月 16 日已开通；HealthKit 不提供基线进度，以上按开通日期估算，实际以手表系统为准。")
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("hypertension-baseline-card")
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -138,6 +149,8 @@ struct ECGDetailView: View {
     @State private var trace: ECGWaveform?
     @State private var loading = true
     @State private var readFailed = false
+    @State private var latestPulseRate: Double?
+    @State private var latestPulseDate: Date?
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -145,7 +158,26 @@ struct ECGDetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HealthPill(title: "只读记录", icon: "lock.fill", tint: HealthTheme.coral)
                         LabeledContent("记录来源", value: ecg.source ?? "未提供")
-                        Text(ecg.classification).font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Apple 系统分类").font(.caption).foregroundStyle(HealthTheme.muted)
+                                Text(ecg.classification).font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("平均心率").font(.caption).foregroundStyle(HealthTheme.muted)
+                                Text(ecg.averageHeartRate.map { String(Int($0.rounded())) + " 次/分" } ?? "未提供")
+                                    .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                            }
+                        }
+                        if let avg = ecg.averageHeartRate, let pulse = latestPulseRate {
+                            LabeledContent("与最近把脉差值",
+                                           value: String(Int(abs(avg - pulse).rounded())) + " 次/分")
+                            Text("最近把脉 " + String(Int(pulse.rounded())) + " 次/分"
+                                 + (latestPulseDate.map { " · " + ChineseDateTime.full($0) } ?? "")
+                                 + "；不同时间测量，差值不代表测量误差。")
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
                         Text(ecg.recordedAt.formatted(.dateTime.year().month().day().hour().minute().second().locale(Locale(identifier: "zh_CN"))))
                             .font(.caption).foregroundStyle(HealthTheme.muted)
                         if let seconds = ecg.duration {
@@ -198,6 +230,11 @@ struct ECGDetailView: View {
         .background(HealthTheme.canvas.ignoresSafeArea())
         .navigationTitle("ECG 详情")
         .task(id: ecg.id) {
+            if let latest = try? PulseLocalArchive.load().entries
+                .max(by: { $0.optical.end < $1.optical.end }) {
+                latestPulseRate = latest.optical.rate
+                latestPulseDate = latest.optical.end
+            }
             loading = true
             trace = nil
             readFailed = false
@@ -216,22 +253,29 @@ struct ECGDetailView: View {
 
 private struct ECGTracePlot: View {
     let trace: ECGWaveform
-    @State private var enlarged = false
+    @State private var windowSeconds: Double = 30
     @State private var offset: Double = 0
+    @State private var dragStartOffset: Double?
 
     var body: some View {
         let first = trace.samples.first?.seconds ?? 0
         let last = trace.samples.last?.seconds ?? first
-        let duration = last - first
-        let zoom = enlarged && duration > 5
-        let start = first + min(offset, max(0, duration - 5))
-        let visible = zoom ? trace.segments(in: start...(start + 5)) : trace.segments
-        if duration > 5 {
-            Toggle("展开 5 秒波形", isOn: $enlarged)
+        let duration = max(0.001, last - first)
+        let window = min(windowSeconds, duration)
+        let zoom = window < duration - 0.001
+        let start = first + min(max(0, offset), max(0, duration - window))
+        let visible = zoom ? trace.segments(in: start...(start + window)) : trace.segments
+        if duration > 2.5 {
+            Picker("波形窗口", selection: $windowSeconds) {
+                Text("全程").tag(30.0)
+                Text("10 秒").tag(10.0)
+                Text("5 秒").tag(5.0)
+                Text("2.5 秒").tag(2.5)
+            }.pickerStyle(.segmented)
             if zoom {
-                Slider(value: $offset, in: 0...(duration - 5))
+                Slider(value: $offset, in: 0...(duration - window))
                     .accessibilityLabel("波形起始秒数")
-                Text("显示 \(start, specifier: "%.1f") 至 \(start + 5, specifier: "%.1f") 秒")
+                Text("显示 \(start, specifier: "%.1f") 至 \(start + window, specifier: "%.1f") 秒 · 双指缩放、拖动平移")
                     .font(.caption)
             }
         }
@@ -252,9 +296,19 @@ private struct ECGTracePlot: View {
                     }
                 }
             }
-            .chartXScale(domain: zoom ? start...(start + 5) : first...max(last, first + 0.001))
+            .chartXScale(domain: zoom ? start...(start + window) : first...max(last, first + 0.001))
             .foregroundStyle(HealthTheme.coral)
-            .frame(height: 230).accessibilityHidden(true)
+.frame(height: 230).accessibilityHidden(true)
+            .gesture(MagnificationGesture().onEnded { scale in
+                guard scale > 0 else { return }
+                windowSeconds = min(30, max(2.5, windowSeconds / Double(scale)))
+            })
+            .simultaneousGesture(DragGesture().onChanged { value in
+                if dragStartOffset == nil { dragStartOffset = offset }
+                let secondsPerPoint = window / 320
+                offset = min(max(0, (dragStartOffset ?? offset) - Double(value.translation.width) * secondsPerPoint),
+                             max(0, duration - window))
+            }.onEnded { _ in dragStartOffset = nil })
         }
         Text("原始采样 \(trace.samples.count) 点 · 时间间断 \(trace.gapCount) 处")
             .font(.caption).foregroundStyle(HealthTheme.muted)

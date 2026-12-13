@@ -330,6 +330,11 @@ struct PulseAssessmentReportView: View {
                 do { savedSnapshot = try PulseAssessmentSnapshotStore.load().records.first { $0.id == input.id } }
                 catch { saveMessage = "历史读取失败，原档案不会被覆盖。" }
                 await refresh(authorize:false)
+                if let rate = input.rate {
+                    WatchStatusReceiver.shared.sendPulse(rate: rate,
+                                                         tendency: tendency?.primary.name,
+                                                         date: input.date)
+                }
             }
         }
     }
