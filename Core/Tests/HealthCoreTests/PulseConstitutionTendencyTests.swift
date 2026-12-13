@@ -25,6 +25,27 @@ final class PulseConstitutionTendencyTests: XCTestCase {
         XCTAssertEqual(result?.primary.name, "阳虚质")
     }
 
+    func testWaveformShapeAndQuestionnaireCalibration() {
+        let weak = PulseConstitutionTendency.evaluate(.init(
+            rate: 66, intervalCV: 0.05, relativeAmplitude: 0.005,
+            riseSeconds: 0.26, widthSeconds: 0.38, adjacentSimilarity: 0.7))
+        XCTAssertTrue(["阳虚质", "气虚质", "痰湿质"].contains(weak?.primary.name ?? ""))
+        let calibrated = PulseConstitutionTendency.evaluate(.init(
+            rate: 72, intervalCV: 0.05, questionnairePrimary: "气郁质"))
+        let plain = PulseConstitutionTendency.evaluate(.init(rate: 72, intervalCV: 0.05))
+        let calibratedScore = calibrated?.scores.first { $0.name == "气郁质" }?.score ?? 0
+        let plainScore = plain?.scores.first { $0.name == "气郁质" }?.score ?? 0
+        XCTAssertEqual(calibratedScore - plainScore, 12, accuracy: 0.001)
+    }
+
+    func testHistorySummaryNeedsThreeMeasurements() {
+        XCTAssertNil(PulseConstitutionTendency.historySummary([(70, 0.04), (72, 0.04)]))
+        let summary = PulseConstitutionTendency.historySummary(
+            [(70, 0.04), (71, 0.03), (96, 0.11), (69, 0.04)])
+        XCTAssertEqual(summary?.name, "平和质")
+        XCTAssertEqual(summary?.total, 4)
+    }
+
     func testInvalidRateReturnsNilAndTeBingStaysCapped() {
         XCTAssertNil(PulseConstitutionTendency.evaluate(.init(rate: 10, intervalCV: 0.05)))
         let result = PulseConstitutionTendency.evaluate(.init(rate: 72, intervalCV: 0.05))

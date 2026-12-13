@@ -25,11 +25,16 @@ final class PulseWaveformMorphologyTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(s.beats.count, 5)
     }
     func testSamplingGapsAndAmbiguityAreExplicitlyUnavailable() {
-        XCTAssertEqual(PulseWaveformMorphology.analyze(trace(fps: 30), referenceRate: 60), .unavailable(.sampling))
+        XCTAssertEqual(PulseWaveformMorphology.analyze(trace(fps: 15), referenceRate: 60), .unavailable(.sampling))
         XCTAssertEqual(PulseWaveformMorphology.analyze(trace(gap: true), referenceRate: 60), .unavailable(.discontinuous))
         XCTAssertEqual(PulseWaveformMorphology.analyze(trace(flat: true), referenceRate: 60), .unavailable(.ambiguous))
         XCTAssertEqual(PulseWaveformMorphology.analyze(trace(), referenceRate: 90), .unavailable(.ambiguous))
         XCTAssertEqual(PulseWaveformMorphology.analyze(trace(), referenceRate: .nan), .unavailable(.invalid))
+    }
+    func testCamera24HzGeometryIsAvailable() throws {
+        guard case .available(let s) = PulseWaveformMorphology.analyze(trace(fps: 24), referenceRate: 60) else { return XCTFail("Expected 24 Hz geometry") }
+        XCTAssertEqual(s.median(\.riseSeconds), 0.3, accuracy: 0.05)
+        XCTAssertGreaterThanOrEqual(s.beats.count, 5)
     }
     func testJittered60HzRemainsDescriptiveWithoutInventingPoints() throws {
         let original = trace(fps: 60)
