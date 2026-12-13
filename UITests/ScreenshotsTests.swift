@@ -122,12 +122,17 @@ final class ScreenshotsTests: XCTestCase {
         let check = app.buttons["update-center-check-button"]
         XCTAssertTrue(check.waitForExistence(timeout: 10))
         check.tap()
-        XCTAssertTrue(app.staticTexts["有新版本"].waitForExistence(timeout: 10))
-        let download = app.buttons["update-center-download-button"]
-        XCTAssertTrue(download.waitForExistence(timeout: 10))
-        download.tap()
-        XCTAssertTrue(app.staticTexts["完整性校验通过"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["分享至 LCsign"].exists)
+        // Real NAS check (Build 56): any terminal state is valid here;
+        // do not download the real IPA inside the screenshot test.
+        let deadline = Date().addingTimeInterval(30)
+        var terminal = false
+        while Date() < deadline && !terminal {
+            terminal = app.staticTexts["有新版本"].exists
+                || app.staticTexts["已是最新版"].exists
+                || app.staticTexts["检查未完成"].exists
+            if !terminal { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        XCTAssertTrue(terminal)
         capture("update-center", prefix: "light")
     }
 
