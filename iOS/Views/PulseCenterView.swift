@@ -45,36 +45,50 @@ struct PulseCenterView: View {
 
     var body: some View {
         PulseScreen {
-            PulsePanel("智能把脉", symbol: "waveform.path") {
-                Text("从一次真实测量，\n了解当下的身体线索。")
+            PulsePanel("把脉看身体", symbol: "waveform.path") {
+                Text("把一次脉，看结果，\n了解当下的身体状况。")
                     .font(.largeTitle.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                Text("测量后自动融合实际脉搏和手表健康记录。无需答题即可查看身体状态报告。")
-                    .font(.subheadline).foregroundStyle(.secondary)
                 NavigationLink { PPGCaptureView() } label: {
-                    Label("开始把脉", systemImage: "hand.point.up.left.fill").frame(maxWidth: .infinity).padding(.vertical, 6)
+                    Label("开始把脉", systemImage: "hand.point.up.left.fill").frame(maxWidth: .infinity).padding(.vertical, 10)
                 }.buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
                     .accessibilityIdentifier("ppg-center-quick-entry")
-                Text("快速 · 约12秒有效采集 · 自动生成身体状态报告").font(.caption).foregroundStyle(.secondary)
-                NavigationLink { PPGCaptureView(precision: true) } label: {
-                    featureRow("精准把脉", detail: "同手三轮 · 实验模式 · 注意温控", icon: "timer", tint: .primary)
-                }.accessibilityIdentifier("ppg-center-precision-entry")
-                NavigationLink { PulseHandComparisonView(entries: dashboardArchive.newestFirst) } label: {
-                    featureRow("双手对照", detail: "分别采集，比较实际记录", icon: "hands.sparkles", tint: .primary)
-                }.accessibilityIdentifier("pulse-dashboard-hand-comparison")
+                Text("约 12 秒 · 中指盖闪光灯、食指盖镜头 · 遮光更准")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Text("测完直接给结果：脉率、体质倾向和身体状态，不用答题。")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            PulsePanel("最近一次测量", symbol: "heart.fill") {
+            PulsePanel("最近一次结果", symbol: "heart.fill") {
                 overview
+                if let tendency = latestTendency {
+                    Text("体质倾向：" + tendency.primary.name + "倾向")
+                        .font(.title3.bold())
+                        .accessibilityIdentifier("pulse-dashboard-latest-tendency")
+                    Text(latestOneLine(tendency))
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
                 if let latest = dashboardArchive.newestFirst.first {
-                    NavigationLink("查看这次报告") { PulseReportView(entry: latest) }
+                    NavigationLink("查看完整结果") { PulseReportView(entry: latest) }
                         .accessibilityIdentifier("pulse-dashboard-report")
                 }
             }
-            PulsePanel("近期趋势与档案", symbol: "chart.xyaxis.line") {
-                trendPreview
+            PulsePanel("更多功能", symbol: "square.grid.2x2") {
+                NavigationLink { PPGCaptureView(precision: true) } label: {
+                    featureRow("精准把脉", detail: "同手三轮 · 更稳的中位数", icon: "timer", tint: .primary)
+                }.accessibilityIdentifier("ppg-center-precision-entry")
+                NavigationLink { PulseHandComparisonView(entries: dashboardArchive.newestFirst) } label: {
+                    featureRow("双手对照", detail: "左右手分别测，比一比", icon: "hands.sparkles", tint: .primary)
+                }.accessibilityIdentifier("pulse-dashboard-hand-comparison")
                 NavigationLink { PulseArchiveView() } label: { Label("把脉档案与波形", systemImage: "waveform.path.ecg.rectangle") }
                     .accessibilityIdentifier("pulse-dashboard-archive")
                 NavigationLink { PulseAssessmentHistoryView() } label: { Label("已保存的身体报告", systemImage: "doc.text") }
                     .accessibilityIdentifier("pulse-assessment-history")
+                NavigationLink { ConstitutionStandardScoreView() } label: { Label("体质问卷（可选校准）", systemImage: "list.clipboard") }
+                    .accessibilityIdentifier("pulse-dashboard-standard-constitution")
+            }
+            PulsePanel("近期趋势与档案", symbol: "chart.xyaxis.line") {
+                trendPreview
+                NavigationLink { PulseArchiveView() } label: { Label("把脉档案与波形", systemImage: "waveform.path.ecg.rectangle") }
+                NavigationLink { PulseAssessmentHistoryView() } label: { Label("已保存的身体报告", systemImage: "doc.text") }
             }
             PulsePanel("手表与心电参考", symbol: "applewatch") {
                 latestVitalsCard
@@ -93,7 +107,6 @@ struct PulseCenterView: View {
                     Text(constitutionError ?? "可选补充，不影响实测报告；自动体质识别仍待验证。").font(.subheadline).foregroundStyle(.secondary)
                 }
                 NavigationLink { ConstitutionStandardScoreView() } label: { Label("辨识或更新体质", systemImage: "list.clipboard") }
-                    .accessibilityIdentifier("pulse-dashboard-standard-constitution")
             }
             PulsePanel("专业资料与学习", symbol: "books.vertical") {
                 NavigationLink { PulsePalpationView() } label: { featureRow("寸关尺切诊", detail: "双腕六部三层 · 人工观察", icon: "hand.raised", tint: .primary) }
@@ -125,6 +138,25 @@ struct PulseCenterView: View {
             }
             Button("取消", role: .cancel) {}
         }
+    }
+
+    private var latestTendency: PulseConstitutionTendency.Result? {
+        guard let entry = dashboardArchive.newestFirst.first else { return nil }
+        return PulseConstitutionTendency.evaluate(.init(
+            rate: entry.optical.rate,
+            intervalCV: entry.optical.coefficientOfVariation,
+            restingHeartRate: latestVitals[.heartRate]?.value,
+            hrvSDNN: latestVitals[.hrvSDNN]?.value,
+            respiratoryRate: latestVitals[.respiratoryRate]?.value,
+            oxygenSaturation: latestVitals[.oxygenSaturation]?.value))
+    }
+
+    private func latestOneLine(_ tendency: PulseConstitutionTendency.Result) -> String {
+        var line = "脉率平稳与否、节律和手表实测一起看"
+        if let reason = tendency.primary.reasons.first {
+            line = reason
+        }
+        return line + "。点开完整结果看依据。"
     }
 
     private func reloadDashboard() {

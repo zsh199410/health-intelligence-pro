@@ -76,6 +76,90 @@ struct PulseAssessmentReportView: View {
     var body: some View {
         NavigationStack {
             PulseScreen {
+                PulsePanel("把脉结果", symbol: "heart.fill") {
+                    if let tendency {
+                        Text(tendency.primary.name + "倾向")
+                            .font(.largeTitle.bold())
+                            .accessibilityIdentifier("pulse-constitution-tendency")
+                        if let secondary = tendency.secondary {
+                            Text("次倾向：" + secondary.name)
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } else if loading {
+                        ProgressView("正在结合手表实测看身体状况…")
+                    } else {
+                        Text("本次无有效脉率").font(.title2.bold())
+                        Text("遮光、两指盖严后重测，成功后立即给出体质倾向。")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if let rate = input.rate {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(format(rate)).font(.title.bold()).monospacedDigit()
+                            Text("次/分 · " + rhythmText).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(oneLineState).font(.body)
+                    if let tendency {
+                        Text(tendency.confidenceText + "依据 " + String(tendency.primary.reasons.count) + " 条。")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Text("倾向由本次把脉与手表实测推测，非国标判定、非诊断。依据在下方「详细依据」。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                carePlanPanel
+                DisclosureGroup("详细依据") {
+                    VStack(alignment: .leading, spacing: 20) {
+                        detailPart1
+                        detailPart2
+                    }
+                }
+            }
+            .navigationTitle("身体状态报告")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { dismiss() } } }
+            .sheet(isPresented: $showingConstitution, onDismiss: loadConstitution) {
+                NavigationStack {
+                    ConstitutionStandardScoreView(onSaved: { record in
+                        constitution = ConstitutionStandardScore.verified(record, through: Date())
+                        showingConstitution = false
+                        if savedSnapshot != nil { saveMessage = "原报告快照不变；新体质结果可通过当前报告分享或 PDF 导出。" }
+                    })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { showingConstitution = false }
+                    } }
+                }
+            }
+            .sheet(isPresented: $showingTraditional, onDismiss: {
+                loadEvidence()
+                loadConstitution()
+                loadTraditional()
+                if savedSnapshot != nil { saveMessage = "已保存的旧报告快照不变；当前补充资料可重新导出。" }
+            }) {
+                NavigationStack {
+                    PulseFourExaminationView(preferredOpticalIDs: evidence.compactMap(\.recordID), onSaved: {
+                        showingTraditional = false
+                    })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { showingTraditional = false }
+                    } }
+                }
+            }
+            .task {
+                loadConstitution()
+                loadEvidence()
+                loadTraditional()
+                do { savedSnapshot = try PulseAssessmentSnapshotStore.load().records.first { $0.id == input.id } }
+                catch { saveMessage = "历史读取失败，原档案不会被覆盖。" }
+                await refresh(authorize:false)
+                if let rate = input.rate {
+                    WatchStatusReceiver.shared.sendPulse(rate: rate,
+                                                         tendency: tendency?.primary.name,
+                                                         date: input.date)
+                }
+            }
+        }
+    }
+    @ViewBuilder private var detailPart1: some View {
                 PulsePanel("本次把脉", symbol: "heart.text.square") {
                     Label("本次身体观测",systemImage:"heart.text.square").font(.headline).foregroundStyle(.teal)
                     if let rate = input.rate {
@@ -98,7 +182,6 @@ struct PulseAssessmentReportView: View {
                     if let tendency {
                         Text("本次把脉推测：" + tendency.primary.name + "倾向")
                             .font(.title2.bold())
-                            .accessibilityIdentifier("pulse-constitution-tendency")
                         if let secondary = tendency.secondary {
                             Text("次倾向：" + secondary.name + "（" + format(secondary.score) + " 分）")
                                 .font(.subheadline).foregroundStyle(.secondary)
@@ -191,6 +274,9 @@ struct PulseAssessmentReportView: View {
                     Text("血压、血糖、睡眠等其他独立实测记录见下方；没有传感数据时不由脉率倒推。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+    }
+
+    @ViewBuilder private var detailPart2: some View {
                 PulsePanel("证据关联解读", symbol: "point.3.connected.trianglepath.dotted") {
                     Text("各来源独立判断：本次实测、问卷、人工观察与专业转录不会互相替代。").font(.subheadline)
                     if findings.isEmpty {
@@ -324,52 +410,89 @@ struct PulseAssessmentReportView: View {
                     Button("四诊专业记录") { showingTraditional = true }
                     NavigationLink("实际健康记录与趋势") { PulseAdditionalHealthView() }
                 }
-            }
-            .navigationTitle("身体状态报告")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement:.confirmationAction) { Button("完成") { dismiss() } } }
-            .sheet(isPresented: $showingConstitution, onDismiss: loadConstitution) {
-                NavigationStack {
-                    ConstitutionStandardScoreView(onSaved: { record in
-                        constitution = ConstitutionStandardScore.verified(record, through: Date())
-                        showingConstitution = false
-                        if savedSnapshot != nil { saveMessage = "原报告快照不变；新体质结果可通过当前报告分享或 PDF 导出。" }
-                    })
-                    .toolbar { ToolbarItem(placement: .cancellationAction) {
-                        Button("取消") { showingConstitution = false }
-                    } }
+    }
+
+    private var carePlan: PulseCarePlan.Result {
+        let cv = input.rounds.isEmpty ? nil
+            : input.rounds.map(\.coefficientOfVariation).sorted()[input.rounds.count / 2]
+        return PulseCarePlan.generate(.init(
+            primaryTendency: tendency?.primary.name,
+            secondaryTendency: tendency?.secondary?.name,
+            confidenceText: tendency?.confidenceText,
+            reasonCount: tendency?.primary.reasons.count ?? 0,
+            questionnaireDone: questionnairePrimary != nil,
+            historyCount: archiveHistory.count,
+            rate: input.rate, intervalCV: cv,
+            restingHeartRate: numericRow("静息心率"),
+            hrvSDNN: numericRow("HRV SDNN"),
+            respiratoryRate: numericRow("呼吸频率"),
+            oxygenSaturation: numericRow("血氧"),
+            sleepHours: numericRow("最近睡眠会话").map { $0 / 60 },
+            steps: numericRow("当日步数")))
+    }
+
+    @ViewBuilder private var carePlanPanel: some View {
+        PulsePanel("详细结果与保养方案", symbol: "leaf.fill") {
+            carePlanCare
+            DisclosureGroup("身体状态逐项说明") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(carePlan.stateItems.enumerated()), id: \.offset) { _, item in
+                        Text("· " + item).font(.subheadline)
+                    }
                 }
             }
-            .sheet(isPresented: $showingTraditional, onDismiss: {
-                loadEvidence()
-                loadConstitution()
-                loadTraditional()
-                if savedSnapshot != nil { saveMessage = "已保存的旧报告快照不变；当前补充资料可重新导出。" }
-            }) {
-                NavigationStack {
-                    PulseFourExaminationView(preferredOpticalIDs: evidence.compactMap(\.recordID), onSaved: {
-                        showingTraditional = false
-                    })
-                    .toolbar { ToolbarItem(placement: .cancellationAction) {
-                        Button("取消") { showingTraditional = false }
-                    } }
-                }
-            }
-            .task {
-                loadConstitution()
-                loadEvidence()
-                loadTraditional()
-                do { savedSnapshot = try PulseAssessmentSnapshotStore.load().records.first { $0.id == input.id } }
-                catch { saveMessage = "历史读取失败，原档案不会被覆盖。" }
-                await refresh(authorize:false)
-                if let rate = input.rate {
-                    WatchStatusReceiver.shared.sendPulse(rate: rate,
-                                                         tendency: tendency?.primary.name,
-                                                         date: input.date)
+            carePlanRetest
+        }
+        .accessibilityIdentifier("pulse-care-plan")
+    }
+
+    @ViewBuilder private var carePlanCare: some View {
+        ForEach(carePlan.careSections) { section in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(section.title).font(.headline)
+                ForEach(Array(section.items.enumerated()), id: \.offset) { _, item in
+                    Text("· " + item).font(.subheadline)
                 }
             }
         }
     }
+
+    @ViewBuilder private var carePlanRetest: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("复测建议").font(.headline)
+            ForEach(Array(carePlan.retestItems.enumerated()), id: \.offset) { _, item in
+                Text("· " + item).font(.subheadline)
+            }
+            if !carePlan.accuracyItems.isEmpty {
+                Text("让结果更准").font(.headline)
+                ForEach(Array(carePlan.accuracyItems.enumerated()), id: \.offset) { _, item in
+                    Text("· " + item).font(.subheadline)
+                }
+            }
+            Text("就医提醒").font(.headline).foregroundStyle(.red)
+            ForEach(Array(carePlan.redFlagItems.enumerated()), id: \.offset) { _, item in
+                Text("· " + item).font(.subheadline)
+            }
+            Text("保养方案为养生参考，非诊断非治疗，不含用药建议。")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    private var rhythmText: String {
+        guard !input.rounds.isEmpty else { return "节律待测" }
+        let cv = input.rounds.map(\.coefficientOfVariation).sorted()[input.rounds.count / 2]
+        if cv <= 0.05 { return "节律规整" }
+        if cv <= 0.09 { return "节律基本规整" }
+        return "节律波动较大，建议复测"
+    }
+
+    private var oneLineState: String {
+        if let first = interpretation.paragraphs.first, !first.isEmpty {
+            return first
+        }
+        return "本次实测已记录，详细身体状态见下方依据。"
+    }
+
     private func numericRow(_ key: String) -> Double? {
         guard let value = rows[key]?.value, rows[key]?.available == true,
               let first = value.split(separator: " ").first else { return nil }
@@ -517,6 +640,7 @@ struct PulseAssessmentReportView: View {
         if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
         if let tendency { lines += tendency.textLines }
         lines += interpretation.textLines
+        lines += carePlan.textLines
         lines.append("手机与手表心率对照 · 独立数值")
         if rateMatches.isEmpty { lines.append("无可匹配的 Apple Watch 心率或 ECG 参考。") }
         for match in rateMatches { lines += match.textLines }

@@ -411,6 +411,20 @@ struct PPGCaptureView: View {
         }
     }
 
+    private var failureAdvice: String {
+        let message = state.message
+        if message.contains("漏光") || message.contains("环境光") {
+            return "这次没测成：光漏进来了。关灯或用另一只手遮光，再测一次。"
+        }
+        if message.contains("盖") || message.contains("覆盖") {
+            return "这次没测成：手指没盖严。中指盖闪光灯、食指盖镜头，贴紧再测。"
+        }
+        if message.contains("动") || message.contains("稳定") {
+            return "这次没测成：手指动了。把手放桌上稳住，轻盖不动再测。"
+        }
+        return "这次没测成：遮光、两指盖严、保持不动，再测一次。"
+    }
+
     @ViewBuilder
     private var statusContent: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -427,19 +441,19 @@ struct PPGCaptureView: View {
                         .font(.subheadline.monospacedDigit())
                 } else {
                     ProgressView()
-                    Text("正在定位或稳定补光，正式采集计时尚未开始。").font(.subheadline)
+                    Text("先放好手指：中指盖闪光灯、食指盖镜头，盖严别漏光。放稳后自动开始。").font(.subheadline)
                 }
                 if state.message.contains("漏光") || state.message.contains("环境光") {
-                    Label("用另一只手从周边遮光，不要压紧指腹。", systemImage: "sun.max").font(.footnote)
+                    Label("漏光了：用另一只手挡住周围的光，手指轻盖别用力压。", systemImage: "sun.max").font(.footnote)
                 } else if state.message.contains("未盖严") || state.message.contains("盖严") {
-                    Label("确认食指盖实际主镜头、中指盖闪光灯。", systemImage: "hand.raised").font(.footnote)
+                    Label("没盖严：食指盖镜头、中指盖闪光灯，两根手指都贴紧。", systemImage: "hand.raised").font(.footnote)
                 }
-                Text("食指、中指分别轻盖镜头和闪光灯；不要换手，必要时另一只手遮光。质量将在结束后评估。").font(.footnote)
+                Text("轻盖就行，别用力压；保持不动，测完自动出结果。").font(.footnote)
             case .completed:
-                Label("实验初筛通过", systemImage: "checkmark.circle")
+                Label("测好了，看结果", systemImage: "checkmark.circle")
                     .foregroundStyle(HealthTheme.teal)
             case .stopped, .failed:
-                Text("本次无有效结果。请按提示调整后重测。").font(.footnote)
+                Text(failureAdvice).font(.footnote)
             case .idle:
                 Text("尚未测量，不显示估算值。").font(.footnote)
             }
