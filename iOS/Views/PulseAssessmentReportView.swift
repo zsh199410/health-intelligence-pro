@@ -651,9 +651,13 @@ struct PulseAssessmentReportView: View {
         } catch { next["ECG 平均心率"] = failed }
         do {
             let intervals = try await HealthKitRepository().sleepIntervals(through:input.date)
-            if let session = SleepSession.latest(from:intervals) {
-                let minutes = SleepCalculator.summarize(session.intervals).totalAsleepMinutes
-                if minutes>0 { next["最近睡眠会话"] = row("\(minutes) 分钟",start:session.window.lowerBound,end:session.window.upperBound,source:"HealthKit · 睡眠会话汇总",hours:36) }
+            if let mainSleep = SleepSession.mainSleep(from:intervals) {
+                let minutes = mainSleep.main.asleepMinutes
+                if minutes>0 {
+                    var source = "HealthKit · 最近一夜主睡眠"
+                    if let nap = mainSleep.nap { source += "；午睡 \(nap.asleepMinutes) 分钟单独计" }
+                    next["最近睡眠会话"] = row("\(minutes) 分钟",start:mainSleep.main.window.lowerBound,end:mainSleep.main.window.upperBound,source:source,hours:36)
+                }
             }
         } catch { next["最近睡眠会话"] = failed }
         if let type = HKObjectType.quantityType(forIdentifier:.stepCount) {

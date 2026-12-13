@@ -79,6 +79,11 @@ struct TodayView: View {
                 if health.lastRefreshedAt == nil && UserDefaults.standard.bool(forKey: "onboardingComplete") {
                     await health.refresh()
                 }
+                for id in ["restingHeartRate", "hrv"] {
+                    if let metric = HealthCatalog.byID[id], health.trends[id] == nil {
+                        await health.loadTrend(for: metric, days: 30)
+                    }
+                }
             }
         }
     }
@@ -109,7 +114,7 @@ struct TodayView: View {
                     let status = freshness(of: sample.recordedAt)
                     Text(status.0).font(.footnote.weight(.semibold)).foregroundStyle(status.1)
                 } else if let window = health.sleepWindow, health.sleep != nil {
-                    Label("最近一次睡眠", systemImage: "moon.zzz.fill")
+                    Label("最近一夜主睡眠", systemImage: "moon.zzz.fill")
                         .font(.headline).foregroundStyle(HealthTheme.v3SleepText)
                     Text(sleepDurationText).font(.largeTitle.bold()).monospacedDigit()
                     Text("\(window.lowerBound.formatted(sampleDateStyle)) 至 \(window.upperBound.formatted(sampleDateStyle))")
@@ -158,9 +163,50 @@ struct TodayView: View {
                 V3StaleBanner(lastUpdated: health.lastRefreshedAt ?? .now)
             }
             vitalsSection
+            baselineSection
             modulesSection
             insightsSection
         }
+    }
+
+    /// Recent resting heart rate / HRV against the 30-day personal
+    /// baseline. Change提示 only; never a diagnosis or a score.
+    private var baselineSection: some View {
+        V3Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("个人基线偏离 · 近30天", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(HealthTheme.v3SectionFont)
+                    .foregroundStyle(HealthTheme.v3Ink)
+                ForEach(["restingHeartRate", "hrv"], id: \.self) { id in
+                    if let metric = HealthCatalog.byID[id] {
+                        let summary = BaselineAnalyzer.summarize(
+                            points: health.trends[id] ?? [], now: .now)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(metric.name).font(HealthTheme.v3BodyFont)
+                            Spacer()
+                            Text(baselineLine(summary, unit: metric.unitText))
+                                .font(HealthTheme.v3BodyFont)
+                                .foregroundStyle(HealthTheme.v3Muted)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
+                }
+                Text("与自己过去30天每日中位数基线比较，只提示变化，不作诊断。")
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("today-baseline-card")
+    }
+
+    private func baselineLine(_ summary: BaselineSummary, unit: String) -> String {
+        guard summary.direction != .insufficient,
+              let current = summary.current, let baseline = summary.baseline,
+              let change = summary.percentageChange else {
+            return "数据不足（需至少7天记录）"
+        }
+        return String(format: "%.0f %@ · 基线 %.0f · %+.0f%% · %@",
+                      current, unit, baseline, change * 100, summary.direction.rawValue)
     }
 
     private var permissionCard: some View {
@@ -334,9 +380,12 @@ struct TodayView: View {
         let sleepMinutes = sleep?.totalAsleepMinutes ?? 0
         let sleepPresent = sleepMinutes > 0 ? 1 : 0
 
-        let sleepSupporting: String
+        var sleepSupporting: String
         if let window = health.sleepWindow {
             sleepSupporting = "\(ChineseDateTime.time(window.lowerBound)) – \(ChineseDateTime.time(window.upperBound))"
+            if let nap = health.napSleep {
+                sleepSupporting += " · 午睡 \(nap.totalAsleepMinutes)分钟"
+            }
         } else if sleepMinutes > 0, let sleep {
             sleepSupporting = "深睡 \(sleep.minutesByStage[.deep] ?? 0)分钟 · 快速眼动睡眠（REM） \(sleep.minutesByStage[.rem] ?? 0)分钟"
         } else {

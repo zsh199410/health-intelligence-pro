@@ -20,11 +20,15 @@ struct SleepView: View {
                         .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
                     if let summary = health.sleep, let window = health.sleepWindow {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("最近一次睡眠").font(.headline)
+                            Text("最近一夜主睡眠").font(.headline)
                             Text("\(summary.totalAsleepMinutes / 60) 小时 \(summary.totalAsleepMinutes % 60) 分钟")
                                 .font(.largeTitle.bold()).monospacedDigit()
                             Text("\(window.lowerBound.formatted(dateStyle)) 至 \(window.upperBound.formatted(dateStyle))")
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            if let nap = health.napSleep, let napWindow = health.napWindow {
+                                Text("午睡 \(nap.totalAsleepMinutes) 分钟 · \(napWindow.lowerBound.formatted(dateStyle)) 至 \(napWindow.upperBound.formatted(dateStyle))（不计入主睡眠）")
+                                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            }
                         }
                         HealthCard {
                             VStack(alignment: .leading, spacing: 12) {
