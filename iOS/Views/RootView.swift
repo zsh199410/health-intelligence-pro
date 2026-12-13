@@ -60,7 +60,13 @@ struct RootView: View {
                 onboardingComplete = false
             }
             if onboardingComplete == false { showOnboarding = true }
-            checkForUpdate()
+            // Screenshot UI tests must not race the NAS update sheet:
+            // two .sheet modifiers on one view present only one, so an
+            // update prompt can suppress the welcome sheet the tests
+            // drive. Skip the network check under the screenshot hook.
+            if ProcessInfo.processInfo.arguments.contains("-resetOnboardingForScreenshots") == false {
+                checkForUpdate()
+            }
         }
         .sheet(item: $updateInfo) { info in
             VStack(alignment: .leading, spacing: 12) {
