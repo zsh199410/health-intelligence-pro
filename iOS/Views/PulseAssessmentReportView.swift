@@ -1,6 +1,9 @@
 import SwiftUI
 import HealthKit
 import HealthCore
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 /// Read-only observation report, automatically populated from existing
 /// HealthKit samples. No new Watch measurement or cloud upload is required.
@@ -29,6 +32,9 @@ struct PulseAssessmentReportView: View {
     @State private var palpationHistory: [PulseTraditionalRecord.Palpation] = []
     @State private var evidenceReviewDate = Date()
     @State private var message: String?
+    @State private var aiText: String?
+    @State private var aiBusy = false
+    @State private var aiNote: String?
     @State private var store = HKHealthStore()
 
     private struct Row {
@@ -126,6 +132,32 @@ struct PulseAssessmentReportView: View {
                         Text("本次无有效脉率，无法推测体质倾向；遮光重测成功后立即给出。")
                             .foregroundStyle(.secondary)
                     }
+                }
+                PulsePanel("AI 解读 · 端侧", symbol: "sparkles") {
+                    ForEach(Array(interpretation.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                        Text(paragraph).font(.subheadline)
+                    }
+                    if !interpretation.missingItems.isEmpty {
+                        Text("缺失未纳入：" + interpretation.missingItems.joined(separator: "、") + "。缺失不等于正常。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let aiText {
+                        Divider()
+                        Text("端侧模型改写（只用上方实测事实）").font(.caption).foregroundStyle(.secondary)
+                        Text(aiText).font(.subheadline).textSelection(.enabled)
+                    }
+                    if let aiNote {
+                        Text(aiNote).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button {
+                        Task { await generateAIInterpretation() }
+                    } label: {
+                        Label(aiBusy ? "端侧模型解读中…" : "用端侧 AI 改写解读", systemImage: "sparkles")
+                    }
+                    .disabled(aiBusy || loading)
+                    .accessibilityIdentifier("pulse-ai-interpretation")
+                    Text("解读在本机生成，只解释实测结构化数据，不编造数值、不作诊断；模型不可用时只显示上方规则解读。")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 PulsePanel("身体状态摘要 · 本机规则", symbol: "heart.text.square") {
                     ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
@@ -384,6 +416,70 @@ struct PulseAssessmentReportView: View {
             adjacentSimilarity: shape?.adjacentSimilarity,
             questionnairePrimary: questionnairePrimary))
     }
+    private var interpretation: PulseInterpretation.Result {
+        let shape = tendencyShape
+        let cv = input.rounds.isEmpty ? nil
+            : input.rounds.map(\.coefficientOfVariation).sorted()[input.rounds.count / 2]
+        return PulseInterpretation.generate(.init(
+            rate: input.rate, intervalCV: cv,
+            relativeAmplitude: shape?.median(\.relativeAmplitude),
+            riseSeconds: shape?.median(\.riseSeconds),
+            widthSeconds: shape?.median(\.halfHeightWidthSeconds),
+            adjacentSimilarity: shape?.adjacentSimilarity,
+            tendencyPrimary: tendency?.primary.name,
+            tendencySecondary: tendency?.secondary?.name,
+            tendencyScore: tendency?.primary.score,
+            tendencyReasons: tendency?.primary.reasons ?? [],
+            tendencyConfidence: tendency?.confidenceText,
+            restingHeartRate: numericRow("静息心率"),
+            hrvSDNN: numericRow("HRV SDNN"),
+            respiratoryRate: numericRow("呼吸频率"),
+            oxygenSaturation: numericRow("血氧"),
+            sleepHours: numericRow("最近睡眠会话").map { $0 / 60 },
+            baselineDifference: baseline?.difference,
+            baselineDays: baseline?.days))
+    }
+    @MainActor private func generateAIInterpretation() async {
+        guard !aiBusy else { return }
+        aiBusy = true
+        aiNote = nil
+        defer { aiBusy = false }
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *) {
+            await runFoundationModel()
+        } else {
+            aiNote = "当前系统不支持端侧模型，已只显示规则解读。"
+        }
+        #else
+        aiNote = "当前构建不支持端侧模型，已只显示规则解读。"
+        #endif
+    }
+    #if canImport(FoundationModels)
+    @available(iOS 26.0, *)
+    @MainActor private func runFoundationModel() async {
+        let model = SystemLanguageModel.default
+        guard model.availability == .available else {
+            aiNote = "端侧模型当前不可用（未下载或设备不支持），已只显示规则解读。"
+            return
+        }
+        let facts = interpretation.factLines.joined(separator: "\n")
+        let missing = interpretation.missingItems.joined(separator: "、")
+        let instructions = "你是健康报告解读助手。只能使用用户给出的实测事实改写成通顺的中文段落；禁止新增任何数值、禁止疾病诊断、禁止中医辨证结论、禁止推测缺失数据。缺失项只能说明未纳入。保留不确定性，不使用正常或异常断言。"
+        let prompt = "实测事实（每行一条）：\n" + facts + "\n缺失未纳入：" + missing + "\n请改写成两到三段自然中文解读。"
+        do {
+            let session = LanguageModelSession(instructions: instructions)
+            let response = try await session.respond(to: prompt)
+            let content = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            if content.isEmpty {
+                aiNote = "端侧模型未返回内容，已只显示规则解读。"
+            } else {
+                aiText = content
+            }
+        } catch {
+            aiNote = "端侧模型解读失败，已只显示规则解读。"
+        }
+    }
+    #endif
     private var rateMatches: [PulseRateReferenceReview.Match] {
         PulseRateReferenceReview.matches(input, references: rateReferences)
     }
@@ -420,6 +516,7 @@ struct PulseAssessmentReportView: View {
         }
         if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
         if let tendency { lines += tendency.textLines }
+        lines += interpretation.textLines
         lines.append("手机与手表心率对照 · 独立数值")
         if rateMatches.isEmpty { lines.append("无可匹配的 Apple Watch 心率或 ECG 参考。") }
         for match in rateMatches { lines += match.textLines }
