@@ -254,8 +254,8 @@ public enum PulseConstitutionTendency {
         // Waveform shape (optical geometry, relative values only).
         if let amplitude = inputs.relativeAmplitude, amplitude.isFinite, amplitude > 0 {
             if amplitude < 0.008 {
-                bump("气虚质", 10, "波形振幅偏弱")
-                bump("阳虚质", 8, "波形振幅偏弱")
+                bump("气虚质", 14, "波形振幅偏弱")
+                bump("阳虚质", 12, "波形振幅偏弱")
             } else if amplitude > 0.03 {
                 bump("平和质", 7, "波形振幅充实")
                 bump("湿热质", 5, "波形振幅偏强")
@@ -265,8 +265,8 @@ public enum PulseConstitutionTendency {
         }
         if let rise = inputs.riseSeconds, rise.isFinite, rise > 0 {
             if rise >= 0.22 {
-                bump("阳虚质", 9, "波形升支偏缓（" + num(rise) + " 秒）")
-                bump("痰湿质", 8, "波形升支偏缓")
+                bump("阳虚质", 13, "波形升支偏缓（" + num(rise) + " 秒）")
+                bump("痰湿质", 11, "波形升支偏缓")
             } else if rise <= 0.10 {
                 bump("阴虚质", 8, "波形升支偏快（" + num(rise) + " 秒）")
                 bump("湿热质", 6, "波形升支偏快")
@@ -274,7 +274,7 @@ public enum PulseConstitutionTendency {
         }
         if let width = inputs.widthSeconds, width.isFinite, width > 0 {
             if width >= 0.34 {
-                bump("痰湿质", 9, "波形偏宽（" + num(width) + " 秒）")
+                bump("痰湿质", 13, "波形偏宽（" + num(width) + " 秒）")
             } else if width <= 0.16 {
                 bump("血瘀质", 8, "波形偏窄（" + num(width) + " 秒）")
                 bump("阴虚质", 5, "波形偏窄")
