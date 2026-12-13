@@ -13,8 +13,11 @@ public struct PulseAssessmentSnapshot: Codable, Equatable, Identifiable, Sendabl
     /// Optional for v1 compatibility; indices match rounds, nil means not saved.
     public let traces: [PulseArchive.Trace?]?
     public let constitution: ConstitutionStandardScore.Record?
+    /// Optional for compatibility with snapshots saved before Build 56.
+    public let tendencyPrimary: String?
+    public let tendencyScore: Double?
     public let text: String
-    public init?(assessment: PulseAssessment, savedAt: Date, text: String, traces: [PulseArchive.Trace?]? = nil, constitution: ConstitutionStandardScore.Record? = nil) {
+    public init?(assessment: PulseAssessment, savedAt: Date, text: String, traces: [PulseArchive.Trace?]? = nil, constitution: ConstitutionStandardScore.Record? = nil, tendencyPrimary: String? = nil, tendencyScore: Double? = nil) {
         guard savedAt.timeIntervalSince1970.isFinite, savedAt >= assessment.date,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 100000 else { return nil }
         if let traces {
@@ -31,7 +34,12 @@ public struct PulseAssessmentSnapshot: Codable, Equatable, Identifiable, Sendabl
         if let constitution {
             guard ConstitutionStandardScore.verified(constitution, through: savedAt) != nil else { return nil }
         }
+        if let tendencyScore {
+            guard tendencyPrimary != nil, tendencyScore.isFinite, (0...100).contains(tendencyScore) else { return nil }
+        }
         self.constitution = constitution
+        self.tendencyPrimary = tendencyPrimary
+        self.tendencyScore = tendencyScore
         self.traces = traces
         id = assessment.id; measuredAt = assessment.date; self.savedAt = savedAt
         precision = assessment.precision; outcome = assessment.outcome.rawValue
@@ -55,12 +63,13 @@ public struct PulseAssessmentSnapshot: Codable, Equatable, Identifiable, Sendabl
     public var isValid: Bool {
         guard let outcome = PulseAssessment.Outcome(rawValue: outcome),
               let assessment = PulseAssessment(id: id, precision: precision, outcome: outcome, rounds: rounds, date: measuredAt, reason: reason),
-              let rebuilt = Self(assessment: assessment, savedAt: savedAt, text: text, traces: traces) else { return false }
+              let rebuilt = Self(assessment: assessment, savedAt: savedAt, text: text, traces: traces, tendencyPrimary: tendencyPrimary, tendencyScore: tendencyScore) else { return false }
         // Keep the optical record and original report readable across questionnaire
         // revisions. Old embedded answers are historical, never verified here.
         guard rebuilt.id == id, rebuilt.measuredAt == measuredAt, rebuilt.savedAt == savedAt,
               rebuilt.precision == precision, rebuilt.outcome == self.outcome, rebuilt.rounds == rounds,
-              rebuilt.reason == reason, rebuilt.rate == rate, rebuilt.traces == traces, rebuilt.text == text else { return false }
+              rebuilt.reason == reason, rebuilt.rate == rate, rebuilt.traces == traces, rebuilt.text == text,
+              rebuilt.tendencyPrimary == tendencyPrimary, rebuilt.tendencyScore == tendencyScore else { return false }
         guard let constitution else { return true }
         if verifiedConstitution != nil { return true }
         // A current-revision but inconsistent result remains a corrupt record.
@@ -96,6 +105,7 @@ public struct PulseAssessmentSnapshotArchive: Codable, Equatable, Sendable {
     public let version: Int
     public private(set) var records: [PulseAssessmentSnapshot]
     public init() { version = 1; records = [] }
+    public init(records: [PulseAssessmentSnapshot]) { version = 1; self.records = records }
     public var isValid: Bool {
         version == 1 && Set(records.map(\.id)).count == records.count && records.allSatisfy(\.isValid)
     }

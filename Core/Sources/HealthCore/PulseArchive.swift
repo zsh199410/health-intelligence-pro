@@ -179,5 +179,19 @@ public struct PulseArchive: Codable, Equatable, Sendable {
     public mutating func removePrecisionSeries(_ id: UUID) {
         precisionSeries?.removeAll { $0.id == id }
     }
+    /// Backup import: append entries whose identity and acquisition window
+    /// are both new. Existing records always win; invalid results roll back.
+    @discardableResult public mutating func mergeEntries(_ incoming: [Entry]) -> Int {
+        var next = self
+        var added = 0
+        for entry in incoming {
+            guard !next.entries.contains(where: { $0.id == entry.id || $0.optical == entry.optical }) else { continue }
+            next.entries.append(entry)
+            added += 1
+        }
+        guard next.isValid else { return 0 }
+        self = next
+        return added
+    }
     public var newestFirst: [Entry] { entries.sorted { $0.optical.start > $1.optical.start } }
 }
