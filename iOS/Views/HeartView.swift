@@ -151,6 +151,20 @@ struct ECGDetailView: View {
     @State private var readFailed = false
     @State private var latestPulseRate: Double?
     @State private var latestPulseDate: Date?
+
+    private func pulseDiffText(avg: Double, pulse: Double) -> String {
+        String(Int(abs(avg - pulse).rounded())) + " 次/分"
+    }
+
+    private func pulseNoteText(pulse: Double) -> String {
+        var text = "最近把脉 " + String(Int(pulse.rounded())) + " 次/分"
+        if let date = latestPulseDate {
+            text += " · " + ChineseDateTime.full(date)
+        }
+        text += "；不同时间测量，差值不代表测量误差。"
+        return text
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -394,19 +408,6 @@ struct MetricDetailView: View {
             sections.append(DailySection(hasValue: hasValue, rows: currentRows))
         }
         return sections
-    }
-
-    private func pulseDiffText(avg: Double, pulse: Double) -> String {
-        String(Int(abs(avg - pulse).rounded())) + " 次/分"
-    }
-
-    private func pulseNoteText(pulse: Double) -> String {
-        var text = "最近把脉 " + String(Int(pulse.rounded())) + " 次/分"
-        if let date = latestPulseDate {
-            text += " · " + ChineseDateTime.full(date)
-        }
-        text += "；不同时间测量，差值不代表测量误差。"
-        return text
     }
 
     private func formattedValue(_ value: Double) -> String {
