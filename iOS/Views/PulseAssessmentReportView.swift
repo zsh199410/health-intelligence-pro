@@ -110,6 +110,14 @@ struct PulseAssessmentReportView: View {
                                 .font(.subheadline)
                         }
                         Text(tendency.confidenceText).font(.caption).foregroundStyle(.secondary)
+                        if let history = tendencyHistory {
+                            Text("近 \(history.total) 次把脉常见倾向：\(history.name)（\(history.count)/\(history.total) 次）")
+                                .font(.subheadline)
+                        }
+                        if tendencyShape != nil {
+                            Text("本次波形形态已纳入推测（升支、波宽、振幅、一致性）。")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         Text("由本次脉率、节律与手表实测直接推测，不是国标问卷判定，也不是疾病诊断；问卷可作校准，长期多次把脉取常见倾向更可靠。")
                             .font(.footnote).foregroundStyle(.secondary)
                     } else if loading {
@@ -330,9 +338,30 @@ struct PulseAssessmentReportView: View {
               let first = value.split(separator: " ").first else { return nil }
         return Double(first)
     }
+    private var tendencyShape: PulseWaveformMorphology.Summary? {
+        for item in evidence {
+            guard let trace = item.trace else { continue }
+            if case .available(let summary) = PulseWaveformMorphology.analyze(trace, referenceRate: item.round.rate) {
+                return summary
+            }
+        }
+        return nil
+    }
+    private var questionnairePrimary: String? {
+        constitution?.results
+            .filter { $0.outcome != .no }
+            .max(by: { $0.score < $1.score })?.table.label
+    }
+    private var tendencyHistory: (name: String, count: Int, total: Int)? {
+        let recent = archiveHistory.sorted { $0.optical.end > $1.optical.end }.prefix(10).map {
+            (rate: $0.optical.rate, intervalCV: $0.optical.coefficientOfVariation)
+        }
+        return PulseConstitutionTendency.historySummary(Array(recent))
+    }
     private var tendency: PulseConstitutionTendency.Result? {
         guard let rate = input.rate, !input.rounds.isEmpty else { return nil }
         let cv = input.rounds.map(\.coefficientOfVariation).sorted()[input.rounds.count / 2]
+        let shape = tendencyShape
         return PulseConstitutionTendency.evaluate(.init(
             rate: rate, intervalCV: cv,
             restingHeartRate: numericRow("静息心率"),
@@ -343,7 +372,12 @@ struct PulseAssessmentReportView: View {
             bodyTemperature: numericRow("体温"),
             sleepHours: numericRow("最近睡眠会话").map { $0 / 60 },
             bodyFatPercentage: numericRow("体脂率"),
-            steps: numericRow("当日步数")))
+            steps: numericRow("当日步数"),
+            relativeAmplitude: shape?.median(\.relativeAmplitude),
+            riseSeconds: shape?.median(\.riseSeconds),
+            widthSeconds: shape?.median(\.halfHeightWidthSeconds),
+            adjacentSimilarity: shape?.adjacentSimilarity,
+            questionnairePrimary: questionnairePrimary))
     }
     private var rateMatches: [PulseRateReferenceReview.Match] {
         PulseRateReferenceReview.matches(input, references: rateReferences)
