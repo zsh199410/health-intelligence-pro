@@ -26,7 +26,7 @@ final class PulseWaveformRepeatabilityTests: XCTestCase {
     }
     func testBadRoundDifferentChannelOverlapAndDuplicateDoNotGetDropped() {
         let a = entry(offset: 0, rise: 0.3)
-        let cases = [[a, entry(offset: 30, rise: 0.3, fps: 30)], [a, entry(offset: 30, rise: 0.3, channel: "green")],
+        let cases = [[a, entry(offset: 30, rise: 0.3, fps: 15)], [a, entry(offset: 30, rise: 0.3, channel: "green")],
                      [a, entry(offset: 5, rise: 0.3)], [a, a]]
         for records in cases {
             guard case .unavailable = PulseWaveformRepeatability.analyze(records) else { return XCTFail("Must retain and reject failed comparison") }

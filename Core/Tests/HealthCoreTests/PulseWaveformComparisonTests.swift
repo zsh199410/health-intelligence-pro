@@ -16,7 +16,7 @@ final class PulseWaveformComparisonTests: XCTestCase {
         let e = try entry()
         let r = try XCTUnwrap(PulseWaveformComparison.records([e]).first)
         XCTAssertEqual(r.trace, e.trace)
-        XCTAssertTrue(PulseWaveformComparison.cycles(r).isEmpty)
+        XCTAssertGreaterThanOrEqual(PulseWaveformComparison.cycles(r).count, 5)
         XCTAssertTrue(PulseWaveformComparison.records([try entry(complete: false)]).isEmpty)
         XCTAssertTrue(PulseWaveformComparison.records([e,e]).isEmpty)
     }
