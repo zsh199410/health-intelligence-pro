@@ -64,4 +64,11 @@ enum PulseLocalArchive {
     }
     static func deletePrecision(_ id: UUID) throws { try edit { $0.removePrecisionSeries(id) } }
     static func delete(_ id: UUID) throws { try edit { $0.remove(id) } }
+    /// Backup import only: caller merged and validated in memory first.
+    static func replace(with archive: PulseArchive) throws {
+        guard archive.schemaVersion == 1, archive.isValid else { throw ArchiveError.invalidArchive }
+        _ = try load()
+        let data = try JSONEncoder().encode(archive)
+        try data.write(to: fileURL(), options: [.atomic, .completeFileProtection])
+    }
 }

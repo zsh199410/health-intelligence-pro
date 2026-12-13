@@ -22,6 +22,13 @@ import HealthCore
         guard archive.save(snapshot) else { throw StoreError.invalidSnapshot }
         try JSONEncoder().encode(archive).write(to: url(), options: [.atomic, .completeFileProtection])
     }
+    /// Backup import only: caller merged and validated in memory first.
+    static func replace(with records: [PulseAssessmentSnapshot]) throws {
+        let archive = PulseAssessmentSnapshotArchive(records: records)
+        guard archive.isValid else { throw StoreError.invalidArchive }
+        _ = try load()
+        try JSONEncoder().encode(archive).write(to: url(), options: [.atomic, .completeFileProtection])
+    }
     static func delete(_ id: UUID) throws {
         var archive = try load(); archive.remove(id)
         try JSONEncoder().encode(archive).write(to: url(), options: [.atomic, .completeFileProtection])
