@@ -34,6 +34,10 @@ final class HealthViewModel: ObservableObject {
     /// Latest sleep session window, derived from the same intervals that
     /// produce `sleep`. Nil when there is no sleep record.
     @Published private(set) var sleepWindow: ClosedRange<Date>?
+    /// Later daytime nap, reported separately so it never replaces the
+    /// main night sleep headline (P0-3 F2). Nil when there is no nap.
+    @Published private(set) var napSleep: SleepSummary?
+    @Published private(set) var napWindow: ClosedRange<Date>?
     /// Night vitals: latest sample of each night metric whose record falls
     /// inside `sleepWindow`. Never falls back to a daytime reading.
     @Published private(set) var nightReadings: [String: MetricReading] = [:]
@@ -117,7 +121,8 @@ final class HealthViewModel: ObservableObject {
         let nightIDs = ["oxygenSaturation", "respiratoryRate", "sleepingWristTemperature", "appleSleepingBreathingDisturbances"]
         do {
             let intervals = try await repository.sleepIntervals()
-            let session = SleepSession.latest(from: intervals)
+            let mainSleep = SleepSession.mainSleep(from: intervals)
+            let session = mainSleep.map { (intervals: $0.main.intervals, window: $0.main.window) }
             var nights: [String: MetricReading] = [:]
             var nightFailures: Set<String> = []
             if let window = session?.window {
@@ -133,6 +138,8 @@ final class HealthViewModel: ObservableObject {
             sleep = session.map { SleepCalculator.summarize($0.intervals) }
             sleepWindow = session?.window
             sleepSegments = session.map { SleepCalculator.segments($0.intervals) } ?? []
+            napSleep = mainSleep?.nap.map { SleepCalculator.summarize($0.intervals) }
+            napWindow = mainSleep?.nap?.window
             sleepReadFailed = false
             nightReadings = nights
             failedNightMetricIDs = nightFailures
@@ -140,6 +147,8 @@ final class HealthViewModel: ObservableObject {
             sleep = nil
             sleepWindow = nil
             sleepSegments = []
+            napSleep = nil
+            napWindow = nil
             sleepReadFailed = true
             nightReadings = [:]
             failedNightMetricIDs = []
