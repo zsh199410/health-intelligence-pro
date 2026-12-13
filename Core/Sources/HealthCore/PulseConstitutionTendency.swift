@@ -29,13 +29,24 @@ public enum PulseConstitutionTendency {
         public var sleepHours: Double?
         public var bodyFatPercentage: Double?
         public var steps: Double?
+        /// Waveform shape from PulseWaveformMorphology (optical, uncalibrated).
+        public var relativeAmplitude: Double?
+        public var riseSeconds: Double?
+        public var widthSeconds: Double?
+        public var adjacentSimilarity: Double?
+        /// Primary constitution from a previously completed GB/T questionnaire,
+        /// used only as calibration weight, never as a substitute measurement.
+        public var questionnairePrimary: String?
 
         public init(rate: Double, intervalCV: Double,
                     restingHeartRate: Double? = nil, hrvSDNN: Double? = nil,
                     respiratoryRate: Double? = nil, oxygenSaturation: Double? = nil,
                     wristTemperature: Double? = nil, bodyTemperature: Double? = nil,
                     sleepHours: Double? = nil, bodyFatPercentage: Double? = nil,
-                    steps: Double? = nil) {
+                    steps: Double? = nil, relativeAmplitude: Double? = nil,
+                    riseSeconds: Double? = nil, widthSeconds: Double? = nil,
+                    adjacentSimilarity: Double? = nil,
+                    questionnairePrimary: String? = nil) {
             self.rate = rate
             self.intervalCV = intervalCV
             self.restingHeartRate = restingHeartRate
@@ -47,12 +58,18 @@ public enum PulseConstitutionTendency {
             self.sleepHours = sleepHours
             self.bodyFatPercentage = bodyFatPercentage
             self.steps = steps
+            self.relativeAmplitude = relativeAmplitude
+            self.riseSeconds = riseSeconds
+            self.widthSeconds = widthSeconds
+            self.adjacentSimilarity = adjacentSimilarity
+            self.questionnairePrimary = questionnairePrimary
         }
 
         var availableCount: Int {
             [restingHeartRate, hrvSDNN, respiratoryRate, oxygenSaturation,
              wristTemperature, bodyTemperature, sleepHours,
-             bodyFatPercentage, steps].compactMap { $0 }.count
+             bodyFatPercentage, steps, relativeAmplitude, riseSeconds,
+             widthSeconds, adjacentSimilarity].compactMap { $0 }.count
         }
     }
 
@@ -234,6 +251,47 @@ public enum PulseConstitutionTendency {
             }
         }
 
+        // Waveform shape (optical geometry, relative values only).
+        if let amplitude = inputs.relativeAmplitude, amplitude.isFinite, amplitude > 0 {
+            if amplitude < 0.008 {
+                bump("气虚质", 10, "波形振幅偏弱")
+                bump("阳虚质", 8, "波形振幅偏弱")
+            } else if amplitude > 0.03 {
+                bump("平和质", 7, "波形振幅充实")
+                bump("湿热质", 5, "波形振幅偏强")
+            } else {
+                bump("平和质", 5, "波形振幅适中")
+            }
+        }
+        if let rise = inputs.riseSeconds, rise.isFinite, rise > 0 {
+            if rise >= 0.22 {
+                bump("阳虚质", 9, "波形升支偏缓（" + num(rise) + " 秒）")
+                bump("痰湿质", 8, "波形升支偏缓")
+            } else if rise <= 0.10 {
+                bump("阴虚质", 8, "波形升支偏快（" + num(rise) + " 秒）")
+                bump("湿热质", 6, "波形升支偏快")
+            }
+        }
+        if let width = inputs.widthSeconds, width.isFinite, width > 0 {
+            if width >= 0.34 {
+                bump("痰湿质", 9, "波形偏宽（" + num(width) + " 秒）")
+            } else if width <= 0.16 {
+                bump("血瘀质", 8, "波形偏窄（" + num(width) + " 秒）")
+                bump("阴虚质", 5, "波形偏窄")
+            }
+        }
+        if let similarity = inputs.adjacentSimilarity, similarity.isFinite {
+            if similarity >= 0.92 {
+                bump("平和质", 8, "相邻波形一致性高")
+            } else if similarity < 0.78 {
+                bump("气郁质", 8, "相邻波形一致性偏低")
+                bump("血瘀质", 6, "相邻波形一致性偏低")
+            }
+        }
+        if let primary = inputs.questionnairePrimary, acc[primary] != nil {
+            bump(primary, 12, "既往国标问卷校准（" + primary + "）")
+        }
+
         // 特禀质 depends on allergy history, which no sensor here measures:
         // keep it capped and say so instead of inventing a signal.
         let teBingScore = acc["特禀质"]?.score ?? 8
@@ -254,5 +312,19 @@ public enum PulseConstitutionTendency {
             confidence = "仅依据本次脉象，倾向可信度：低，戴手表同步后再测更准。"
         }
         return Result(scores: scores, confidenceText: confidence)
+    }
+
+    /// Common primary tendency across recent pulse-only measurements.
+    /// Returns nil with fewer than three usable measurements.
+    public static func historySummary(_ measurements: [(rate: Double, intervalCV: Double)])
+        -> (name: String, count: Int, total: Int)? {
+        let primaries = measurements.compactMap {
+            evaluate(.init(rate: $0.rate, intervalCV: $0.intervalCV))?.primary.name
+        }
+        guard primaries.count >= 3 else { return nil }
+        var counts: [String: Int] = [:]
+        for name in primaries { counts[name, default: 0] += 1 }
+        guard let best = counts.max(by: { $0.value < $1.value }) else { return nil }
+        return (best.key, best.value, primaries.count)
     }
 }

@@ -4,10 +4,10 @@ import Foundation
 /// calibrated pressure/volume wave. All times use actual samples, without
 /// interpolation. These research gates need paired device validation.
 public enum PulseWaveformMorphology {
-    public static let algorithmVersion = "optical-geometry-1"
+    public static let algorithmVersion = "optical-geometry-2"
     public enum Unavailable: String, Equatable, Sendable {
         case invalid = "数据或参考脉率无效"
-        case sampling = "形态分析需至少 60 Hz，且相邻采样间隔不超过 25 ms"
+        case sampling = "形态分析需至少 20 Hz，且相邻采样间隔不超过 65 ms"
         case discontinuous = "波形存在断点"
         case ambiguous = "未找到足够连续、清晰且与本次脉率一致的搏动"
     }
@@ -45,7 +45,7 @@ public enum PulseWaveformMorphology {
         let p = valid.points
         let gaps = zip(p.dropFirst(), p).map { $0.seconds - $1.seconds }
         guard let maximumGap = gaps.max(), maximumGap <= 0.15 else { return .unavailable(.discontinuous) }
-        guard Double(p.count - 1) / last.seconds >= 59.5, maximumGap <= 0.025 else { return .unavailable(.sampling) }
+        guard Double(p.count - 1) / last.seconds >= 19.5, maximumGap <= 0.065 else { return .unavailable(.sampling) }
         // Intensity maxima bound inverted optical pulses. Demand a single
         // prominent interior apex, rejecting ambiguous/plateau waveforms.
         let levels = p.map(\.intensity).sorted()
