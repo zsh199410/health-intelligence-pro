@@ -16,7 +16,7 @@ final class PulseConstitutionResearchFeaturesTests: XCTestCase {
         XCTAssertEqual(vector.rounds.first?.recordID, entry.id)
         XCTAssertEqual(vector.rounds.first?.sampleRateHz, 30)
         XCTAssertEqual(vector.rounds.first?.intervalMedianMilliseconds, 800)
-        XCTAssertNil(vector.rounds.first?.shape)
+        XCTAssertNotNil(vector.rounds.first?.shape)
         XCTAssertEqual(try JSONDecoder().decode(PulseConstitutionResearchFeatures.Vector.self, from: JSONEncoder().encode(vector)), vector)
         XCTAssertNil(PulseConstitutionResearchFeatures.extract(a, entries: []))
         XCTAssertNil(PulseConstitutionResearchFeatures.extract(a, entries: [entry, entry]))

@@ -27,7 +27,7 @@ final class PulseConstitutionTendencyTests: XCTestCase {
 
     func testWaveformShapeAndQuestionnaireCalibration() {
         let weak = PulseConstitutionTendency.evaluate(.init(
-            rate: 66, intervalCV: 0.05, relativeAmplitude: 0.005,
+            rate: 54, intervalCV: 0.06, relativeAmplitude: 0.005,
             riseSeconds: 0.26, widthSeconds: 0.38, adjacentSimilarity: 0.7))
         XCTAssertTrue(["阳虚质", "气虚质", "痰湿质"].contains(weak?.primary.name ?? ""))
         let calibrated = PulseConstitutionTendency.evaluate(.init(

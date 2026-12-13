@@ -22,7 +22,7 @@ final class PulseEvidenceReviewTests: XCTestCase {
         XCTAssertTrue(availability.textLines[0].contains("33.33 ms"))
         XCTAssertEqual(availability.capabilities.first { $0.id == "rate" }?.state, .available)
         XCTAssertEqual(availability.capabilities.first { $0.id == "raw" }?.state, .available)
-        XCTAssertEqual(availability.capabilities.first { $0.id == "geometry" }?.state, .unavailable)
+        XCTAssertEqual(availability.capabilities.first { $0.id == "geometry" }?.state, .available)
         XCTAssertEqual(availability.capabilities.first { $0.id == "pressure" }?.state, .unavailable)
         XCTAssertEqual(availability.capabilities.first { $0.id == "notch" }?.state, .unavailable)
         XCTAssertEqual(PulseSignalAvailability(PulseAssessmentEvidence(round: optical(), entries: [])).capabilities.first?.state, .limited)
