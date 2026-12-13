@@ -171,11 +171,8 @@ struct ECGDetailView: View {
                             }
                         }
                         if let avg = ecg.averageHeartRate, let pulse = latestPulseRate {
-                            LabeledContent("与最近把脉差值",
-                                           value: String(Int(abs(avg - pulse).rounded())) + " 次/分")
-                            Text("最近把脉 " + String(Int(pulse.rounded())) + " 次/分"
-                                 + (latestPulseDate.map { " · " + ChineseDateTime.full($0) } ?? "")
-                                 + "；不同时间测量，差值不代表测量误差。")
+                            LabeledContent("与最近把脉差值", value: pulseDiffText(avg: avg, pulse: pulse))
+                            Text(pulseNoteText(pulse: pulse))
                                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                         }
                         Text(ecg.recordedAt.formatted(.dateTime.year().month().day().hour().minute().second().locale(Locale(identifier: "zh_CN"))))
@@ -397,6 +394,19 @@ struct MetricDetailView: View {
             sections.append(DailySection(hasValue: hasValue, rows: currentRows))
         }
         return sections
+    }
+
+    private func pulseDiffText(avg: Double, pulse: Double) -> String {
+        String(Int(abs(avg - pulse).rounded())) + " 次/分"
+    }
+
+    private func pulseNoteText(pulse: Double) -> String {
+        var text = "最近把脉 " + String(Int(pulse.rounded())) + " 次/分"
+        if let date = latestPulseDate {
+            text += " · " + ChineseDateTime.full(date)
+        }
+        text += "；不同时间测量，差值不代表测量误差。"
+        return text
     }
 
     private func formattedValue(_ value: Double) -> String {
