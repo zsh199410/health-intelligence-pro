@@ -544,9 +544,9 @@ struct PulseAssessmentReportView: View {
     }
     private var sevenDayLine: String? {
         let history: [(date: Date, primary: String)] = archiveHistory.compactMap { entry in
-            let result = PulseConstitutionTendency.evaluate(.init(
+            guard let result = PulseConstitutionTendency.evaluate(.init(
                 rate: entry.optical.rate,
-                intervalCV: entry.optical.coefficientOfVariation))
+                intervalCV: entry.optical.coefficientOfVariation)) else { return nil }
             return (date: entry.optical.end, primary: result.primary.name)
         }
         return BodyPanorama.sevenDayTendencyLine(
