@@ -36,6 +36,7 @@ struct PulseAssessmentReportView: View {
     @State private var aiBusy = false
     @State private var aiNote: String?
     @State private var store = HKHealthStore()
+    @State private var resultAppeared = false
 
     private struct Row {
         let value: String
@@ -80,6 +81,10 @@ struct PulseAssessmentReportView: View {
                     if let tendency {
                         Text(tendency.primary.name + "倾向")
                             .font(.largeTitle.bold())
+                            .scaleEffect(resultAppeared ? 1 : 0.92)
+                            .opacity(resultAppeared ? 1 : 0)
+                            .animation(.spring(response: 0.276, dampingFraction: 0.351),
+                                       value: resultAppeared)
                             .accessibilityIdentifier("pulse-constitution-tendency")
                         if let secondary = tendency.secondary {
                             Text("次倾向：" + secondary.name)
@@ -103,6 +108,16 @@ struct PulseAssessmentReportView: View {
                         Text(tendency.confidenceText + "依据 " + String(tendency.primary.reasons.count) + " 条。")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
+                    if let watchLine = BodyPanorama.watchComparisonLine(
+                        pulseRate: input.rate, watchRate: numericRow("心率"),
+                        watchDetail: rows["心率"]?.detail) {
+                        Text(watchLine).font(.subheadline)
+                            .accessibilityIdentifier("pulse-watch-comparison")
+                    }
+                    if let weekLine = sevenDayLine {
+                        Text(weekLine).font(.subheadline)
+                            .accessibilityIdentifier("pulse-seven-day-tendency")
+                    }
                     Text("倾向由本次把脉与手表实测推测，非国标判定、非诊断。依据在下方「详细依据」。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -112,6 +127,11 @@ struct PulseAssessmentReportView: View {
                         detailPart1
                         detailPart2
                     }
+                }
+            }
+            .onAppear {
+                withAnimation(.spring(response: 0.390, dampingFraction: 0.744)) {
+                    resultAppeared = true
                 }
             }
             .navigationTitle("身体状态报告")
@@ -433,6 +453,16 @@ struct PulseAssessmentReportView: View {
 
     @ViewBuilder private var carePlanPanel: some View {
         PulsePanel("详细结果与保养方案", symbol: "leaf.fill") {
+            if let hint = BodyPanorama.priorityRetestHint(
+                confidenceText: tendency?.confidenceText,
+                hasWatchData: numericRow("静息心率") != nil || numericRow("HRV SDNN") != nil,
+                questionnaireDone: questionnairePrimary != nil,
+                historyCount: archiveHistory.count) {
+                Label(hint, systemImage: "exclamationmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("pulse-priority-retest")
+            }
             carePlanCare
             DisclosureGroup("身体状态逐项说明") {
                 VStack(alignment: .leading, spacing: 8) {
@@ -511,6 +541,16 @@ struct PulseAssessmentReportView: View {
         constitution?.results
             .filter { $0.outcome != .no }
             .max(by: { $0.score < $1.score })?.table.label
+    }
+    private var sevenDayLine: String? {
+        let history: [(date: Date, primary: String)] = archiveHistory.compactMap { entry in
+            let result = PulseConstitutionTendency.evaluate(.init(
+                rate: entry.optical.rate,
+                intervalCV: entry.optical.coefficientOfVariation))
+            return (date: entry.optical.end, primary: result.primary.name)
+        }
+        return BodyPanorama.sevenDayTendencyLine(
+            history: history, currentPrimary: tendency?.primary.name, now: Date())
     }
     private var tendencyHistory: (name: String, count: Int, total: Int)? {
         let recent = archiveHistory.sorted { $0.optical.end > $1.optical.end }.prefix(10).map {

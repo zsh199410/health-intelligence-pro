@@ -79,10 +79,14 @@ struct TodayView: View {
                 if health.lastRefreshedAt == nil && UserDefaults.standard.bool(forKey: "onboardingComplete") {
                     await health.refresh()
                 }
-                for id in ["restingHeartRate", "hrv"] {
+                for id in ["restingHeartRate", "hrv", "oxygenSaturation",
+                           "respiratoryRate", "sleepingWristTemperature"] {
                     if let metric = HealthCatalog.byID[id], health.trends[id] == nil {
                         await health.loadTrend(for: metric, days: 30)
                     }
+                }
+                if health.sleepHistory.count < 30 {
+                    await health.loadSleepHistory(days: 30)
                 }
             }
         }
@@ -163,35 +167,30 @@ struct TodayView: View {
                 V3StaleBanner(lastUpdated: health.lastRefreshedAt ?? .now)
             }
             vitalsSection
-            baselineSection
+            panoramaSection
             modulesSection
             insightsSection
         }
     }
 
-    /// Recent resting heart rate / HRV against the 30-day personal
-    /// baseline. Change提示 only; never a diagnosis or a score.
-    private var baselineSection: some View {
+    /// Build 63 身体全景：六类 30 天趋势统一卡片组。
+    /// 每类最新值+时间、30 天迷你趋势、与个人基线偏离大白话；
+    /// 数据不足明示，不编数，无合成总分。
+    private var panoramaSection: some View {
         V3Card {
-            VStack(alignment: .leading, spacing: 10) {
-                Label("个人基线偏离 · 近30天", systemImage: "chart.line.uptrend.xyaxis")
+            VStack(alignment: .leading, spacing: 14) {
+                Label("身体全景 · 近30天", systemImage: "chart.line.uptrend.xyaxis")
                     .font(HealthTheme.v3SectionFont)
                     .foregroundStyle(HealthTheme.v3Ink)
-                ForEach(["restingHeartRate", "hrv"], id: \.self) { id in
+                ForEach(["restingHeartRate", "hrv", "oxygenSaturation",
+                         "respiratoryRate", "sleepingWristTemperature"], id: \.self) { id in
                     if let metric = HealthCatalog.byID[id] {
-                        let summary = BaselineAnalyzer.summarize(
-                            points: health.trends[id] ?? [], now: .now)
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(metric.name).font(HealthTheme.v3BodyFont)
-                            Spacer()
-                            Text(baselineLine(summary, unit: metric.unitText))
-                                .font(HealthTheme.v3BodyFont)
-                                .foregroundStyle(HealthTheme.v3Muted)
-                                .multilineTextAlignment(.trailing)
-                        }
+                        panoramaRow(metric: metric)
+                        Divider()
                     }
                 }
-                Text("与自己过去30天每日中位数基线比较，只提示变化，不作诊断。")
+                sleepPanoramaRow
+                Text("迷你趋势为近30天每日中位数，缺测的日子不补；偏离是和自己过去30天基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,14 +198,95 @@ struct TodayView: View {
         .accessibilityIdentifier("today-baseline-card")
     }
 
-    private func baselineLine(_ summary: BaselineSummary, unit: String) -> String {
+    private func panoramaRow(metric: HealthMetric) -> some View {
+        let points = health.trends[metric.id] ?? []
+        let series = BodyPanorama.dailySeries(points: points, now: .now)
+        let summary = BaselineAnalyzer.summarize(points: points, now: .now)
+        let reading = health.readings[metric.id]
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Label(metric.name, systemImage: metric.symbol)
+                    .font(HealthTheme.v3BodyFont)
+                Spacer()
+                if let reading {
+                    Text("\(metric.display(reading.value)) \(metric.unitText)")
+                        .font(.headline).monospacedDigit()
+                } else {
+                    Text("暂无记录").font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                }
+            }
+            if let reading {
+                Text("最近记录 \(reading.recordedAt.formatted(sampleDateStyle))")
+                    .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+            }
+            sparkline(values: series.map(\.value))
+            Text(BodyPanorama.deviationLine(summary: summary, unit: metric.unitText,
+                                            decimals: metric.decimals))
+                .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+        }
+        .accessibilityIdentifier("today-panorama-\(metric.id)")
+    }
+
+    private var sleepPanoramaRow: some View {
+        let days = health.sleepHistory.filter { $0.hasRecord && !$0.isAnomalous }
+        let points = days.map { TrendPoint(recordedAt: $0.date, value: Double($0.asleepMinutes)) }
+        let summary = BaselineAnalyzer.summarize(points: points, now: .now)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Label("主睡眠", systemImage: "moon.zzz.fill")
+                    .font(HealthTheme.v3BodyFont)
+                Spacer()
+                Text(sleepDurationText).font(.headline).monospacedDigit()
+            }
+            if let window = health.sleepWindow {
+                Text("最近一夜醒于 \(window.upperBound.formatted(sampleDateStyle))")
+                    .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+            }
+            sparkline(values: points.map(\.value))
+            Text(sleepDeviationLine(summary))
+                .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+        }
+        .accessibilityIdentifier("today-panorama-sleep")
+    }
+
+    private func sleepDeviationLine(_ summary: BaselineSummary) -> String {
         guard summary.direction != .insufficient,
               let current = summary.current, let baseline = summary.baseline,
               let change = summary.percentageChange else {
-            return "数据不足（需至少7天记录）"
+            return "数据不足：需至少 7 天睡眠记录才能和自己的基线比（现有 \(summary.uniqueDays) 天）"
         }
-        return String(format: "%.0f %@ · 基线 %.0f · %+.0f%% · %@",
-                      current, unit, baseline, change * 100, summary.direction.rawValue)
+        let percent = Int((change * 100).rounded())
+        let signed = percent > 0 ? "+\(percent)%" : "\(percent)%"
+        return "最近记录一夜 \(hoursText(current)) · 个人基线 \(hoursText(baseline)) · \(signed)，\(summary.direction.rawValue)"
+    }
+
+    private func hoursText(_ minutes: Double) -> String {
+        let total = Int(minutes.rounded())
+        return "\(total / 60)小时\(total % 60)分钟"
+    }
+
+    @ViewBuilder
+    private func sparkline(values: [Double]) -> some View {
+        let fractions = BodyPanorama.sparklineFractions(values: values)
+        if fractions.count >= 2 {
+            GeometryReader { geo in
+                Path { path in
+                    for (index, fraction) in fractions.enumerated() {
+                        let x = geo.size.width * CGFloat(index) / CGFloat(fractions.count - 1)
+                        let y = geo.size.height * CGFloat(1 - fraction)
+                        if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                        else { path.addLine(to: CGPoint(x: x, y: y)) }
+                    }
+                }
+                .stroke(HealthTheme.v3BrandText, lineWidth: 2)
+            }
+            .frame(height: 28)
+            .accessibilityLabel("近30天趋势，共 \(fractions.count) 天有记录")
+        } else {
+            Text("近30天记录不足，暂无趋势线")
+                .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+        }
     }
 
     private var permissionCard: some View {

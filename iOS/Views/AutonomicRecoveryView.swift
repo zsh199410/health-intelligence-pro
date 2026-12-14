@@ -60,6 +60,10 @@ struct AutonomicRecoveryView: View {
                 Text(day.pattern.rawValue).font(.title3.bold()).foregroundStyle(HealthTheme.ink)
                 Text("同向变化只是恢复观察的背景，不是经过验证的压力或疲劳量表；单项指标请看下面各自与基线的对比。")
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                Text("依据明细：哪项把结论往哪推").font(.subheadline.weight(.semibold))
+                ForEach(BodyPanorama.recoveryDriverLines(day: day), id: \.self) { line in
+                    Text("· " + line).font(.subheadline).foregroundStyle(HealthTheme.muted)
+                }
             }
         }
     }

@@ -12,6 +12,8 @@ struct PulseCenterView: View {
     @State private var constitution: ConstitutionStandardScore.Record?
     @State private var constitutionError: String?
     @State private var confirmLegacyClear = false
+    @State private var centerAppeared = false
+    @State private var startPressed = false
     private var ink: Color { .primary }
 
     private typealias Session = PulseMeasurementSession
@@ -51,6 +53,11 @@ struct PulseCenterView: View {
                 NavigationLink { PPGCaptureView() } label: {
                     Label("开始把脉", systemImage: "hand.point.up.left.fill").frame(maxWidth: .infinity).padding(.vertical, 10)
                 }.buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
+                    .scaleEffect(startPressed ? 0.97 : 1)
+                    .animation(.spring(response: 0.375, dampingFraction: 0.657), value: startPressed)
+                    .simultaneousGesture(DragGesture(minimumDistance: 0)
+                        .onChanged { _ in startPressed = true }
+                        .onEnded { _ in startPressed = false })
                     .accessibilityIdentifier("ppg-center-quick-entry")
                 Text("约 12 秒 · 中指盖闪光灯、食指盖镜头 · 遮光更准")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -62,6 +69,10 @@ struct PulseCenterView: View {
                 if let tendency = latestTendency {
                     Text("体质倾向：" + tendency.primary.name + "倾向")
                         .font(.title3.bold())
+                        .scaleEffect(centerAppeared ? 1 : 0.94)
+                        .opacity(centerAppeared ? 1 : 0)
+                        .animation(.spring(response: 0.276, dampingFraction: 0.351),
+                                   value: centerAppeared)
                         .accessibilityIdentifier("pulse-dashboard-latest-tendency")
                     Text(latestOneLine(tendency))
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -128,7 +139,12 @@ struct PulseCenterView: View {
         }
         .navigationTitle("把脉中心")
         .navigationBarTitleDisplayMode(.large)
-        .onAppear { reloadDashboard() }
+        .onAppear {
+            reloadDashboard()
+            withAnimation(.spring(response: 0.390, dampingFraction: 0.744)) {
+                centerAppeared = true
+            }
+        }
         .refreshable { reloadDashboard(); if readRequested { await refreshLatest() } }
         .task { await poll() }
         .confirmationDialog("清除旧版简要记录？", isPresented: $confirmLegacyClear, titleVisibility: .visible) {

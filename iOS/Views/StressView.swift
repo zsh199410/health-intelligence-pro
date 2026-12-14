@@ -266,6 +266,9 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
                 }
+                Text("依据明细：哪项把结论往哪推（每项都对着实测值）")
+                    .font(HealthTheme.v3BodyFont.weight(.semibold))
+                    .foregroundStyle(HealthTheme.v3Ink)
                 ForEach(estimate.drivers, id: \.self) { driver in
                     Text("· \(driver)")
                         .font(HealthTheme.v3BodyFont)
