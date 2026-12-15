@@ -53,7 +53,7 @@ public enum PPGPulseEstimator {
         var attempts: [(score: Double, diagnosis: Diagnosis)] = []
         for channel in channels {
             let mean = channel.values.reduce(0, +) / Double(max(1, channel.values.count))
-            guard mean > 0.02 else { continue }
+            guard mean > 0.003 else { continue } // green can sit near 0.01 under a firm fingertip yet carry the clearest pulse
             let samples = Self.detrendedSamples(frames: frames, values: channel.values)
                 .map { (time: $0.time, value: $0.value / mean) }
             let levels = samples.map(\.value).sorted()
