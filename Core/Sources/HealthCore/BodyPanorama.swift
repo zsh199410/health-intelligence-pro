@@ -177,3 +177,201 @@ public enum BodyPanorama {
         return formatter.string(from: NSNumber(value: value)) ?? String(value)
     }
 }
+
+// MARK: - 身体全景深化：周/月切换、连续偏离提醒、睡眠-活动-恢复关联
+
+extension BodyPanorama {
+
+    /// 全景查看范围。周视图看近 7 天中位数与此前基线比，
+    /// 月视图看最近一天与此前基线比，口径在文案中明示。
+    public enum PanoramaRange: Int, CaseIterable, Sendable {
+        case week = 7
+        case month = 30
+
+        public var title: String { self == .week ? "近7天" : "近30天" }
+    }
+
+    /// 指定范围内的每日中位数序列（缺测不补零）。
+    public static func rangeSeries(points: [TrendPoint], range: PanoramaRange,
+                                   now: Date, calendar: Calendar = .current) -> [TrendPoint] {
+        dailySeries(points: points, now: now, calendar: calendar, windowDays: range.rawValue)
+    }
+
+    /// 随范围切换的偏离文案。
+    /// - week：近 7 天日中位数再取中位数，与 8~30 天前基线（需至少 7 天）比。
+    /// - month：最近一天与此前 30 天内基线（需至少 7 天）比，沿用 BaselineAnalyzer。
+    /// 数据不足明说缺什么，不给方向。formatValue 供睡眠等特殊单位格式化。
+    public static func rangeDeviationLine(points: [TrendPoint], range: PanoramaRange,
+                                          unit: String, decimals: Int = 0,
+                                          now: Date, calendar: Calendar = .current,
+                                          formatValue: ((Double) -> String)? = nil) -> String {
+        let render: (Double) -> String = formatValue ?? { format($0, decimals: decimals) + " " + unit }
+        switch range {
+        case .month:
+            let summary = BaselineAnalyzer.summarize(points: points, now: now, calendar: calendar)
+            guard summary.direction != .insufficient,
+                  let current = summary.current, let baseline = summary.baseline,
+                  let change = summary.percentageChange else {
+                return "数据不足：需至少 7 天记录才能和自己的基线比（现有 \(summary.uniqueDays) 天）"
+            }
+            return "最近 \(render(current)) · 个人基线 \(render(baseline)) · \(signedPercent(change))，\(summary.direction.rawValue)"
+        case .week:
+            let recent = rangeSeries(points: points, range: .week, now: now, calendar: calendar)
+            let weekStart = calendar.date(byAdding: .day, value: -7, to: now) ?? now
+            let baselinePoints = points.filter { $0.recordedAt < weekStart }
+            let baselineDays = dailySeries(points: baselinePoints, now: weekStart,
+                                           calendar: calendar, windowDays: 23)
+            guard let recentMedian = median(recent.map(\.value)) else {
+                return "数据不足：近7天暂无记录，戴表同步后这里会给出与基线的偏离。"
+            }
+            guard baselineDays.count >= 7, let baseline = median(baselineDays.map(\.value)),
+                  baseline > 0 else {
+                return "数据不足：近7天有 \(recent.count) 天记录，此前基线需至少 7 天（现有 \(baselineDays.count) 天）才能比偏离。"
+            }
+            let change = (recentMedian - baseline) / baseline
+            let direction = change > 0.12 ? "高于个人基线"
+                : (change < -0.12 ? "低于个人基线" : "接近个人基线")
+            return "近7天中位数 \(render(recentMedian)) · 此前基线 \(render(baseline)) · \(signedPercent(change))，\(direction)"
+        }
+    }
+
+    /// 一类指标的连续偏离输入（名称与格式化由调用方给）。
+    public struct DeviationCategory {
+        public let name: String
+        public let points: [TrendPoint]
+        public let formatValue: (Double) -> String
+
+        public init(name: String, points: [TrendPoint],
+                    formatValue: @escaping (Double) -> String) {
+            self.name = name
+            self.points = points
+            self.formatValue = formatValue
+        }
+    }
+
+    /// 连续 3 个自然日同向偏离个人基线超过阈值（默认 12%，与
+    /// BaselineAnalyzer 一致）时给一条大白话提醒，带依据数值；
+    /// 只提示变化不诊断。多类同时触发时取偏离幅度最大的一类。
+    /// 基线取这 3 天之前 30 天内日中位数，需至少 7 天；不足不提醒。
+    public static func sustainedDeviationAlert(categories: [DeviationCategory],
+                                               now: Date, calendar: Calendar = .current,
+                                               threshold: Double = 0.12) -> String? {
+        var best: (line: String, magnitude: Double)?
+        for category in categories {
+            guard let hit = sustainedDeviation(category: category, now: now,
+                                               calendar: calendar, threshold: threshold)
+            else { continue }
+            if best == nil || hit.magnitude > best!.magnitude { best = hit }
+        }
+        return best?.line
+    }
+
+    private static func sustainedDeviation(category: DeviationCategory, now: Date,
+                                           calendar: Calendar,
+                                           threshold: Double) -> (line: String, magnitude: Double)? {
+        let series = dailySeries(points: category.points, now: now,
+                                 calendar: calendar, windowDays: 33)
+        guard series.count >= 10 else { return nil }
+        let lastThree = Array(series.suffix(3))
+        // 必须是连续 3 个自然日，且最近一天不早于 2 天前（过期不提醒）。
+        for index in 1..<3 {
+            let gap = calendar.dateComponents([.day], from: lastThree[index - 1].recordedAt,
+                                              to: lastThree[index].recordedAt).day ?? 0
+            guard gap == 1 else { return nil }
+        }
+        let today = calendar.startOfDay(for: now)
+        let age = calendar.dateComponents([.day], from: lastThree[2].recordedAt, to: today).day ?? 99
+        guard age >= 0, age <= 2 else { return nil }
+        let baselineDays = Array(series.dropLast(3))
+        guard baselineDays.count >= 7,
+              let baseline = median(baselineDays.map(\.value)), baseline > 0 else { return nil }
+        let changes = lastThree.map { ($0.value - baseline) / baseline }
+        let allHigher = changes.allSatisfy { $0 > threshold }
+        let allLower = changes.allSatisfy { $0 < -threshold }
+        guard allHigher || allLower else { return nil }
+        let values = lastThree.map { category.formatValue($0.value) }.joined(separator: "、")
+        let direction = allHigher ? "高于" : "低于"
+        let magnitude = changes.map { abs($0) }.min() ?? 0
+        let line = "提醒：\(category.name)已连续 3 天\(direction)自己的基线（\(values)，基线 \(category.formatValue(baseline))，偏离 \(signedPercent(changes[2])) 起）。这只是变化提示，不是诊断；留意睡眠、活动与身体感受，若伴随胸痛、呼吸困难、明显不适请及时就医。"
+        return (line, magnitude)
+    }
+
+    /// 睡眠规律性与活动-恢复关联一句话。
+    /// 规律性用入睡/醒来时刻变动中位数；关联用「当晚主睡眠时长 →
+    /// 次日静息心率」配对做简单相关，样本少于 7 对明示不足；
+    /// 只说伴随关系，不作因果断言。步数仅在有记录时附带提及。
+    public static func sleepRecoveryAssociationLine(
+        sleepMinutes: [TrendPoint], nextDayRestingHeartRate: [TrendPoint],
+        steps: [TrendPoint], regularity: SleepTimingVariation?,
+        now: Date, calendar: Calendar = .current) -> String {
+        var parts: [String] = []
+        if let regularity, regularity.adjacentPairs > 0,
+           let onset = regularity.medianOnsetChange,
+           let wake = regularity.medianWakeChange {
+            parts.append("近7天入睡时刻变动中位数 \(Int(onset.rounded())) 分钟、醒来 \(Int(wake.rounded())) 分钟（\(regularity.adjacentPairs) 对相邻日）")
+        } else {
+            parts.append("睡眠规律性数据不足（需相邻两晚都有记录）")
+        }
+        let pairs = sleepNextDayPairs(sleepMinutes: sleepMinutes,
+                                      nextDay: nextDayRestingHeartRate,
+                                      now: now, calendar: calendar)
+        if pairs.count < 7 {
+            parts.append("睡眠与次日静息心率的关联样本不足（现有 \(pairs.count) 对，需至少 7 对），暂不判断")
+        } else if let coefficient = correlation(pairs) {
+            if coefficient <= -0.3 {
+                parts.append("这段时间睡得较长的夜晚，次日静息心率往往较低（\(pairs.count) 对记录的伴随关系，不代表因果）")
+            } else if coefficient >= 0.3 {
+                parts.append("这段时间睡得较长的夜晚，次日静息心率反而偏高（\(pairs.count) 对记录的伴随关系，不代表因果）")
+            } else {
+                parts.append("这段时间没看出睡眠时长与次日静息心率的明显关联（\(pairs.count) 对记录）")
+            }
+        } else {
+            parts.append("睡眠时长几乎不变，算不出与次日静息心率的关联")
+        }
+        let stepDays = rangeSeries(points: steps, range: .week, now: now, calendar: calendar)
+        if let stepMedian = median(stepDays.map(\.value)), stepDays.count >= 3 {
+            parts.append("近7天步数日中位数约 \(format(stepMedian, decimals: 0)) 步")
+        }
+        return parts.joined(separator: "；") + "。"
+    }
+
+    /// 当晚睡眠（按醒来日归组）与次日指标配对。
+    private static func sleepNextDayPairs(sleepMinutes: [TrendPoint],
+                                          nextDay: [TrendPoint], now: Date,
+                                          calendar: Calendar) -> [(Double, Double)] {
+        let sleepByDay = Dictionary(
+            uniqueKeysWithValues: dailySeries(points: sleepMinutes, now: now,
+                                              calendar: calendar, windowDays: 30)
+                .map { ($0.recordedAt, $0.value) })
+        let nextByDay = Dictionary(
+            uniqueKeysWithValues: dailySeries(points: nextDay, now: now,
+                                              calendar: calendar, windowDays: 30)
+                .map { ($0.recordedAt, $0.value) })
+        var pairs: [(Double, Double)] = []
+        for (day, minutes) in sleepByDay {
+            guard let following = calendar.date(byAdding: .day, value: 1, to: day),
+                  let value = nextByDay[following] else { continue }
+            pairs.append((minutes, value))
+        }
+        return pairs
+    }
+
+    private static func correlation(_ pairs: [(Double, Double)]) -> Double? {
+        guard pairs.count >= 2 else { return nil }
+        let meanX = pairs.map(\.0).reduce(0, +) / Double(pairs.count)
+        let meanY = pairs.map(\.1).reduce(0, +) / Double(pairs.count)
+        var numerator = 0.0, sumX = 0.0, sumY = 0.0
+        for (x, y) in pairs {
+            numerator += (x - meanX) * (y - meanY)
+            sumX += (x - meanX) * (x - meanX)
+            sumY += (y - meanY) * (y - meanY)
+        }
+        guard sumX > 0, sumY > 0 else { return nil }
+        return numerator / (sumX.squareRoot() * sumY.squareRoot())
+    }
+
+    private static func signedPercent(_ change: Double) -> String {
+        let percent = Int((change * 100).rounded())
+        return percent > 0 ? "+\(percent)%" : "\(percent)%"
+    }
+}

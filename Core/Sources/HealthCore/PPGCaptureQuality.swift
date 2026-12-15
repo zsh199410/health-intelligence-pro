@@ -108,6 +108,10 @@ public enum PPGCaptureQuality {
         var contrastBaseline = first.spatialContrast ?? .zero
         var commonEnergy = 0.0
         var contrastEnergy = SIMD2<Double>.zero
+        var contrastCorrelation = SIMD2<Double>.zero
+        var redAC: [Double] = []
+        var greenAC: [Double] = []
+        var greenBaseline = first.greenLevel
         var largestGap = 0.0
         var clippedFrames = 0
         var mean = 0.0
@@ -139,6 +143,10 @@ public enum PPGCaptureQuality {
                     let differential = contrast - contrastBaseline
                     commonEnergy += ac * ac * gap
                     contrastEnergy += differential * differential * gap
+                    contrastCorrelation += differential * ac * gap
+                    greenBaseline += alpha * (frame.greenLevel - greenBaseline)
+                    redAC.append(ac)
+                    greenAC.append(frame.greenLevel - greenBaseline)
                 }
             }
             // A high-rate burst must not hide a low-rate section of the recording.
@@ -161,8 +169,64 @@ public enum PPGCaptureQuality {
         guard Double(clippedFrames) / Double(frames.count) < 0.1 else { return .excessiveClipping }
         guard sqrt(squaredDeviations / Double(frames.count)) >= 0.0005 else { return .flatSignal }
         if first.spatialContrast != nil && max(contrastEnergy.x, contrastEnergy.y) > 0.64 * commonEnergy {
-            return .unstableContact
+            // Spatial contrast energy alone over-rejects weak-signal
+            // recordings: at low torch levels the common pulsation energy
+            // is small, so uncorrelated contrast noise dominates the ratio
+            // even when a clear periodic pulse is present (owner device,
+            // 2026-12-15). Keep rejecting when the contrast change is
+            // itself the apparent pulse (strongly correlated with the
+            // common signal, e.g. one-sided periodic contact change),
+            // when contrast dwarfs the common signal (finger moving), or
+            // when no strong periodicity exists. Otherwise let the
+            // estimator judge; its acceptance bars are unchanged.
+            let dominant = contrastEnergy.x >= contrastEnergy.y ? 0 : 1
+            let contrast = dominant == 0 ? contrastEnergy.x : contrastEnergy.y
+            let covariance = dominant == 0 ? contrastCorrelation.x : contrastCorrelation.y
+            let correlation = commonEnergy > 0 && contrast > 0
+                ? abs(covariance) / sqrt(commonEnergy * contrast) : 1
+            let fps = Double(frames.count - 1) / duration
+            let periodic = max(Self.periodicity(redAC, fps: fps),
+                               Self.periodicity(greenAC, fps: fps)) >= 0.45
+            if contrast > 4 * commonEnergy || correlation > 0.7 || !periodic {
+                return .unstableContact
+            }
         }
         return .readyForAnalysis
+    }
+
+    /// Strongest normalized autocorrelation at lags corresponding to
+    /// 43-150 beats per minute. Near 1 for a clean periodic pulse,
+    /// near 0 for drift or noise.
+    static func periodicity(_ values: [Double], fps: Double) -> Double {
+        guard values.count >= 48, fps > 0 else { return 0 }
+        // Linear detrend first so a slow ramp cannot score as periodic.
+        let count = Double(values.count)
+        let meanIndex = (count - 1) / 2
+        let mean = values.reduce(0, +) / count
+        let denominator = values.indices.reduce(0.0) {
+            $0 + (Double($1) - meanIndex) * (Double($1) - meanIndex)
+        }
+        let slope = denominator > 0 ? values.indices.reduce(0.0) {
+            $0 + (Double($1) - meanIndex) * (values[$1] - mean)
+        } / denominator : 0
+        let centered = values.indices.map {
+            values[$0] - mean - slope * (Double($0) - meanIndex)
+        }
+        let minLag = max(1, Int((0.4 * fps).rounded()))
+        let maxLag = min(values.count / 2, Int((1.4 * fps).rounded()))
+        guard maxLag > minLag else { return 0 }
+        var best = 0.0
+        for lag in minLag...maxLag {
+            var numerator = 0.0, left = 0.0, right = 0.0
+            for index in 0..<(centered.count - lag) {
+                numerator += centered[index] * centered[index + lag]
+                left += centered[index] * centered[index]
+                right += centered[index + lag] * centered[index + lag]
+            }
+            if left > 0, right > 0 {
+                best = max(best, numerator / sqrt(left * right))
+            }
+        }
+        return best
     }
 }

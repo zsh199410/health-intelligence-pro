@@ -50,7 +50,7 @@ public enum PPGPulseEstimator {
             ("green", frames.map(\.greenLevel)),
             ("blue", frames.map(\.blueLevel))
         ]
-        var attempts: [(swing: Double, diagnosis: Diagnosis)] = []
+        var attempts: [(score: Double, diagnosis: Diagnosis)] = []
         for channel in channels {
             let mean = channel.values.reduce(0, +) / Double(max(1, channel.values.count))
             guard mean > 0.02 else { continue }
@@ -59,10 +59,22 @@ public enum PPGPulseEstimator {
             let levels = samples.map(\.value).sorted()
             guard levels.count >= 3 else { continue }
             let swing = levels[(levels.count - 1) * 9 / 10] - levels[(levels.count - 1) / 10]
-            attempts.append((swing, Self.diagnoseChannel(
+            // Rank by relative modulation depth (detrended standard
+            // deviation over the mean level; samples are already
+            // mean-normalized). Blue is penalized: at low torch levels its
+            // mean is tiny, so slow drift inflates its relative swing and
+            // it produced only a handful of peaks on device while red and
+            // green carried the pulse. Blue wins only when its depth is
+            // more than 1.5x the red/green depth.
+            let sampleMean = samples.reduce(0) { $0 + $1.value } / Double(samples.count)
+            let depth = sqrt(samples.reduce(0) {
+                $0 + ($1.value - sampleMean) * ($1.value - sampleMean)
+            } / Double(samples.count))
+            let score = channel.name == "blue" ? depth / 1.5 : depth
+            attempts.append((score, Self.diagnoseChannel(
                 frames: frames, samples: samples, swing: swing, channel: channel.name)))
         }
-        let ordered = attempts.sorted { $0.swing > $1.swing }
+        let ordered = attempts.sorted { $0.score > $1.score }
         let valid = ordered.filter { $0.diagnosis.estimate != nil }
         // Independently analyzable channels must agree. A large optical swing
         // alone cannot resolve motion, harmonics or conflicting periodicities.
@@ -115,7 +127,18 @@ public enum PPGPulseEstimator {
                 samples.append((frame.timestamp, smoothed))
             }
         }
-        return samples
+        // Centered 3-sample moving average: together with the slow
+        // baseline subtraction above this is a band-pass that suppresses
+        // slow pressure/illumination drift and single-frame noise before
+        // peak detection, without shifting peak times.
+        guard samples.count >= 3 else { return samples }
+        return samples.indices.map { index in
+            let lo = max(0, index - 1)
+            let hi = min(samples.count - 1, index + 1)
+            let window = samples[lo...hi]
+            return (time: samples[index].time,
+                    value: window.reduce(0) { $0 + $1.value } / Double(window.count))
+        }
     }
 
     private static func diagnoseChannel(frames: [PPGCameraFrame],
