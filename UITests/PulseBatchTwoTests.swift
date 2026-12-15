@@ -8,8 +8,22 @@ final class PulseBatchTwoTests: XCTestCase {
         continueAfterFailure = false
         app.launchArguments = ["-AppleInterfaceStyle", dark ? "Dark" : "Light", "-resetOnboardingForScreenshots"]
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityExtraLarge"] }
+        addUIInterruptionMonitor(withDescription: "系统权限弹窗") { alert in
+            for name in ["允许", "Allow", "好", "OK"] where alert.buttons[name].exists {
+                alert.buttons[name].tap(); return true
+            }
+            return false
+        }
         app.launch()
-        XCTAssertTrue(app.buttons["跳过"].waitForExistence(timeout: 10)); app.buttons["跳过"].tap()
+        let skip = app.buttons["跳过"]
+        let deadline = Date().addingTimeInterval(30)
+        while (skip.exists && skip.isHittable) == false && Date() < deadline {
+            let ok = app.buttons["好的"]
+            if ok.exists && ok.isHittable { ok.tap() }
+            _ = skip.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(skip.exists && skip.isHittable, "welcome 跳过 button never became hittable")
+        skip.tap()
         XCTAssertTrue(app.tabBars.buttons["心脏"].waitForExistence(timeout: 10)); app.tabBars.buttons["心脏"].tap()
         tap("ppg-heart-entry")
         XCTAssertTrue(app.navigationBars["把脉中心"].waitForExistence(timeout: 10))

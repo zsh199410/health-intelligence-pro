@@ -7,9 +7,23 @@ final class PPGCaptureFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments += ["-AppleInterfaceStyle", "Light", "-resetOnboardingForScreenshots"]
+        addUIInterruptionMonitor(withDescription: "系统权限弹窗") { alert in
+            for name in ["允许", "Allow", "好", "OK"] where alert.buttons[name].exists {
+                alert.buttons[name].tap(); return true
+            }
+            return false
+        }
         app.launch()
+        // Cold-simulator first launch can take >10s to present the
+        // welcome sheet; clear interruptions while waiting.
         let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        let deadline = Date().addingTimeInterval(30)
+        while (skip.exists && skip.isHittable) == false && Date() < deadline {
+            let ok = app.buttons["好的"]
+            if ok.exists && ok.isHittable { ok.tap() }
+            _ = skip.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(skip.exists && skip.isHittable, "welcome 跳过 button never became hittable")
         skip.tap()
 
         let heart = app.tabBars.buttons["心脏"]

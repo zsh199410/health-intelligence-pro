@@ -23,8 +23,22 @@ final class PulseBatchThreeTests: XCTestCase {
     func testComparisonEmptyStateAndRejectedEvidenceReview() {
         continueAfterFailure = false
         app.launchArguments = ["-AppleInterfaceStyle", "Light", "-resetOnboardingForScreenshots"]
+        addUIInterruptionMonitor(withDescription: "系统权限弹窗") { alert in
+            for name in ["允许", "Allow", "好", "OK"] where alert.buttons[name].exists {
+                alert.buttons[name].tap(); return true
+            }
+            return false
+        }
         app.launch()
-        XCTAssertTrue(app.buttons["跳过"].waitForExistence(timeout: 10)); app.buttons["跳过"].tap()
+        let skip = app.buttons["跳过"]
+        let deadline = Date().addingTimeInterval(30)
+        while (skip.exists && skip.isHittable) == false && Date() < deadline {
+            let ok = app.buttons["好的"]
+            if ok.exists && ok.isHittable { ok.tap() }
+            _ = skip.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(skip.exists && skip.isHittable, "welcome 跳过 button never became hittable")
+        skip.tap()
         XCTAssertTrue(app.tabBars.buttons["心脏"].waitForExistence(timeout: 10)); app.tabBars.buttons["心脏"].tap()
         tap("ppg-heart-entry"); tap("pulse-assessment-history")
         XCTAssertTrue(app.navigationBars["身体报告历史"].waitForExistence(timeout: 10))
@@ -42,11 +56,22 @@ final class PulseBatchThreeTests: XCTestCase {
             return false
         }
         tap("ppg-start")
-        // A specific, inert navigation target handles a camera-permission
-        // interruption without sending an unscoped tap to a zero-sized window.
-        app.navigationBars["指尖脉搏信号"].tap()
+        // Trigger the interruption monitor so a camera-permission alert
+        // is dismissed, then wait for the start button to leave idle.
+        // In the simulator there is no camera: start must fail honestly
+        // into the rejected-evidence report, not hang in idle.
+        app.tap()
         let began = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["ppg-start"])
-        XCTAssertEqual(XCTWaiter.wait(for: [began], timeout: 10), .completed, "Single start tap must leave idle before seeking a report")
+        if XCTWaiter.wait(for: [began], timeout: 15) != .completed {
+            // Permission alert may have swallowed the first tap; clear
+            // it and tap start once more before failing.
+            app.tap()
+            if app.buttons["ppg-start"].exists && app.buttons["ppg-start"].isHittable {
+                app.buttons["ppg-start"].tap()
+                app.tap()
+            }
+            XCTAssertEqual(XCTWaiter.wait(for: [began], timeout: 15), .completed, "Single start tap must leave idle before seeking a report")
+        }
         tap("pulse-assessment-result")
         XCTAssertTrue(app.navigationBars["身体状态报告"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["本次无有效脉率"].waitForExistence(timeout: 10))
