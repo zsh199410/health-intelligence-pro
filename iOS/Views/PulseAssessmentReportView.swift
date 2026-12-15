@@ -118,6 +118,10 @@ struct PulseAssessmentReportView: View {
                         Text(watchLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-watch-comparison")
                     }
+                    if let historyLine = watchDifferenceHistoryLine {
+                        Text(historyLine).font(.subheadline)
+                            .accessibilityIdentifier("pulse-watch-difference-history")
+                    }
                     if let weekLine = sevenDayLine {
                         Text(weekLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-seven-day-tendency")
@@ -1076,8 +1080,35 @@ struct PulseAssessmentReportView: View {
         guard !Task.isCancelled else { return }
         for key in groups.flatMap({ $0.1 }) where next[key] == nil { next[key] = missing }
         rows = next; baseline = newBaseline; rateReferences = references; measuredComparisons = comparisons
+        backfillWatchRate()
         message = "已读取可访问记录，不要求手表补测。"
     }
+    /// Record the watch latest heart rate against this measurement once,
+    /// so the near-N difference history accumulates real pairs. Failure
+    /// only loses the statistic, never the report or the archive.
+    private func backfillWatchRate() {
+        guard let watchRate = numericRow("心率") else { return }
+        var changed = false
+        for round in input.rounds {
+            if (try? PulseLocalArchive.attachWatchRate(round, watchRate: watchRate)) != nil {
+                changed = true
+            }
+        }
+        if changed, let entries = try? PulseLocalArchive.load().entries {
+            archiveHistory = entries
+        }
+    }
+
+    private var watchDifferenceHistoryLine: String? {
+        let samples = archiveHistory
+            .sorted { $0.optical.end < $1.optical.end }
+            .compactMap { entry -> (pulseRate: Double, watchRate: Double)? in
+                guard let watchRate = entry.watchRate else { return nil }
+                return (entry.optical.rate, watchRate)
+            }
+        return BodyPanorama.watchDifferenceHistoryLine(samples: samples)
+    }
+
     private func rateReference(_ sample: HKSample, kind: PulseRateReferenceReview.Kind, rate: Double) -> PulseRateReferenceReview.Reference {
         .init(id: sample.uuid, kind: kind, rate: rate, start: sample.startDate, end: sample.endDate,
               source: PulseEvidenceReview.healthSource(deviceModel: sample.device?.model, manufacturer: sample.device?.manufacturer,

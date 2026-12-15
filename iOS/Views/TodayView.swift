@@ -3,6 +3,7 @@ import HealthCore
 
 struct TodayView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var health: HealthViewModel
     @AppStorage("themePreference") private var themePreference: AppThemePreference = .system
     @State private var showSettings = false
@@ -59,6 +60,10 @@ struct TodayView: View {
                     .preferredColorScheme(resolvedColorScheme)
             }
             .refreshable { await health.refresh() }
+            .onChange(of: scenePhase) { _, phase in
+                // F1：跨午夜回前台重读，同日不重复全量查询。
+                if phase == .active { Task { await health.refreshIfDayChanged() } }
+            }
             .navigationDestination(isPresented: $showStressPageForScreenshots) { StressView() }
             .navigationDestination(isPresented: $showEnergyPageForScreenshots) { EnergyView() }
             .navigationDestination(isPresented: $showTrainingLoadPageForScreenshots) { TrainingLoadView() }
@@ -152,19 +157,33 @@ struct TodayView: View {
     private var stateContent: some View {
         if health.isLoading && hasNoData {
             V3LoadingView()
-        } else if hasNoData && !health.hasRequestedAccess && health.failedMetricIDs.isEmpty {
+        } else if hasNoData && health.accessState == .notDetermined {
             permissionCard
-        } else if hasNoData && health.failedMetricIDs.isEmpty {
-            V3EmptyStateView(
-                title: "暂无健康记录",
-                detail: "授权后将显示真实记录。没有记录时不会填充模拟健康数据。"
-            )
         } else if hasNoData {
-            V3EmptyStateView(
-                title: "健康数据读取失败",
-                detail: "本次未能读取任何指标，请检查授权后下拉刷新重试。",
-                symbol: "exclamationmark.triangle.fill"
-            )
+            // 授权四态分开显示：已请求无数据（可能拒绝或无记录）
+            // 与读取失败文案不同，均带重试入口。
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label(health.accessState.title,
+                          systemImage: health.accessState == .readFailed
+                              ? "exclamationmark.triangle.fill" : "tray")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(health.accessState.detail)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                    HStack(spacing: 12) {
+                        Button("重新读取") { Task { await health.refresh() } }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(health.isLoading)
+                        Button("授权或调整访问") { Task { await health.connectAndRefresh() } }
+                            .buttonStyle(.bordered)
+                            .disabled(health.isLoading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityIdentifier("today-access-state")
         } else {
             if health.failedMetricIDs.isEmpty == false {
                 V3ErrorBanner(failedCount: health.failedMetricIDs.count)
@@ -341,10 +360,10 @@ struct TodayView: View {
                         .foregroundStyle(HealthTheme.v3Muted)
                 }
             }
-            if let reading {
-                Text("最近记录 \(reading.recordedAt.formatted(sampleDateStyle))")
-                    .font(.caption).foregroundStyle(HealthTheme.v3Muted)
-            }
+            Text(panoramaStatusLine(metric: metric, reading: reading,
+                                    seriesDays: series.count))
+                .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                .accessibilityIdentifier("today-panorama-status-\(metric.id)")
             sparkline(values: series.map(\.value))
             Text(BodyPanorama.rangeDeviationLine(points: points, range: panoramaRange,
                                                  unit: metric.unitText,
@@ -352,6 +371,21 @@ struct TodayView: View {
                 .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
         }
         .accessibilityIdentifier("today-panorama-\(metric.id)")
+    }
+
+    /// 数据合同状态行：来源/覆盖/过期/缺失/读取失败明示，无记录不补零。
+    private func panoramaStatusLine(metric: HealthMetric,
+                                    reading: MetricReading?,
+                                    seriesDays: Int) -> String {
+        let coverage = Double(seriesDays) / Double(panoramaRange.rawValue)
+        let record = HealthDataStatusResolver.record(
+            metric: metric.id, reading: reading, unit: metric.unitText,
+            aggregation: .median,
+            readFailed: health.trendFailedMetricIDs.contains(metric.id)
+                || health.failedMetricIDs.contains(metric.id),
+            coverage: reading == nil ? nil : coverage,
+            now: .now)
+        return record.statusLine(now: .now, staleAfter: 48 * 3600)
     }
 
     private var sleepPanoramaRow: some View {

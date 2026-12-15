@@ -94,7 +94,9 @@ struct HeartView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Label("高血压通知基线", systemImage: "bell.badge")
                                 .font(.headline).foregroundStyle(HealthTheme.ink)
-                            Text(HypertensionBaseline.status().text)
+                            Text(HypertensionBaseline.status().headline)
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                            Text(HypertensionBaseline.status().detailText)
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
                             Text("2026 年 11 月 16 日已开通；HealthKit 不提供基线进度，以上按开通日期估算，实际以手表系统为准。")
                                 .font(.footnote).foregroundStyle(HealthTheme.muted)

@@ -186,7 +186,7 @@ struct SleepView: View {
     }
 
     private func adjustTarget(by delta: Double) {
-        let next = min(720, max(240, sleepTargetMinutes + delta))
+        let next = SleepTargetPolicy.clamped(sleepTargetMinutes + delta)
         health.recoveryInputs.setSleepTarget(minutes: next)
         // Build 31: re-read the authoritative saved target. A failed
         // save rolls the store back, so the previous target comes back.
