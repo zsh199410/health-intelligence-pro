@@ -197,7 +197,7 @@ public enum PPGPulseEstimator {
         let segmentPeaks = segmentIntervals.count + 1
         let segmentSpan = times[segment.end + 1] - times[segment.start]
         guard segmentPeaks >= 6,
-              segmentSpan >= 0.65 * (last.timestamp - first.timestamp - 1) else {
+              segmentSpan >= min(0.65 * (last.timestamp - first.timestamp - 1), 12) else {
             return reject("E-SEGMENT", peaks: times.count, median: median, cv: cv)
         }
         return Diagnosis(
