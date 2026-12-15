@@ -26,7 +26,7 @@ struct SettingsView: View {
                             .background(HealthTheme.teal.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
                         VStack(alignment: .leading, spacing: 4) {
                             Text("你的健康数据，由你控制").font(.headline)
-                            Text("默认本机处理；不含广告跟踪或云端上传。")
+                            Text("默认本机处理；把脉诊断报告按你授权回传自有 NAS，不含广告跟踪。")
                                 .font(.caption).foregroundStyle(HealthTheme.muted)
                         }
                     }.padding(.vertical, 5)
@@ -88,6 +88,7 @@ struct SettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(HealthTheme.canvas.ignoresSafeArea())
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("设置与隐私")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .confirmationDialog("确定清空本机日志？", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {

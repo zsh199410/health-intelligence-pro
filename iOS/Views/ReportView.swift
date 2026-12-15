@@ -29,7 +29,7 @@ struct ReportView: View {
                             Text("本机生成 · 不上传云端 · 数据可溯源")
                                 .font(.subheadline).foregroundStyle(.white.opacity(0.8))
                             Image(systemName: "doc.text.magnifyingglass")
-                                .font(.system(size: 38)).foregroundStyle(.white.opacity(0.8))
+                                .font(.system(.largeTitle, design: .rounded)).foregroundStyle(.white.opacity(0.8))
                         }
                     }
                     SectionHeadline(title: "时段报告", subtitle: "本机 Apple 健康 · 统计至本次读取时刻")
@@ -40,11 +40,14 @@ struct ReportView: View {
                     }.pickerStyle(.segmented)
                     if let report = periodReport, report.period == period {
                         Text(report.rangeText).font(.footnote)
-                        ForEach(report.rows) { row in
-                            VStack(alignment: .leading, spacing: 4) {
-                                LabeledContent(row.name, value: row.result)
-                                Text(row.detail).font(.caption).foregroundStyle(.secondary)
-                            }.accessibilityElement(children: .combine)
+                        HealthCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(Array(report.rows.enumerated()), id: \.offset) { index, row in
+                                    if index > 0 { Divider() }
+                                    CompactMetricRow(title: row.name, detail: row.detail,
+                                                     value: row.result, tint: HealthTheme.ink)
+                                }
+                            }
                         }
                         Text("缺失日期不计入汇总。今天仅统计至读取时刻。").font(.footnote)
                         Button("重新读取时段数据") { retry += 1 }
@@ -52,6 +55,10 @@ struct ReportView: View {
                         ProgressView("正在读取时段数据")
                     }
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
+                    if health.insights.isEmpty {
+                        Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
+                            .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    }
                     ForEach(health.insights) { insight in
                         HealthCard {
                             VStack(alignment: .leading, spacing: 9) {
@@ -112,6 +119,7 @@ struct ReportView: View {
                 } catch { /* A new selection or navigation cancels the old report. */ }
             }
             .background(HealthTheme.canvas.ignoresSafeArea())
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("健康报告")
             .alert("导出失败", isPresented: Binding(
                 get: { exportError != nil },

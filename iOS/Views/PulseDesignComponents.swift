@@ -16,7 +16,7 @@ struct PulsePanel<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: HealthTheme.cardRadius, style: .continuous))
     }
 }
 struct PulseScreen<Content: View>: View {
@@ -25,7 +25,8 @@ struct PulseScreen<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) { content }
-                .padding(20).frame(maxWidth: 760)
+                .padding(HealthTheme.pageMargin).frame(maxWidth: 760)
+                .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
                 .frame(maxWidth: .infinity)
         }.background(Color(uiColor: .systemGroupedBackground))
     }

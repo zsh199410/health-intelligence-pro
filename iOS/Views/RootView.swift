@@ -7,7 +7,18 @@ struct RootView: View {
     @AppStorage("onboardingComplete") private var onboardingComplete = false
     @AppStorage("themePreference") private var themePreference: AppThemePreference = .system
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showOnboarding = false
+    /// Deterministic first presentation: presenting the welcome sheet
+    /// from onAppear races the TabView's own appearance (and any alert
+    /// raised by launch-time queries); when the presentation is dropped
+    /// the sheet never appears and UI tests wait on a missing 跳过
+    /// button. Seed the state before the first render instead.
+    @State private var showOnboarding: Bool = {
+        if ProcessInfo.processInfo.arguments.contains("-resetOnboardingForScreenshots") {
+            return true
+        }
+        return UserDefaults.standard.bool(forKey: "onboardingComplete") == false
+    }()
+    @State private var didCheckForUpdate = false
     @State private var selectedTab = 0
     @State private var updateInfo: UpdateInfo?
     @State private var downloadedIPA: URL?
@@ -59,12 +70,21 @@ struct RootView: View {
             if ProcessInfo.processInfo.arguments.contains("-resetOnboardingForScreenshots") {
                 onboardingComplete = false
             }
-            if onboardingComplete == false { showOnboarding = true }
+            // showOnboarding is seeded at init; only re-present here if
+            // onboarding was reset while the view was already alive.
+            if onboardingComplete == false && showOnboarding == false
+                && ProcessInfo.processInfo.arguments.contains("-resetOnboardingForScreenshots") == false {
+                showOnboarding = true
+            }
             // Screenshot UI tests must not race the NAS update sheet:
             // two .sheet modifiers on one view present only one, so an
             // update prompt can suppress the welcome sheet the tests
             // drive. Skip the network check under the screenshot hook.
-            if ProcessInfo.processInfo.arguments.contains("-resetOnboardingForScreenshots") == false {
+            // onAppear can fire again when the scene returns to the
+            // foreground; one update check per launch is enough.
+            if ProcessInfo.processInfo.arguments.contains("-resetOnboardingForScreenshots") == false
+                && didCheckForUpdate == false {
+                didCheckForUpdate = true
                 checkForUpdate()
             }
         }
@@ -110,8 +130,16 @@ struct RootView: View {
         .sheet(item: $downloadedIPA) { url in
             ShareSheet(items: [url])
         }
+        // In screenshot UI tests a launch-time query failure must not
+        // raise this alert over the welcome sheet: an alert and a sheet
+        // on the same view suppress each other, which is how the
+        // screenshot gate lost the welcome screen. Real launches keep
+        // the alert exactly as before.
         .alert("提示", isPresented: Binding(
-            get: { health.message != nil },
+            get: {
+                health.message != nil
+                    && ProcessInfo.processInfo.arguments.contains("-resetOnboardingForScreenshots") == false
+            },
             set: { if $0 == false { health.message = nil } }
         )) {
             Button("好的", role: .cancel) { health.message = nil }

@@ -103,7 +103,7 @@ struct PulseAssessmentReportView: View {
                     }
                     if let rate = input.rate {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(format(rate)).font(.title.bold()).monospacedDigit()
+                            Text(format(rate)).font(.title2.bold()).monospacedDigit()
                             Text("次/分 · " + rhythmText).foregroundStyle(.secondary)
                         }
                     }
@@ -126,6 +126,9 @@ struct PulseAssessmentReportView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 carePlanPanel
+                PulsePanel("追问", symbol: "questionmark.bubble") {
+                    followUpSection
+                }
                 DisclosureGroup("详细依据") {
                     VStack(alignment: .leading, spacing: 20) {
                         detailPart1
@@ -265,7 +268,6 @@ struct PulseAssessmentReportView: View {
                     .accessibilityIdentifier("pulse-ai-interpretation")
                     Text("解读在本机生成，只解释实测结构化数据，不编造数值、不作诊断；模型不可用时只显示上方规则解读。")
                         .font(.footnote).foregroundStyle(.secondary)
-                    followUpSection
                 }
                 PulsePanel("身体状态摘要 · 本机规则", symbol: "heart.text.square") {
                     ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
@@ -438,8 +440,6 @@ struct PulseAssessmentReportView: View {
     }
 
     @ViewBuilder private var followUpSection: some View {
-        Divider()
-        Text("追问").font(.headline)
         VStack(alignment: .leading, spacing: 8) {
             ForEach(PulseInterpretation.Question.allCases, id: \.rawValue) { question in
                 Button(question.rawValue) {
@@ -449,6 +449,7 @@ struct PulseAssessmentReportView: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(followUpQuestion == question ? .accentColor : .secondary)
+                .animation(HealthTheme.settleSpring, value: followUpQuestion)
                 .accessibilityIdentifier("pulse-followup-" + question.rawValue)
             }
         }

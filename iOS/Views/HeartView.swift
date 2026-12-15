@@ -48,7 +48,7 @@ struct HeartView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("把脉中心").font(.headline)
                                         .foregroundStyle(HealthTheme.ink)
-                                    Text("完整流程 · 手表手机同测 · 中医风")
+                                    Text("极简把脉 · 详细结果与保养方案")
                                         .font(.caption).foregroundStyle(HealthTheme.muted)
                                 }
                                 Spacer(minLength: 4)
@@ -137,6 +137,7 @@ struct HeartView: View {
                 }.padding(18)
             }
             .background(HealthTheme.canvas.ignoresSafeArea())
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("心脏")
             .refreshable { await health.refresh() }
         }
@@ -480,6 +481,7 @@ struct MetricDetailView: View {
                                 }
                             }.frame(height: 225)
                                 .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) }
+                                .chartYAxisLabel(metric.unitText)
                                 .accessibilityHidden(true)
                             DisclosureGroup("逐日数值", isExpanded: $dailyListExpanded) {
                                 VStack(alignment: .leading, spacing: 10) {

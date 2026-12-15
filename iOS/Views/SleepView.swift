@@ -82,6 +82,7 @@ struct SleepView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
             }
+            .safeAreaPadding(.bottom, 28)
             .background(HealthTheme.canvas.ignoresSafeArea())
             .navigationTitle("睡眠健康")
             .task {
@@ -262,27 +263,84 @@ struct SleepView: View {
                     EmptyHealthState(title: "暂无 7 日睡眠记录", detail: "最近 7 天内未读取到睡眠分期。可在 Apple 健康中检查睡眠记录与共享权限。", symbol: "moon.zzz.fill")
                         .frame(minHeight: 160)
                 } else {
-                    Chart(health.sleepHistory) { day in
-                        BarMark(x: .value("日期", day.date),
-                                y: .value("睡眠分钟", day.asleepMinutes))
-                            .foregroundStyle(day.isAnomalous ? HealthTheme.v3Risk : (day.hasRecord ? HealthTheme.sleep : HealthTheme.muted.opacity(0.25)))
-                    }
-                    .frame(height: 180)
-                    .chartXAxis {
-                        AxisMarks(values: .automatic(desiredCount: 7)) {
-                            AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(Locale(identifier: "zh_CN")))
-                        }
-                    }
-                    .accessibilityLabel("近 7 日每日睡眠时长")
+                    sleepHistoryChart
+                    sleepHistoryAverageLine
                     ForEach(health.sleepHistory) { day in
-                        LabeledContent(ChineseDateTime.day(day.date),
-                                       value: sleepHistoryDayText(day))
+                        sleepHistoryRow(day)
+                        if day.date != health.sleepHistory.last?.date { Divider() }
                     }
                 }
                 Text("无记录的日子不代表当晚没睡，可能是未戴表、未授权或未记录；不跨缺失天数连线或补算。")
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
         }
+    }
+
+
+    @ViewBuilder private var sleepHistoryChart: some View {
+        Chart {
+            ForEach(health.sleepHistory) { day in
+                BarMark(x: .value("日期", day.date, unit: .day),
+                    y: .value("睡眠分钟", day.asleepMinutes),
+                    width: .fixed(24))
+                .cornerRadius(7)
+                .foregroundStyle(day.isAnomalous ? HealthTheme.v3Risk
+                    : (day.hasRecord ? HealthTheme.sleep : HealthTheme.muted.opacity(0.25)))
+            }
+            if hasSleepTarget {
+                RuleMark(y: .value("目标", sleepTargetMinutes))
+                    .foregroundStyle(HealthTheme.sleep.opacity(0.55))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    .annotation(position: .top, alignment: .leading) {
+                        Text("目标 \(hoursText(sleepTargetMinutes))")
+                            .font(.caption2).foregroundStyle(HealthTheme.muted)
+                    }
+            }
+        }
+        .frame(height: 190)
+        .chartYScale(domain: 0...600)
+        .chartYAxis {
+            AxisMarks(values: [240, 360, 480]) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let minutes = value.as(Double.self) {
+                        Text("\(Int(minutes / 60))小时").font(.caption2)
+                    }
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 7)) {
+                AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(Locale(identifier: "zh_CN")))
+            }
+        }
+        .accessibilityLabel("近 7 日每日睡眠时长")
+    }
+
+    @ViewBuilder private var sleepHistoryAverageLine: some View {
+        let recorded = health.sleepHistory.filter(\.hasRecord)
+        if !recorded.isEmpty {
+            let average = recorded.reduce(0) { $0 + $1.asleepMinutes } / recorded.count
+            HStack(spacing: 7) {
+                Circle().fill(HealthTheme.sleep).frame(width: 8, height: 8)
+                Text("有记录 \(recorded.count) 天 · 平均 \(average / 60)小时\(average % 60)分钟")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Spacer()
+            }
+        }
+    }
+
+    private func sleepHistoryRow(_ day: SleepHistoryDay) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(day.date.formatted(.dateTime.month().day().weekday(.abbreviated)
+                .locale(Locale(identifier: "zh_CN"))))
+                .font(.subheadline).foregroundStyle(HealthTheme.muted)
+            Spacer()
+            Text(sleepHistoryDayText(day))
+                .font(.body.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(day.hasRecord ? HealthTheme.ink : HealthTheme.muted)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var sleepRegularitySection: some View {

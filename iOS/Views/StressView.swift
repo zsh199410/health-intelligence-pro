@@ -387,7 +387,7 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                         Spacer()
                         Text(baselineText(summary: hrvSummary, unit: "毫秒"))
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .font(.system(.body, design: .rounded).weight(.semibold))
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     HStack {
@@ -396,7 +396,7 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                         Spacer()
                         Text(baselineText(summary: restingSummary, unit: "次/分"))
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .font(.system(.body, design: .rounded).weight(.semibold))
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     Text("基线取最近 30 天内、除当日外至少 7 个不同日期的日中位数。不足 7 天时不作基线对比，估算置信度降为中。")

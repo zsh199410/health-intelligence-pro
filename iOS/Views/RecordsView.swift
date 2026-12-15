@@ -12,6 +12,17 @@ struct RecordsView: View {
         HealthCatalog.all.filter { $0.group == group && (searchText.isEmpty || $0.name.localizedCaseInsensitiveContains(searchText) || $0.id.localizedCaseInsensitiveContains(searchText)) }
     }
 
+    /// One semantic hue per metric group, matching the page accents.
+    private func groupTint(_ group: MetricGroup) -> Color {
+        switch group {
+        case .heart: return HealthTheme.heart
+        case .breathing: return HealthTheme.sleep
+        case .body: return HealthTheme.teal
+        case .mobility: return HealthTheme.amber
+        case .environment: return HealthTheme.sky
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -38,7 +49,7 @@ struct RecordsView: View {
                                 HStack {
                                     Image(systemName: metric.symbol)
                                         .frame(width: 24)
-                                        .foregroundStyle(HealthTheme.jade)
+                                        .foregroundStyle(groupTint(group))
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(metric.name)
                                         Text(health.readings[metric.id]?.recordedAt.formatted(date: .abbreviated, time: .omitted)
@@ -56,7 +67,7 @@ struct RecordsView: View {
                 }
                 Section("个人健康日志") {
                     if journal.entries.isEmpty {
-                        Text("暂无笔记").foregroundStyle(HealthTheme.muted)
+                        Text("暂无笔记。点上方「添加症状、用药或健康笔记」记第一条。").foregroundStyle(HealthTheme.muted)
                     }
                     ForEach(journal.entries) { entry in
                         VStack(alignment: .leading, spacing: 4) {
@@ -72,6 +83,7 @@ struct RecordsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(HealthTheme.canvas.ignoresSafeArea())
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("健康数据库")
             .searchable(text: $searchText, prompt: "搜索心率、HRV、血糖等")
             .sheet(isPresented: $showingMeasurement) { ManualMeasurementView() }
