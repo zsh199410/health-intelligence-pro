@@ -50,10 +50,15 @@ public struct PulseArchive: Codable, Equatable, Sendable {
         public var signalFeatures: PulseSignalFeatures?
         public var session: PulseMeasurementSession?
         public var ecgClassification: String?
+        /// Watch latest heart rate seen when the report was opened.
+        /// Optional so archives written before this field still decode;
+        /// nil means no watch rate was recorded, never zero.
+        public var watchRate: Double?
         public init(id: UUID = UUID(), optical: PulseMeasurementSession.Optical,
                     waveform: WaveformSummary?, trace: Trace? = nil, signalFeatures: PulseSignalFeatures? = nil, session: PulseMeasurementSession? = nil, ecgClassification: String? = nil) {
             self.id = id; self.optical = optical; self.waveform = waveform; self.trace = trace; self.signalFeatures = signalFeatures; self.session = session
             self.ecgClassification = ecgClassification
+            self.watchRate = nil
         }
     }
     public let schemaVersion: Int
@@ -87,6 +92,8 @@ public struct PulseArchive: Codable, Equatable, Sendable {
                       session.isValidArchivedSummary else { return false }
             } else if entry.ecgClassification != nil { return false }
             if entry.ecgClassification != nil, entry.session?.ecg.status != .synchronized { return false }
+            if let watchRate = entry.watchRate,
+               !(watchRate.isFinite && (20...250).contains(watchRate)) { return false }
         }
         let groups = precisionSeries ?? []
         guard Set(groups.map(\.id)).count == groups.count else { return false }
@@ -136,6 +143,19 @@ public struct PulseArchive: Codable, Equatable, Sendable {
         }
         self = updated
         return next
+    }
+
+    /// Record the watch latest heart rate for an existing capture once.
+    /// First value wins so reopening an old report cannot rewrite the
+    /// comparison with a much later watch reading.
+    @discardableResult public mutating func attachWatchRate(
+        _ optical: PulseMeasurementSession.Optical, watchRate: Double
+    ) -> Bool {
+        guard watchRate.isFinite, (20...250).contains(watchRate),
+              let index = entries.firstIndex(where: { $0.optical == optical }),
+              entries[index].watchRate == nil else { return false }
+        entries[index].watchRate = watchRate
+        return true
     }
 
     @discardableResult public mutating func upsertCapture(_ optical: PulseMeasurementSession.Optical, waveform: WaveformSummary?, trace: Trace? = nil, signalFeatures: PulseSignalFeatures? = nil) -> Bool {

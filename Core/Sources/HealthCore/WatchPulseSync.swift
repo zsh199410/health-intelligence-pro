@@ -47,16 +47,40 @@ public enum HypertensionBaseline {
         return calendar.date(from: DateComponents(year: 2026, month: 11, day: 16)) ?? Date()
     }()
 
+    public enum Phase: Equatable, Sendable {
+        case accumulating
+        case complete
+        case established
+    }
+
     public struct Status: Equatable, Sendable {
         public let elapsedDays: Int
         public let remainingDays: Int
+        /// Uncapped days since enablement, for phase wording only.
+        public let totalElapsedDays: Int
         public var isBaselineComplete: Bool { remainingDays == 0 }
-        public var text: String {
-            if isBaselineComplete {
-                return "高血压通知基线约已积累满 30 天（估算），此后可能出现系统通知；无通知不等于血压正常。"
-            }
-            return "高血压通知基线积累中（估算第 \(elapsedDays) 天 / 约 30 天），约还需 \(remainingDays) 天佩戴积累后才可能出通知。"
+        public var phase: Phase {
+            if remainingDays > 0 { return .accumulating }
+            return totalElapsedDays >= requiredDays + 30 ? .established : .complete
         }
+        public var headline: String {
+            switch phase {
+            case .accumulating: return "攒基线中（估算第 \(elapsedDays) 天 / 约 30 天）"
+            case .complete: return "已满约 30 天，手表可能开始出高血压通知"
+            case .established: return "基线期已过，高血压通知由手表系统决定"
+            }
+        }
+        public var detailText: String {
+            switch phase {
+            case .accumulating:
+                return "约还需 \(remainingDays) 天佩戴积累后才可能出通知；这段时间没有通知是正常的，不代表血压情况。"
+            case .complete:
+                return "此后手表可能出现系统高血压通知；有没有通知、无通知都不等于血压正常或异常，本 App 不做检测。"
+            case .established:
+                return "是否通知、何时通知都以手表系统为准；无通知不等于血压正常，本 App 不冒充检测，也不读通知结果。"
+            }
+        }
+        public var text: String { headline + "。" + detailText }
     }
 
     public static func status(now: Date = Date(), enabled: Date = enabledDate,
@@ -65,6 +89,7 @@ public enum HypertensionBaseline {
         let today = calendar.startOfDay(for: now)
         let elapsed = max(0, calendar.dateComponents([.day], from: start, to: today).day ?? 0)
         return Status(elapsedDays: min(elapsed, requiredDays),
-                      remainingDays: max(0, requiredDays - elapsed))
+                      remainingDays: max(0, requiredDays - elapsed),
+                      totalElapsedDays: elapsed)
     }
 }

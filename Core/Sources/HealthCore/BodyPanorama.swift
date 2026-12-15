@@ -116,6 +116,35 @@ public enum BodyPanorama {
         return line
     }
 
+    /// 近 N 次把脉与手表最近心率差值的历史统计。samples 按时间
+    /// 升序传入（把脉脉率, 当时手表最近心率）；不足 2 次不生成，
+    /// 单次差值已由 watchComparisonLine 展示。只展示不诊断，
+    /// 两者不同时间测量，平均差不代表哪边更准。
+    public static func watchDifferenceHistoryLine(
+        samples: [(pulseRate: Double, watchRate: Double)], limit: Int = 10
+    ) -> String? {
+        let valid = samples.filter {
+            $0.pulseRate.isFinite && $0.pulseRate > 0
+                && $0.watchRate.isFinite && $0.watchRate > 0
+        }
+        let recent = Array(valid.suffix(max(2, limit)))
+        guard recent.count >= 2 else { return nil }
+        let diffs = recent.map { $0.pulseRate - $0.watchRate }
+        let mean = diffs.reduce(0, +) / Double(diffs.count)
+        let meanAbs = diffs.map { abs($0) }.reduce(0, +) / Double(diffs.count)
+        let meanText: String
+        if abs(mean) < 0.5 {
+            meanText = "平均基本一致"
+        } else if mean > 0 {
+            meanText = "把脉平均比手表高 " + format(mean, decimals: 0) + " 次/分"
+        } else {
+            meanText = "把脉平均比手表低 " + format(-mean, decimals: 0) + " 次/分"
+        }
+        return "近 " + String(recent.count) + " 次与手表对照：" + meanText
+            + "，平均相差 " + format(meanAbs, decimals: 0)
+            + " 次/分（不同时间测量，只作参考，不判断哪边更准）"
+    }
+
     /// 近 7 天把脉常见倾向与本次变化一句话。
     /// history 为近 7 天（含本次以前）每次把脉的主倾向名与时间。
     public static func sevenDayTendencyLine(history: [(date: Date, primary: String)],
