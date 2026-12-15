@@ -325,7 +325,11 @@ struct PPGCaptureView: View {
                     }
             }
         }
-        .onDisappear { capture.stop() }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            capture.stop()
+        }
         .onChange(of: phase) { _, next in
             // The camera-permission sheet can itself make the scene inactive.
             // Do not cancel that prompt, but stop actual acquisition on interruption.
