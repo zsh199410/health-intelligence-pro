@@ -56,6 +56,15 @@ enum PulseLocalArchive {
         guard let committed else { throw ArchiveError.invalidCapture }
         return committed
     }
+    /// First watch rate wins (see PulseArchive.attachWatchRate); a
+    /// no-op attach must not rewrite the archive file.
+    static func attachWatchRate(_ optical: PulseMeasurementSession.Optical, watchRate: Double) throws {
+        var archive = try load()
+        guard archive.attachWatchRate(optical, watchRate: watchRate) else { return }
+        guard archive.isValid else { throw ArchiveError.invalidArchive }
+        let data = try JSONEncoder().encode(archive)
+        try data.write(to: fileURL(), options: [.atomic, .completeFileProtection])
+    }
     static func session(_ session: PulseMeasurementSession, ecgClassification: String?) throws {
         try edit { guard $0.attachSession(session, ecgClassification: ecgClassification) else { throw ArchiveError.incompleteSession } }
     }

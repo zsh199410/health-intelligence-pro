@@ -52,7 +52,12 @@ final class HealthViewModel: ObservableObject {
     @Published private(set) var ecgs: [ECGSummary] = []
     @Published private(set) var heartEvents: [HeartEvent] = []
     @Published private(set) var isLoading = false
-    @Published private(set) var hasRequestedAccess = false
+    @Published private(set) var hasRequestedAccess: Bool =
+        UserDefaults.standard.bool(forKey: "healthAccessRequested")
+    /// 授权四态（未决定/已授权有数据/已请求无数据/读取失败），
+    /// 每次 connect/refresh 后按 Core 分类器更新，页面据此分开显示。
+    @Published private(set) var accessState: HealthAccessState =
+        UserDefaults.standard.bool(forKey: "healthAccessRequested") ? .requestedNoData : .notDetermined
     @Published var message: String?
     @Published var lastRefreshedAt: Date?
 
@@ -88,6 +93,7 @@ final class HealthViewModel: ObservableObject {
         do {
             try await repository.requestAccess()
             hasRequestedAccess = true
+            UserDefaults.standard.set(true, forKey: "healthAccessRequested")
             await refresh()
             return true
         } catch {
@@ -164,7 +170,26 @@ final class HealthViewModel: ObservableObject {
             ecgReadFailed = true
         }
         heartEvents = (try? await repository.heartEvents()) ?? []
-        lastRefreshedAt = .now
+        // F3：全部查询抛错时不推进刷新时间，旧数据继续标过期，
+        // 不假装刚刷新成功。
+        if DayRolloverPolicy.shouldAdvanceRefreshStamp(
+            failedCount: failures.count, totalCount: ordered.count,
+            sleepReadFailed: sleepReadFailed, ecgReadFailed: ecgReadFailed) {
+            lastRefreshedAt = .now
+        }
+        accessState = HealthAccessState.classify(
+            isAvailable: repository.isAvailable,
+            hasRequestedAccess: hasRequestedAccess,
+            hasAnyData: !readings.isEmpty || sleep != nil || !ecgs.isEmpty,
+            failedCount: failures.count, totalCount: ordered.count,
+            sleepReadFailed: sleepReadFailed)
+    }
+
+    /// F1：跨午夜回到前台时重读，避免「今日」停在昨天。
+    /// 同日重复调用不刷新，避免每次回前台都全量查询。
+    func refreshIfDayChanged() async {
+        guard DayRolloverPolicy.needsRefresh(lastRefreshedAt: lastRefreshedAt, now: Date()) else { return }
+        await refresh()
     }
 
     func ecgWaveform(for id: UUID) async throws -> ECGWaveform? {
