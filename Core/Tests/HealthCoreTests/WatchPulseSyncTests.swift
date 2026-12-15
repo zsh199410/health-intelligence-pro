@@ -28,5 +28,18 @@ final class WatchPulseSyncTests: XCTestCase {
         let done = HypertensionBaseline.status(now: day40, enabled: enabled, calendar: calendar)
         XCTAssertTrue(done.isBaselineComplete)
         XCTAssertEqual(done.elapsedDays, 30)
+        XCTAssertEqual(done.totalElapsedDays, 40)
+        XCTAssertEqual(done.phase, .complete)
+        XCTAssertTrue(done.headline.contains("已满约 30 天"))
+        XCTAssertTrue(done.detailText.contains("不等于血压正常"))
+        XCTAssertEqual(status.phase, .accumulating)
+        XCTAssertTrue(status.headline.contains("攒基线中"))
+        let day90 = calendar.date(byAdding: .day, value: 90, to: enabled)!
+        let established = HypertensionBaseline.status(now: day90, enabled: enabled, calendar: calendar)
+        XCTAssertEqual(established.phase, .established)
+        XCTAssertTrue(established.detailText.contains("以手表系统为准"))
+        // 2026-12-16 is 30 days after the 2026-11-16 enablement.
+        let dec16 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16))!
+        XCTAssertTrue(HypertensionBaseline.status(now: dec16, enabled: enabled, calendar: calendar).isBaselineComplete)
     }
 }
