@@ -21,6 +21,9 @@ final class HealthViewModel: ObservableObject {
     /// after a newer request started is discarded, so switching the range
     /// cannot paint the old window's points as the new one.
     private var trendLoadGuard = TrendLoadGuard()
+    /// In-flight trend requests keyed "metricID|days" for dedupe.
+    private var trendInFlight: Set<String> = []
+    private var sleepHistoryInFlightDays: Set<Int> = []
     @Published private(set) var sleep: SleepSummary?
     @Published private(set) var sleepSegments: [SleepInterval] = []
     /// Daily sleep totals for the past 7 calendar days, grouped by wake date.
@@ -171,7 +174,22 @@ final class HealthViewModel: ObservableObject {
     /// Build 30: a newer request supersedes an older one. The older
     /// response is discarded when it arrives, and it leaves the loading
     /// flag to the request that is still in flight.
+    /// Screenshot UI tests run without HealthKit authorization; trend
+    /// and sleep-history queries there only produce errors and empty
+    /// states, and a failure used to raise the global alert over the
+    /// welcome sheet. Skip those queries under the screenshot hook —
+    /// pages keep their honest empty states.
+    private var isScreenshotTestLaunch: Bool {
+        ProcessInfo.processInfo.arguments.contains("-resetOnboardingForScreenshots")
+    }
+
     func loadTrend(for metric: HealthMetric, days: Int = 30) async {
+        if isScreenshotTestLaunch { return }
+        // Dedupe: several pages request the same trend on appear.
+        let flightKey = metric.id + "|" + String(days)
+        if trendInFlight.contains(flightKey) { return }
+        trendInFlight.insert(flightKey)
+        defer { trendInFlight.remove(flightKey) }
         let generation = trendLoadGuard.begin(id: metric.id)
         trendLoadingMetricIDs.insert(metric.id)
         do {
@@ -187,11 +205,20 @@ final class HealthViewModel: ObservableObject {
             // Keep the previously loaded points and their window: the view
             // marks them as stale instead of presenting them as the new window.
             trendFailedMetricIDs.insert(metric.id)
-            message = "读取趋势失败：\(error.localizedDescription)"
+            // No global alert for a trend failure: the page already
+            // marks the kept points stale via trendFailedMetricIDs,
+            // and a launch-time alert suppresses the welcome sheet
+            // (alert + sheet on one view present only one).
         }
     }
 
     func loadSleepHistory(days: Int = 7) async {
+        if isScreenshotTestLaunch { return }
+        // Today (30d) and Sleep (7d) both request on appear; dedupe
+        // identical in-flight windows instead of querying twice.
+        if sleepHistoryInFlightDays.contains(days) { return }
+        sleepHistoryInFlightDays.insert(days)
+        defer { sleepHistoryInFlightDays.remove(days) }
         let calendar = Calendar.current
         let now = Date()
         let from = calendar.date(byAdding: .day, value: -(days + 1), to: calendar.startOfDay(for: now))!

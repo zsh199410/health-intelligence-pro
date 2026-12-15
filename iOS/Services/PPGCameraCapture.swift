@@ -20,7 +20,6 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         measurementDuration = precision ? PulsePrecisionSeries.targetDuration : Self.duration
         super.init()
     }
-    private static let torchLevels: [Float] = [0.05, 0.1, 0.2, 0.35, 0.5]
 
     enum Stage: Equatable {
         case idle, requestingPermission, preparing, acquiring, completed, stopped, failed
@@ -57,6 +56,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
     private var measureStartedAt: TimeInterval?
     private var coveredSince: TimeInterval?
     private var torchLevel: Float = 0.1
+    private var configureRetried = false
     private let queue = DispatchQueue(label: "health.ppg.capture")
     private var captureID: UUID?
     private var session: AVCaptureSession?
@@ -77,6 +77,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             self.coveredSince = nil
             self.lastCovered = nil
             self.torchLevel = 0.1
+            self.configureRetried = false
             self.publish(Snapshot(stage: .requestingPermission, message: "等待相机权限"))
             AVCaptureDevice.requestAccess(for: .video) { allowed in
                 self.queue.async {
@@ -108,7 +109,19 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               camera.hasTorch, camera.isTorchAvailable,
               let input = try? AVCaptureDeviceInput(device: camera) else {
-            finish("当前设备无法使用后置相机或补光灯。")
+            // Another app may briefly hold the camera/torch; retry once
+            // before giving up (owner saw this once on 2026-12-15).
+            if !configureRetried {
+                configureRetried = true
+                publish(Snapshot(stage: .preparing,
+                                 message: "相机暂时不可用，正在重试一次…"))
+                queue.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                    guard let self, self.captureID == id else { return }
+                    self.configure(id: id)
+                }
+            } else {
+                finish("后置相机或补光灯暂时不可用：请关闭其他正在使用相机的 App，稍等几秒再测。")
+            }
             return
         }
 
@@ -148,19 +161,18 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
     }
 
     private func adaptTorch(id: UUID) {
-        guard captureID == id, let camera, !frames.isEmpty else { return }
+        guard captureID == id, let camera else { return }
         let recent = Array(frames.suffix(15))
-        let meanRed = recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
-        let meanClipped = recent.reduce(0) { $0 + $1.clippedFraction } / Double(recent.count)
-        guard let index = Self.torchLevels.firstIndex(of: torchLevel) else { return }
-        var next = index
-        if meanClipped > 0.1 || meanRed > 0.78 {
-            next = max(0, index - 1)
-        } else if meanRed < 0.45 {
-            next = min(Self.torchLevels.count - 1, index + 1)
-        }
-        guard next != index else { return }
-        let level = Self.torchLevels[next]
+        let meanRed = recent.isEmpty ? 0
+            : recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
+        let meanClipped = recent.isEmpty ? 0
+            : recent.reduce(0) { $0 + $1.clippedFraction } / Double(recent.count)
+        // Acquisition floors the torch at 0.50 (saturation protection
+        // aside); see PPGTorchPolicy for the device evidence.
+        let level = PPGTorchPolicy.nextLevel(
+            current: torchLevel, meanRed: meanRed,
+            meanClipped: meanClipped, acquiring: measureStartedAt != nil)
+        guard level != torchLevel else { return }
         do {
             try camera.lockForConfiguration()
             defer { camera.unlockForConfiguration() }
@@ -233,6 +245,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                 if let since = coveredSince, now - since >= 1.0 {
                     measureStartedAt = now
                     frames.removeAll()
+                    adaptTorch(id: id)
                     DispatchQueue.main.async {
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
                     }
