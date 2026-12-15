@@ -36,8 +36,8 @@ enum HealthTheme {
 
     // MARK: Semantic page accents (one hue per domain, text uses v3*Text)
     static let heart = coral
-    static let recovery = color(HealthDesignTokens.v3Recovery)
-    static let stress = color(HealthDesignTokens.v3Stress)
+    static let recovery = Color(red: HealthDesignTokens.v3Recovery.base.red, green: HealthDesignTokens.v3Recovery.base.green, blue: HealthDesignTokens.v3Recovery.base.blue)
+    static let stress = Color(red: HealthDesignTokens.v3Stress.base.red, green: HealthDesignTokens.v3Stress.base.green, blue: HealthDesignTokens.v3Stress.base.blue)
 
     // MARK: Layout tokens (card 20 / margin 20 / 8pt grid)
     static let cardRadius: CGFloat = 20
