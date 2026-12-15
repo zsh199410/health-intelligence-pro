@@ -212,6 +212,9 @@ public enum PPGCaptureQuality {
         let centered = values.indices.map {
             values[$0] - mean - slope * (Double($0) - meanIndex)
         }
+        // Pure drift detrends to numerical noise; that is not periodicity.
+        let residualVariance = centered.reduce(0.0) { $0 + $1 * $1 } / count
+        guard residualVariance > 1e-12 else { return 0 }
         let minLag = max(1, Int((0.4 * fps).rounded()))
         let maxLag = min(values.count / 2, Int((1.4 * fps).rounded()))
         guard maxLag > minLag else { return 0 }
