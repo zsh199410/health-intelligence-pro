@@ -204,3 +204,154 @@ public enum PulseInterpretation {
         return Result(paragraphs: paragraphs, factLines: facts, missingItems: missing)
     }
 }
+
+// MARK: - Build 64 追问
+
+extension PulseInterpretation {
+    /// 三个固定追问。回答仍是事实层：只引用输入字段，
+    /// 端侧模型改写只能用返回的 factLines。
+    public enum Question: String, CaseIterable, Equatable, Sendable {
+        case whyTendency = "为什么是这个倾向"
+        case changeSinceLast = "和上次比变了什么"
+        case whatToWatch = "我该注意什么"
+    }
+
+    /// 上一次把脉档案的最小摘要（由调用方从本地档案取）。
+    public struct Previous: Equatable, Sendable {
+        public var rate: Double?
+        public var tendencyPrimary: String?
+        public var dateText: String?
+        public init(rate: Double? = nil, tendencyPrimary: String? = nil,
+                    dateText: String? = nil) {
+            self.rate = rate
+            self.tendencyPrimary = tendencyPrimary
+            self.dateText = dateText
+        }
+    }
+
+    public static func followUp(_ question: Question, inputs: Inputs,
+                                previous: Previous? = nil,
+                                carePriorities: [String] = [],
+                                redFlags: [String] = []) -> Result {
+        switch question {
+        case .whyTendency:
+            return whyTendency(inputs)
+        case .changeSinceLast:
+            return changeSinceLast(inputs, previous: previous)
+        case .whatToWatch:
+            return whatToWatch(carePriorities: carePriorities, redFlags: redFlags)
+        }
+    }
+
+    private static func whyTendency(_ inputs: Inputs) -> Result {
+        guard let primary = inputs.tendencyPrimary, !primary.isEmpty else {
+            return Result(
+                paragraphs: ["本次还没有体质倾向推测：需要先有一次有效把脉。遮光、两指盖严测成功后，这里会逐条列出推测依据。"],
+                factLines: [],
+                missingItems: ["体质倾向"])
+        }
+        var paragraphs: [String] = []
+        var facts: [String] = ["体质倾向推测 " + primary]
+        var head = "推测为" + primary + "倾向"
+        if let score = valid(inputs.tendencyScore) {
+            head += "（" + fmt(score) + " 分）"
+            facts.append("主倾向分数 " + fmt(score) + " 分")
+        }
+        if let secondary = inputs.tendencySecondary, !secondary.isEmpty {
+            head += "，次倾向" + secondary
+            facts.append("次倾向 " + secondary)
+        }
+        paragraphs.append(head + "。")
+        if inputs.tendencyReasons.isEmpty {
+            paragraphs.append("本次没有记录到逐条依据，只保留了倾向结论；下次把脉成功后依据会逐条列在这里。")
+        } else {
+            paragraphs.append("依据逐条如下，每条都来自本次或近期实测：")
+            for reason in inputs.tendencyReasons {
+                paragraphs.append("· " + reason)
+                facts.append("倾向依据：" + reason)
+            }
+        }
+        if let confidence = inputs.tendencyConfidence, !confidence.isEmpty {
+            paragraphs.append(confidence)
+            facts.append("倾向可信度说明：" + confidence)
+        }
+        paragraphs.append("这是实测启发式推测，不是国标问卷判定，也不是疾病诊断；答一次问卷校准、多测几次取常见倾向会更可靠。")
+        return Result(paragraphs: paragraphs, factLines: facts, missingItems: [])
+    }
+
+    private static func changeSinceLast(_ inputs: Inputs, previous: Previous?) -> Result {
+        var facts: [String] = []
+        if let rate = valid(inputs.rate) {
+            facts.append("本次光学脉率 " + fmt(rate) + " 次/分")
+        }
+        if let primary = inputs.tendencyPrimary, !primary.isEmpty {
+            facts.append("本次体质倾向推测 " + primary)
+        }
+        guard let previous else {
+            return Result(
+                paragraphs: ["这是第一次记录，还没有上次把脉可以对比。从下一次开始，这里会给出脉率差值和倾向有没有变。"],
+                factLines: facts,
+                missingItems: ["上次把脉记录"])
+        }
+        var paragraphs: [String] = []
+        var missing: [String] = []
+        let when = previous.dateText.map { "上次（" + $0 + "）" } ?? "上次"
+        if let current = valid(inputs.rate), let last = valid(previous.rate) {
+            let diff = current - last
+            let direction = diff > 0 ? "快了" : (diff < 0 ? "慢了" : "一样")
+            let amount = diff == 0 ? "" : " " + fmt(abs(diff)) + " 次/分"
+            paragraphs.append("脉率：本次 " + fmt(current) + " 次/分，" + when + " "
+                + fmt(last) + " 次/分，" + direction + amount + "。")
+            facts.append(when + "脉率 " + fmt(last) + " 次/分")
+            facts.append("脉率差值 " + fmt(diff) + " 次/分")
+        } else {
+            missing.append("可比脉率")
+            paragraphs.append("脉率暂时比不了：本次或上次缺有效脉率，缺失不等于没有变化。")
+        }
+        if let current = inputs.tendencyPrimary, !current.isEmpty,
+           let last = previous.tendencyPrimary, !last.isEmpty {
+            if current == last {
+                paragraphs.append("体质倾向：两次都是" + current + "倾向，没有变。")
+            } else {
+                paragraphs.append("体质倾向：" + when + "是" + last + "倾向，本次是"
+                    + current + "倾向。单次变化可能来自睡眠、活动与测量环境，连续多次同向才更可信。")
+            }
+            facts.append(when + "体质倾向推测 " + last)
+        } else {
+            missing.append("可比体质倾向")
+            paragraphs.append("体质倾向暂时比不了：本次或上次缺倾向推测。")
+        }
+        paragraphs.append("对比只用两次实测，不判断好转或恶化；持续不适请就医评估。")
+        return Result(paragraphs: paragraphs, factLines: facts, missingItems: missing)
+    }
+
+    private static func whatToWatch(carePriorities: [String],
+                                    redFlags: [String]) -> Result {
+        var paragraphs: [String] = []
+        var facts: [String] = []
+        var missing: [String] = []
+        let priorities = carePriorities.filter { !$0.isEmpty }
+        if priorities.isEmpty {
+            missing.append("保养优先项")
+            paragraphs.append("保养优先项暂时没有生成：先完成一次有效把脉，结果页会按倾向给出作息、饮食、运动、情绪建议。")
+        } else {
+            paragraphs.append("先注意这几件（来自本次保养方案）：")
+            for item in priorities {
+                paragraphs.append("· " + item)
+                facts.append("保养优先项：" + item)
+            }
+        }
+        let flags = redFlags.filter { !$0.isEmpty }
+        if flags.isEmpty {
+            missing.append("就医提醒")
+        } else {
+            paragraphs.append("出现下面情况不要等复测，及时就医：")
+            for flag in flags {
+                paragraphs.append("· " + flag)
+                facts.append("就医提醒：" + flag)
+            }
+        }
+        paragraphs.append("以上是养生参考，不是诊断或治疗，不含用药建议。")
+        return Result(paragraphs: paragraphs, factLines: facts, missingItems: missing)
+    }
+}
