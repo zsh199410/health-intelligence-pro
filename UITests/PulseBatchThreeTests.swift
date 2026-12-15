@@ -6,9 +6,16 @@ final class PulseBatchThreeTests: XCTestCase {
     private let app = XCUIApplication()
     private func tap(_ id: String, down: Bool = false) {
         let target = app.buttons[id]
-        for _ in 0..<10 {
+        // Scroll toward the element based on its actual position; blind
+        // repeated swipes can overshoot a small button past the viewport
+        // (Build 67 added cards above these entries) and never recover.
+        for _ in 0..<12 {
             if target.exists && target.isHittable { break }
-            if down { app.swipeDown() } else { app.swipeUp() }
+            if target.exists {
+                let midY = target.frame.midY
+                let windowMidY = app.windows.firstMatch.frame.midY
+                if midY > windowMidY { app.swipeUp() } else { app.swipeDown() }
+            } else if down { app.swipeDown() } else { app.swipeUp() }
         }
         XCTAssertTrue(target.waitForExistence(timeout: 10), id)
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: target)
