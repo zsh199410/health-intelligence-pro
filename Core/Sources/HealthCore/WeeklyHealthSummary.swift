@@ -84,7 +84,7 @@ public enum WeeklyHealthSummary {
         if sleep.isEmpty {
             missing.append("主睡眠")
             items.append(Item(title: "主睡眠",
-                              detail: "近7天暂无主睡眠记录，完成睡眠记录后再汇总。"))
+                              detail: "近7天暂无主睡眠记录，戴表睡觉后这里会给出时长与规律性。"))
         } else {
             let hours = sleep.map(\.value)
             let mean = hours.reduce(0, +) / Double(hours.count)
