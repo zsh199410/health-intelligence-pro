@@ -35,6 +35,10 @@ struct PulseAssessmentReportView: View {
     @State private var aiText: String?
     @State private var aiBusy = false
     @State private var aiNote: String?
+    @State private var followUpQuestion: PulseInterpretation.Question?
+    @State private var followUpText: String?
+    @State private var followUpBusy = false
+    @State private var followUpNote: String?
     @State private var store = HKHealthStore()
     @State private var resultAppeared = false
 
@@ -261,6 +265,7 @@ struct PulseAssessmentReportView: View {
                     .accessibilityIdentifier("pulse-ai-interpretation")
                     Text("解读在本机生成，只解释实测结构化数据，不编造数值、不作诊断；模型不可用时只显示上方规则解读。")
                         .font(.footnote).foregroundStyle(.secondary)
+                    followUpSection
                 }
                 PulsePanel("身体状态摘要 · 本机规则", symbol: "heart.text.square") {
                     ForEach(summary,id:\.self) { Text($0).font(.subheadline) }
@@ -432,6 +437,97 @@ struct PulseAssessmentReportView: View {
                 }
     }
 
+    @ViewBuilder private var followUpSection: some View {
+        Divider()
+        Text("追问").font(.headline)
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(PulseInterpretation.Question.allCases, id: \.rawValue) { question in
+                Button(question.rawValue) {
+                    followUpQuestion = question
+                    followUpText = nil
+                    followUpNote = nil
+                }
+                .buttonStyle(.bordered)
+                .tint(followUpQuestion == question ? .accentColor : .secondary)
+                .accessibilityIdentifier("pulse-followup-" + question.rawValue)
+            }
+        }
+        if let question = followUpQuestion {
+            followUpAnswer(question)
+        }
+    }
+
+    @ViewBuilder private func followUpAnswer(
+        _ question: PulseInterpretation.Question) -> some View {
+        let answer = followUpResult(question)
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(answer.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                Text(paragraph).font(.subheadline)
+            }
+            if !answer.missingItems.isEmpty {
+                Text("缺失未纳入：" + answer.missingItems.joined(separator: "、") + "。缺失不等于正常。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let followUpText {
+                Divider()
+                Text("端侧模型改写（只用上方实测事实）").font(.caption).foregroundStyle(.secondary)
+                Text(followUpText).font(.subheadline).textSelection(.enabled)
+            }
+            if let followUpNote {
+                Text(followUpNote).font(.caption).foregroundStyle(.secondary)
+            }
+            Button {
+                Task { await generateFollowUpAI(question) }
+            } label: {
+                Label(followUpBusy ? "端侧模型解读中…" : "用端侧 AI 改写这条追问",
+                      systemImage: "sparkles")
+            }
+            .disabled(followUpBusy || loading)
+            .accessibilityIdentifier("pulse-followup-ai")
+        }
+        .accessibilityIdentifier("pulse-followup-answer")
+    }
+
+    private func followUpResult(
+        _ question: PulseInterpretation.Question) -> PulseInterpretation.Result {
+        let priorities = carePlan.careSections.compactMap { section in
+            section.items.first.map { section.title + "：" + $0 }
+        }
+        return PulseInterpretation.followUp(
+            question, inputs: interpretationInputs,
+            previous: previousPulse,
+            carePriorities: priorities,
+            redFlags: carePlan.redFlagItems)
+    }
+
+    /// 上一次把脉档案（早于本次开始的最近一条），倾向用档案脉率/节律现算，
+    /// 口径与近7天行一致，不含手表校准。
+    private var previousPulse: PulseInterpretation.Previous? {
+        let start = input.rounds.map(\.start).min() ?? input.date
+        guard let entry = archiveHistory
+            .filter({ $0.optical.end < start })
+            .max(by: { $0.optical.end < $1.optical.end }) else { return nil }
+        let primary = PulseConstitutionTendency.evaluate(.init(
+            rate: entry.optical.rate,
+            intervalCV: entry.optical.coefficientOfVariation))?.primary.name
+        return .init(rate: entry.optical.rate, tendencyPrimary: primary,
+                     dateText: entry.optical.end.formatted(
+                        .dateTime.month().day().locale(Locale(identifier: "zh_CN"))))
+    }
+
+    @MainActor private func generateFollowUpAI(
+        _ question: PulseInterpretation.Question) async {
+        guard !followUpBusy else { return }
+        followUpBusy = true
+        followUpNote = nil
+        defer { followUpBusy = false }
+        let answer = followUpResult(question)
+        let outcome = await foundationRewrite(facts: answer.factLines,
+                                              missing: answer.missingItems)
+        followUpText = outcome.text
+        followUpNote = outcome.note
+    }
+
     private var carePlan: PulseCarePlan.Result {
         let cv = input.rounds.isEmpty ? nil
             : input.rounds.map(\.coefficientOfVariation).sorted()[input.rounds.count / 2]
@@ -579,11 +675,11 @@ struct PulseAssessmentReportView: View {
             adjacentSimilarity: shape?.adjacentSimilarity,
             questionnairePrimary: questionnairePrimary))
     }
-    private var interpretation: PulseInterpretation.Result {
+    private var interpretationInputs: PulseInterpretation.Inputs {
         let shape = tendencyShape
         let cv = input.rounds.isEmpty ? nil
             : input.rounds.map(\.coefficientOfVariation).sorted()[input.rounds.count / 2]
-        return PulseInterpretation.generate(.init(
+        return .init(
             rate: input.rate, intervalCV: cv,
             relativeAmplitude: shape?.median(\.relativeAmplitude),
             riseSeconds: shape?.median(\.riseSeconds),
@@ -600,46 +696,57 @@ struct PulseAssessmentReportView: View {
             oxygenSaturation: numericRow("血氧"),
             sleepHours: numericRow("最近睡眠会话").map { $0 / 60 },
             baselineDifference: baseline?.difference,
-            baselineDays: baseline?.days))
+            baselineDays: baseline?.days)
+    }
+    private var interpretation: PulseInterpretation.Result {
+        PulseInterpretation.generate(interpretationInputs)
     }
     @MainActor private func generateAIInterpretation() async {
         guard !aiBusy else { return }
         aiBusy = true
         aiNote = nil
         defer { aiBusy = false }
+        let outcome = await foundationRewrite(facts: interpretation.factLines,
+                                              missing: interpretation.missingItems)
+        if let text = outcome.text { aiText = text }
+        aiNote = outcome.note
+    }
+
+    /// 端侧改写唯一通道：只用事实行，禁新增数值/诊断。
+    /// 不可用/失败时返回 note，调用方只显示规则版并明示。
+    @MainActor private func foundationRewrite(
+        facts: [String], missing: [String]) async -> (text: String?, note: String?) {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            await runFoundationModel()
-        } else {
-            aiNote = "当前系统不支持端侧模型，已只显示规则解读。"
+            return await runFoundationModel(facts: facts, missing: missing)
         }
+        return (nil, "当前系统不支持端侧模型，已只显示规则解读。")
         #else
-        aiNote = "当前构建不支持端侧模型，已只显示规则解读。"
+        return (nil, "当前构建不支持端侧模型，已只显示规则解读。")
         #endif
     }
     #if canImport(FoundationModels)
     @available(iOS 26.0, *)
-    @MainActor private func runFoundationModel() async {
+    @MainActor private func runFoundationModel(
+        facts: [String], missing: [String]) async -> (text: String?, note: String?) {
         let model = SystemLanguageModel.default
         guard model.availability == .available else {
-            aiNote = "端侧模型当前不可用（未下载或设备不支持），已只显示规则解读。"
-            return
+            return (nil, "端侧模型当前不可用（未下载或设备不支持），已只显示规则解读。")
         }
-        let facts = interpretation.factLines.joined(separator: "\n")
-        let missing = interpretation.missingItems.joined(separator: "、")
         let instructions = "你是健康报告解读助手。只能使用用户给出的实测事实改写成通顺的中文段落；禁止新增任何数值、禁止疾病诊断、禁止中医辨证结论、禁止推测缺失数据。缺失项只能说明未纳入。保留不确定性，不使用正常或异常断言。"
-        let prompt = "实测事实（每行一条）：\n" + facts + "\n缺失未纳入：" + missing + "\n请改写成两到三段自然中文解读。"
+        let prompt = "实测事实（每行一条）：\n" + facts.joined(separator: "\n")
+            + "\n缺失未纳入：" + missing.joined(separator: "、")
+            + "\n请改写成两到三段自然中文解读。"
         do {
             let session = LanguageModelSession(instructions: instructions)
             let response = try await session.respond(to: prompt)
             let content = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
             if content.isEmpty {
-                aiNote = "端侧模型未返回内容，已只显示规则解读。"
-            } else {
-                aiText = content
+                return (nil, "端侧模型未返回内容，已只显示规则解读。")
             }
+            return (content, nil)
         } catch {
-            aiNote = "端侧模型解读失败，已只显示规则解读。"
+            return (nil, "端侧模型解读失败，已只显示规则解读。")
         }
     }
     #endif

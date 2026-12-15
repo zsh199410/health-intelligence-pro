@@ -11,6 +11,7 @@ struct TodayView: View {
     @State private var showStressPageForScreenshots = false
     @State private var showEnergyPageForScreenshots = false
     @State private var showTrainingLoadPageForScreenshots = false
+    @State private var pulseSessions: [WeeklyHealthSummary.PulseSession] = []
     @State private var trainingLoadPageHookUsed = false
     @State private var energyPageHookUsed = false
     @State private var stressPageHookUsed = false
@@ -80,7 +81,7 @@ struct TodayView: View {
                     await health.refresh()
                 }
                 for id in ["restingHeartRate", "hrv", "oxygenSaturation",
-                           "respiratoryRate", "sleepingWristTemperature"] {
+                           "respiratoryRate", "sleepingWristTemperature", "stepCount"] {
                     if let metric = HealthCatalog.byID[id], health.trends[id] == nil {
                         await health.loadTrend(for: metric, days: 30)
                     }
@@ -88,6 +89,7 @@ struct TodayView: View {
                 if health.sleepHistory.count < 30 {
                     await health.loadSleepHistory(days: 30)
                 }
+                loadPulseSessions()
             }
         }
     }
@@ -167,9 +169,82 @@ struct TodayView: View {
                 V3StaleBanner(lastUpdated: health.lastRefreshedAt ?? .now)
             }
             vitalsSection
+            weeklySection
             panoramaSection
             modulesSection
             insightsSection
+        }
+    }
+
+    /// Build 64 周报一页：近7天睡眠/步数/静息心率与HRV方向/把脉汇总，
+    /// 数据不足逐项明示，无合成总分，可分享文本。
+    private var weeklySummary: WeeklyHealthSummary.Result {
+        WeeklyHealthSummary.generate(.init(
+            sleepHours: health.sleepHistory
+                .filter { $0.hasRecord && !$0.isAnomalous }
+                .map { .init(date: $0.date, value: Double($0.asleepMinutes) / 60) },
+            steps: (health.trends["stepCount"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            restingHeartRate: (health.trends["restingHeartRate"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            hrvSDNN: (health.trends["hrv"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            pulseSessions: pulseSessions), now: Date())
+    }
+
+    private var weeklySection: some View {
+        V3Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("本周小结 · 近7天", systemImage: "calendar.badge.clock")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Spacer()
+                    ShareLink(item: weeklySummary.textLines.joined(separator: "\n")) {
+                        Label("分享", systemImage: "square.and.arrow.up")
+                            .font(.subheadline)
+                    }
+                    .accessibilityIdentifier("today-weekly-share")
+                }
+                ForEach(weeklySummary.items) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).font(.headline)
+                        Text(item.detail).font(.subheadline)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                }
+                if !weeklySummary.missingItems.isEmpty {
+                    Text("数据不足未纳入：" + weeklySummary.missingItems.joined(separator: "、")
+                        + "。缺失不等于正常。")
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                }
+                Text("只整理近7天实测，没有合成总分，不作诊断。")
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("today-weekly-summary")
+    }
+
+    /// 把脉档案按天归组（同一天多轮取最后一轮算一次），
+    /// 倾向用档案脉率/节律现算，口径与报告页近7天行一致。
+    private func loadPulseSessions() {
+        do {
+            let entries = try PulseLocalArchive.load().entries
+            let grouped = Dictionary(grouping: entries) {
+                Calendar.current.startOfDay(for: $0.optical.end)
+            }
+            pulseSessions = grouped.values.compactMap { dayEntries in
+                guard let entry = dayEntries.max(by: { $0.optical.end < $1.optical.end })
+                else { return nil }
+                let primary = PulseConstitutionTendency.evaluate(.init(
+                    rate: entry.optical.rate,
+                    intervalCV: entry.optical.coefficientOfVariation))?.primary.name
+                return WeeklyHealthSummary.PulseSession(
+                    date: entry.optical.end, primary: primary)
+            }.sorted { $0.date < $1.date }
+        } catch {
+            pulseSessions = []
         }
     }
 
