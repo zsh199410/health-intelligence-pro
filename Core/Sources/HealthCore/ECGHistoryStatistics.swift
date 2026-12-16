@@ -2,7 +2,7 @@ import Foundation
 
 /// 近 90 天心电记录的本地统计：只数系统分类、算占比与间隔，
 /// 不对分类做医学解释，更不生成诊断结论。
-public struct ECGHistoryStatistics: Equatable, Sendable {
+public struct ECGHistoryStatistics: Sendable {
     public struct Row: Equatable, Sendable, Identifiable {
         public let classification: String
         public let count: Int
