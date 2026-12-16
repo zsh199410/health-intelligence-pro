@@ -56,7 +56,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
     private var measureStartedAt: TimeInterval?
     private var coveredSince: TimeInterval?
     private var torchLevel: Float = 0.1
-    private var configureRetried = false
+    private var configureAttempts = 0
+    private var sessionRebuilds = 0
     private var sessionObservers: [NSObjectProtocol] = []
     private let queue = DispatchQueue(label: "health.ppg.capture")
     private var captureID: UUID?
@@ -78,7 +79,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             self.coveredSince = nil
             self.lastCovered = nil
             self.torchLevel = 0.1
-            self.configureRetried = false
+            self.configureAttempts = 0
+            self.sessionRebuilds = 0
             self.publish(Snapshot(stage: .requestingPermission, message: "等待相机权限"))
             AVCaptureDevice.requestAccess(for: .video) { allowed in
                 self.queue.async {
@@ -108,10 +110,17 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             return
         }
         guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              camera.hasTorch, camera.isTorchAvailable,
-              let input = try? AVCaptureDeviceInput(device: camera) else {
-            retryConfigureOnce(id: id,
-                message: "后置相机或补光灯暂时不可用：请关闭其他正在使用相机的 App，稍等几秒再测。")
+              camera.hasTorch else {
+            retryConfigure(id: id,
+                message: "未找到带补光灯的后置相机，请稍等几秒再测。")
+            return
+        }
+        let input: AVCaptureDeviceInput
+        do {
+            input = try AVCaptureDeviceInput(device: camera)
+        } catch {
+            retryConfigure(id: id,
+                message: "后置相机暂时不可用（可能被其他 App 占用或补光灯过热保护）：请关闭其他正在使用相机的 App，稍等几秒再测。")
             return
         }
 
@@ -121,12 +130,13 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         if session.canSetSessionPreset(.vga640x480) { session.sessionPreset = .vga640x480 }
         guard session.canAddInput(input) else {
-            retryConfigureOnce(id: id, message: "无法连接相机输入，请稍等几秒再测。")
+            retryConfigure(id: id, message: "无法连接相机输入，请稍等几秒再测。")
             return
         }
         session.addInput(input)
         guard session.canAddOutput(output) else {
-            retryConfigureOnce(id: id, message: "无法读取相机画面，请稍等几秒再测。")
+            session.removeInput(input)
+            retryConfigure(id: id, message: "无法读取相机画面，请稍等几秒再测。")
             return
         }
         session.addOutput(output)
@@ -137,7 +147,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         session.startRunning()
         guard session.isRunning else {
             teardownSession()
-            retryConfigureOnce(id: id, message: "相机启动失败，请稍后重试。")
+            retryConfigure(id: id, message: "相机启动失败，请稍后重试。")
             return
         }
         observeSession(id: id, session: session)
@@ -148,7 +158,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             try camera.setTorchModeOn(level: torchLevel)
         } catch {
             teardownSession()
-            retryConfigureOnce(id: id, message: "补光灯暂时不可用，请稍后重试。")
+            retryConfigure(id: id,
+                message: "补光灯暂时不可用（可能过热保护或被其他 App 占用），请稍等几秒再测。")
             return
         }
 
@@ -164,15 +175,18 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
 
     /// Another app may briefly hold the camera/torch, and a session
     /// torn down by screen lock can fail its first rebuild; retry the
-    /// whole configure once before giving up (owner saw repeated
+    /// whole configure with backoff before giving up (owner saw repeated
     /// "camera unavailable" after auto screen lock on 2026-12-15).
-    private func retryConfigureOnce(id: UUID, message: String) {
+    private func retryConfigure(id: UUID, message: String) {
         guard captureID == id else { return }
-        if !configureRetried {
-            configureRetried = true
+        let delays: [TimeInterval] = [0.8, 1.6, 3.2]
+        if configureAttempts < delays.count {
+            let delay = delays[configureAttempts]
+            configureAttempts += 1
+            teardownSession()
             publish(Snapshot(stage: .preparing,
-                             message: "相机暂时不可用，正在重试一次…"))
-            queue.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                             message: "相机暂时不可用，正在重试…"))
+            queue.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.captureID == id else { return }
                 self.configure(id: id)
             }
@@ -188,6 +202,10 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         sessionObservers.removeAll()
         output?.setSampleBufferDelegate(nil, queue: nil)
         session?.stopRunning()
+        if let session {
+            for input in session.inputs { session.removeInput(input) }
+            for output in session.outputs { session.removeOutput(output) }
+        }
         session = nil
         output = nil
         camera = nil
@@ -209,12 +227,17 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                 guard let self else { return }
                 self.queue.async {
                     guard self.captureID == id, self.session === session,
-                          self.measureStartedAt == nil else { return }
+                          self.measureStartedAt == nil,
+                          self.sessionRebuilds < 2 else { return }
+                    self.sessionRebuilds += 1
                     self.teardownSession()
-                    self.configureRetried = false
                     self.publish(Snapshot(stage: .preparing,
                                           message: "相机已恢复，正在重新准备…"))
-                    self.configure(id: id)
+                    self.queue.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                        guard let self, self.captureID == id,
+                              self.session == nil else { return }
+                        self.configure(id: id)
+                    }
                 }
             }
             sessionObservers.append(observer)

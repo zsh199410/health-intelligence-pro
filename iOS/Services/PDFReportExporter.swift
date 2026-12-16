@@ -5,7 +5,8 @@ import HealthCore
 @MainActor
 enum PDFReportExporter {
     static func export(periodReport: PeriodHealthReport, readings: [String: MetricReading], sleep: SleepSummary?,
-                       insights: [HealthInsight], failedMetricIDs: [String] = []) throws -> URL {
+                       insights: [HealthInsight], failedMetricIDs: [String] = [],
+                       monthlyLines: [String] = []) throws -> URL {
         let generatedAt = Date()
         let destination = FileManager.default.temporaryDirectory
             .appendingPathComponent("HealthReport-\(UUID().uuidString).pdf")
@@ -38,6 +39,15 @@ enum PDFReportExporter {
             draw(periodReport.rangeText, size: 11)
             for row in periodReport.rows {
                 draw("\(row.name) · \(row.result) · \(row.detail)", size: 11)
+            }
+            if !monthlyLines.isEmpty {
+                context.beginPage(); cursor = 48
+                draw("月报小结 · 近30天", size: 16, bold: true)
+                draw("数据来源：本机 Apple 健康与本机把脉档案；缺失项目逐项列明，缺失不等于正常。", size: 10)
+                for line in monthlyLines.dropFirst() {
+                    draw(line, size: 11)
+                }
+                cursor += 8
             }
             draw("最近记录快照（独立于上述统计时段）", size: 16, bold: true)
             if let earliest = readings.values.map(\.recordedAt).min() {
