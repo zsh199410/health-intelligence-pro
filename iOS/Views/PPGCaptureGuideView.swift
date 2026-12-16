@@ -204,6 +204,12 @@ struct PPGCorrectionGuide {
             return .init(title: "重新准备", instruction: "检查相机可用性和权限，回到前台后重试。", placement: nil)
         }
         switch code {
+        case "E-CHANNEL-CONFLICT":
+            return .init(title: "遮光后重测", instruction: "几个颜色通道检出的脉率不一致：另一只手遮住镜头周围、轻贴勿压、保持静止后重测。", placement: .tilted)
+        case "S-NO-FRAMES", "S-CLOCK", "Q-INV", "E-QUALITY":
+            return .init(title: "重新准备相机", instruction: "关闭其他正在使用相机的 App，回到前台后重新测量。", placement: nil)
+        case "S-LIGHT-LIMIT":
+            return .init(title: "休息后再测", instruction: "补光已达安全时限，移开手指休息一下再测。", placement: nil)
         case "Q-CLIP", "C-COVERAGE", "Q-CONTACT":
             return .init(title: "检查覆盖与漏光", instruction: "两根手指分别盖严主镜头和闪光灯，轻贴，另一只手遮光。", placement: .tilted)
         case "Q-TIME", "E-SEGMENT", "E-INTERVALS", "E-PEAKS":

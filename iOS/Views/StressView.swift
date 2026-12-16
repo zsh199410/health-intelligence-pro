@@ -18,6 +18,7 @@ import HealthCore
 /// (recorded within 24 hours); an expired value is not used at all.
 struct StressView: View {
     @EnvironmentObject private var health: HealthViewModel
+    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var loader: StressDataLoader
     @State private var analysisRange: StressAnalysisRange = .month
     @State private var analysisMetricID = "hrv"
@@ -181,6 +182,7 @@ struct StressView: View {
         }
         .padding(.horizontal, 2)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private var stateContent: some View {
@@ -250,32 +252,30 @@ struct StressView: View {
                         .font(HealthTheme.v3AuxFont)
                         .foregroundStyle(HealthTheme.v3Muted)
                 }
-                HStack(alignment: .center, spacing: 16) {
-                    StatusRing(
-                        progress: coverageProgress, color: HealthTheme.v3Stress,
-                        center: "\(estimate.coveredInputs)/\(estimate.totalInputs)", caption: "项输入", size: 104, lineWidth: 10
-                    )
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("当日生理负荷信号")
-                            .font(HealthTheme.v3SectionFont)
-                            .foregroundStyle(HealthTheme.v3Ink)
-                        Text(estimate.level.rawValue)
-                            .font(HealthTheme.v3HeadlineFont)
-                            .foregroundStyle(levelColor(estimate.level))
-                            .minimumScaleFactor(0.7)
-                            .lineLimit(2)
-                        Text("置信度：\(estimate.confidence.rawValue)")
-                            .font(.subheadline)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                // At accessibility text sizes the ring stacks above the
+                // level text instead of squeezing it beside the ring.
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 12) {
+                        heroRing
+                        heroLevelText
+                    }
+                } else {
+                    HStack(alignment: .center, spacing: 16) {
+                        heroRing
+                        heroLevelText
                     }
                 }
                 Text("依据明细：哪项把结论往哪推（每项都对着实测值）")
                     .font(HealthTheme.v3BodyFont.weight(.semibold))
                     .foregroundStyle(HealthTheme.v3Ink)
                 ForEach(estimate.drivers, id: \.self) { driver in
-                    Text("· \(driver)")
-                        .font(HealthTheme.v3BodyFont)
-                        .foregroundStyle(HealthTheme.v3Muted)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("·").accessibilityHidden(true)
+                        Text(driver)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(HealthTheme.v3BodyFont)
+                    .foregroundStyle(HealthTheme.v3Muted)
                 }
                 Text(dataSourceText)
                     .font(HealthTheme.v3AuxFont)
@@ -285,6 +285,35 @@ struct StressView: View {
                     .foregroundStyle(HealthTheme.v3Muted)
             }
         }
+    }
+
+    private var heroRing: some View {
+        StatusRing(
+            progress: coverageProgress, color: HealthTheme.v3Stress,
+            center: "\(estimate.coveredInputs)/\(estimate.totalInputs)", caption: "项输入", size: 104, lineWidth: 10
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("数据覆盖")
+        .accessibilityValue("已读取 \(estimate.coveredInputs) 项，共 \(estimate.totalInputs) 项输入；圆环是数据覆盖，不是健康评分")
+    }
+
+    private var heroLevelText: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("当日生理负荷信号")
+                .font(HealthTheme.v3SectionFont)
+                .foregroundStyle(HealthTheme.v3Ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(estimate.level.rawValue)
+                .font(HealthTheme.v3HeadlineFont)
+                .foregroundStyle(levelColor(estimate.level))
+                .minimumScaleFactor(0.7)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("置信度：\(estimate.confidence.rawValue)")
+                .font(.subheadline)
+                .foregroundStyle(HealthTheme.v3Muted)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var coverageProgress: Double {
@@ -314,7 +343,8 @@ struct StressView: View {
         VStack(alignment: .leading, spacing: 8) {
             V3SectionHeadline(title: "全天趋势", subtitle: "最近 24 小时 · 每小时生理负荷信号")
             V3Card {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 6), spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4),
+                                         count: typeSize.isAccessibilitySize ? 4 : 6), spacing: 12) {
                     ForEach(last24HourStarts, id: \.self) { hourStart in
                         trendCell(hourStart: hourStart)
                     }
@@ -361,6 +391,16 @@ struct StressView: View {
     private var constituentsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             V3SectionHeadline(title: "构成指标", subtitle: "每项只在有真实值时显示数值与来源时间")
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 16) {
+                    ForEach(constituentIDs, id: \.self) { id in
+                        if let metric = HealthCatalog.byID[id] {
+                            MetricCard(metric: metric, reading: health.readings[id], trendPoints: health.trends[id])
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            } else {
             VStack(spacing: 16) {
                 ForEach(constituentRows, id: \.self) { row in
                     HStack(spacing: 16) {
@@ -376,6 +416,7 @@ struct StressView: View {
                     }
                 }
             }
+            }
         }
     }
 
@@ -384,30 +425,30 @@ struct StressView: View {
             V3SectionHeadline(title: "个人基线对比", subtitle: "近 30 天趋势 · 至少 7 天数据才算有效基线")
             V3Card {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("HRV 基线")
-                            .font(HealthTheme.v3BodyFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
-                        Spacer()
-                        Text(baselineText(summary: hrvSummary, unit: "毫秒"))
-                            .font(.system(.body, design: .rounded).weight(.semibold))
-                            .foregroundStyle(HealthTheme.v3Ink)
-                    }
-                    HStack {
-                        Text("静息心率基线")
-                            .font(HealthTheme.v3BodyFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
-                        Spacer()
-                        Text(baselineText(summary: restingSummary, unit: "次/分"))
-                            .font(.system(.body, design: .rounded).weight(.semibold))
-                            .foregroundStyle(HealthTheme.v3Ink)
-                    }
+                    baselineRow(title: "HRV 基线", summary: hrvSummary, unit: "毫秒")
+                    baselineRow(title: "静息心率基线", summary: restingSummary, unit: "次/分")
                     Text("基线取最近 30 天内、除当日外至少 7 个不同日期的日中位数。不足 7 天时不作基线对比，估算置信度降为中。")
                         .font(HealthTheme.v3AuxFont)
                         .foregroundStyle(HealthTheme.v3Muted)
                 }
             }
         }
+    }
+
+    private func baselineRow(title: String, summary: BaselineSummary, unit: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .font(HealthTheme.v3BodyFont)
+                .foregroundStyle(HealthTheme.v3Muted)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            Text(baselineText(summary: summary, unit: unit))
+                .font(.system(.body, design: .rounded).weight(.semibold))
+                .foregroundStyle(HealthTheme.v3Ink)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func baselineText(summary: BaselineSummary, unit: String) -> String {
@@ -450,6 +491,7 @@ struct StressView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .frame(minHeight: 44)
                     .accessibilityIdentifier("stress-analysis-range")
                     .onChange(of: analysisRange) { _, range in
                         if range == .year {
@@ -467,6 +509,7 @@ struct StressView: View {
                         Text("静息心率").tag("restingHeartRate")
                     }
                     .pickerStyle(.segmented)
+                    .frame(minHeight: 44)
                     .accessibilityIdentifier("stress-analysis-metric")
 
                     if summary.isEmpty {
@@ -488,6 +531,7 @@ struct StressView: View {
                         Label("导出分析摘要", systemImage: "square.and.arrow.up")
                             .font(HealthTheme.v3BodyFont.weight(.semibold))
                     }
+                    .frame(minHeight: 44, alignment: .leading)
                     .accessibilityIdentifier("stress-analysis-export")
                     Text("估算依据：HRV、静息心率、静息时段心率与呼吸频率相对个人基线的变化；分析区只回顾这些构成指标的记录分布，不生成新的压力分数。")
                         .font(HealthTheme.v3AuxFont)
@@ -498,31 +542,51 @@ struct StressView: View {
     }
 
     private func analysisMedianRow(_ summary: StressAnalysisSummary) -> some View {
+        Group {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                analysisMedianValue(summary)
+                analysisMedianSide(summary, alignment: .leading)
+            }
+        } else {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(analysisMetricName)中位数")
-                    .font(HealthTheme.v3AuxFont)
-                    .foregroundStyle(HealthTheme.v3Muted)
-                Text(summary.median.map { String(format: "%.0f", $0) } ?? "—")
-                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                    .foregroundStyle(HealthTheme.v3Ink)
-                Text(analysisUnit)
-                    .font(HealthTheme.v3AuxFont)
-                    .foregroundStyle(HealthTheme.v3Muted)
-            }
+            analysisMedianValue(summary)
             Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text("有记录 \(summary.recordedDays) 天")
-                    .font(HealthTheme.v3BodyFont)
-                    .foregroundStyle(HealthTheme.v3Ink)
-                if let low = summary.lowest, let high = summary.highest {
-                    Text("最低 \(String(format: "%.0f", low.value)) · 最高 \(String(format: "%.0f", high.value)) \(analysisUnit)")
-                        .font(HealthTheme.v3AuxFont)
-                        .foregroundStyle(HealthTheme.v3Muted)
-                }
-            }
+            analysisMedianSide(summary, alignment: .trailing)
+        }
+        }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func analysisMedianValue(_ summary: StressAnalysisSummary) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(analysisMetricName)中位数")
+                .font(HealthTheme.v3AuxFont)
+                .foregroundStyle(HealthTheme.v3Muted)
+            Text(summary.median.map { String(format: "%.0f", $0) } ?? "—")
+                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                .foregroundStyle(HealthTheme.v3Ink)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(analysisUnit)
+                .font(HealthTheme.v3AuxFont)
+                .foregroundStyle(HealthTheme.v3Muted)
+        }
+    }
+
+    private func analysisMedianSide(_ summary: StressAnalysisSummary,
+                                    alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text("有记录 \(summary.recordedDays) 天")
+                .font(HealthTheme.v3BodyFont)
+                .foregroundStyle(HealthTheme.v3Ink)
+            if let low = summary.lowest, let high = summary.highest {
+                Text("最低 \(String(format: "%.0f", low.value)) · 最高 \(String(format: "%.0f", high.value)) \(analysisUnit)")
+                    .font(HealthTheme.v3AuxFont)
+                    .foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private func analysisTrendBars(_ summary: StressAnalysisSummary) -> some View {
@@ -543,7 +607,9 @@ struct StressView: View {
                 }
             }
             .frame(height: 60, alignment: .bottom)
-            .accessibilityLabel("\(analysisMetricName)趋势，共 \(points.count) 个记录点")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(analysisMetricName)趋势")
+            .accessibilityValue("共 \(points.count) 个记录点" + (summary.median.map { "，中位数 \(String(format: "%.0f", $0)) \(analysisUnit)" } ?? ""))
         }
     }
 
@@ -584,9 +650,11 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
                     .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(day.name + (day.median.map { "，\(analysisMetricName)中位数 \(String(format: "%.0f", $0)) \(analysisUnit)，\(day.recordedDays) 天记录" } ?? "，无记录"))
                 }
             }
-            .frame(height: 76, alignment: .bottom)
+            .frame(minHeight: 76, alignment: .bottom)
             if let tired = StressAnalysis.mostTiredWeekday(summary, lowerIsTired: analysisLowerIsTired),
                let value = tired.median {
                 Text("\(tired.name)相对最累：\(analysisMetricName)中位数 \(String(format: "%.0f", value)) \(analysisUnit)（\(tired.recordedDays) 天记录）。这是相对说法，不代表那天身体出了问题。")
@@ -613,7 +681,7 @@ struct StressView: View {
                 .font(HealthTheme.v3BodyFont.weight(.semibold))
                 .foregroundStyle(HealthTheme.v3Ink)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
-                ForEach(0..<leadingBlanks, id: \.self) { _ in Color.clear.frame(height: 22) }
+                ForEach(0..<leadingBlanks, id: \.self) { _ in Color.clear.frame(minHeight: 28).accessibilityHidden(true) }
                 ForEach(1...dayCount, id: \.self) { day in
                     let date = calendar.date(byAdding: .day, value: day - 1, to: monthStart) ?? monthStart
                     VStack(spacing: 1) {
@@ -624,7 +692,9 @@ struct StressView: View {
                             .fill(recorded.contains(date) ? HealthTheme.v3Stress : Color.clear)
                             .frame(width: 6, height: 6)
                     }
-                    .frame(height: 22)
+                    .frame(minHeight: 28)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(day) 日，" + (recorded.contains(date) ? "有\(analysisMetricName)记录" : "无记录"))
                 }
             }
         }
@@ -642,7 +712,8 @@ struct StressView: View {
                     Text(bucket.name)
                         .font(HealthTheme.v3AuxFont)
                         .foregroundStyle(HealthTheme.v3Muted)
-                        .frame(width: 36, alignment: .leading)
+                        .frame(minWidth: 44, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let heartRate = bucket.heartRateMedian {
                         RoundedRectangle(cornerRadius: 3)
                             .fill(HealthTheme.v3Stress.opacity(0.35 + 0.65 * heartRate / maxHeartRate))

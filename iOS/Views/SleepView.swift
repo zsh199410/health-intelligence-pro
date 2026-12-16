@@ -6,6 +6,9 @@ struct SleepView: View {
     @EnvironmentObject private var health: HealthViewModel
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var plotHeight = 148.0
+    @ScaledMetric(relativeTo: .body) private var heartChartHeight = 120.0
+    @ScaledMetric(relativeTo: .body) private var historyChartHeight = 190.0
+    @ScaledMetric(relativeTo: .body) private var calendarCellHeight = 36.0
     @State private var sleepTargetMinutes: Double = 480
     @State private var hasSleepTarget = false
     private let dayStyle = Date.FormatStyle.dateTime.month().day().weekday(.abbreviated).locale(Locale(identifier: "zh_CN"))
@@ -25,6 +28,8 @@ struct SleepView: View {
                             Text("最近一夜主睡眠").font(.headline)
                             Text("\(summary.totalAsleepMinutes / 60) 小时 \(summary.totalAsleepMinutes % 60) 分钟")
                                 .font(.largeTitle.bold()).monospacedDigit()
+                                .lineLimit(2).minimumScaleFactor(0.7)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text("\(window.lowerBound.formatted(dateStyle)) 至 \(window.upperBound.formatted(dateStyle))")
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
                             if let nap = health.napSleep, let napWindow = health.napWindow {
@@ -55,6 +60,7 @@ struct SleepView: View {
                                 .frame(height: plotHeight)
                                 ForEach(stages, id: \.self) { stage in
                                     LabeledContent(stage.displayName, value: "\(summary.minutesByStage[stage] ?? 0) 分钟")
+                                        .accessibilityElement(children: .combine)
                                 }
                                 Text("空白时段缺少分期记录。重叠区间只计算一次，多来源分期冲突可能影响结果。")
                                     .font(.footnote).foregroundStyle(HealthTheme.muted)
@@ -88,7 +94,9 @@ struct SleepView: View {
                     NavigationLink("近七日睡眠时间规律") {
                         SleepTimingVariationView()
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, HealthTheme.pageMargin)
+                    .padding(.top, 8)
             }
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .background(HealthTheme.canvas.ignoresSafeArea())
@@ -142,7 +150,8 @@ struct SleepView: View {
                                 .font(.caption).foregroundStyle(HealthTheme.muted)
                         }
                     }
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(row.stage.displayName) \(row.minutes) 分钟，占 \(row.shareText)" + (row.deltaText.map { "，\($0)，参考区间只作对照" } ?? ""))
                 }
             }
         }
@@ -166,6 +175,7 @@ struct SleepView: View {
                 }
                 Text(score.compositionLine)
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
                 if change == nil {
                     Text("规律分需要至少两个相邻日的记录，本次按 0 计。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
@@ -209,22 +219,38 @@ struct SleepView: View {
 
     private func vitalsRangeRow(id: String, metric: HealthMetric) -> some View {
         let history = (health.trends[id] ?? []).map(\.value)
-        return HStack(alignment: .firstTextBaseline) {
-            Text(metric.name).font(.subheadline)
-            Spacer()
-            if let reading = health.nightReadings[id] {
-                let comparison = SleepInsights.vitalsComparison(current: reading.value, history: history)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(metric.display(reading.value)) \(reading.unit)")
-                        .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Text(comparison.status.rawValue)
-                        .font(.caption).foregroundStyle(HealthTheme.muted)
+        return Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(metric.name).font(.subheadline)
+                    vitalsRangeValue(id: id, metric: metric, history: history, alignment: .leading)
                 }
             } else {
-                Text("无夜间记录").font(.subheadline).foregroundStyle(HealthTheme.muted)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(metric.name).font(.subheadline)
+                    Spacer()
+                    vitalsRangeValue(id: id, metric: metric, history: history, alignment: .trailing)
+                }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func vitalsRangeValue(id: String, metric: HealthMetric, history: [Double],
+                                  alignment: HorizontalAlignment) -> some View {
+        if let reading = health.nightReadings[id] {
+            let comparison = SleepInsights.vitalsComparison(current: reading.value, history: history)
+            VStack(alignment: alignment, spacing: 2) {
+                Text("\(metric.display(reading.value)) \(reading.unit)")
+                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text(comparison.status.rawValue)
+                    .font(.caption).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            Text("无夜间记录").font(.subheadline).foregroundStyle(HealthTheme.muted)
+        }
     }
 
     private func sleepHeartRateSection(_ window: ClosedRange<Date>) -> some View {
@@ -243,9 +269,11 @@ struct SleepView: View {
                                   y: .value("心率", point.value))
                             .foregroundStyle(HealthTheme.sleep)
                     }
-                    .frame(height: 120)
+                    .frame(height: heartChartHeight)
                     .chartYAxisLabel("次/分")
-                    .accessibilityLabel("睡眠期间心率曲线，共 \(points.count) 个记录点")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("睡眠期间心率曲线")
+                    .accessibilityValue("共 \(points.count) 个记录点，最低 \(Int((points.map(\.value).min() ?? 0).rounded())) 次每分，最高 \(Int((points.map(\.value).max() ?? 0).rounded())) 次每分")
                 } else {
                     Text("这段睡眠期间心率记录点不足，画不出曲线；戴表睡觉并同步后这里会显示。")
                         .font(.subheadline).foregroundStyle(HealthTheme.muted)
@@ -264,6 +292,7 @@ struct SleepView: View {
                     ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { name in
                         Text(name).font(.caption).foregroundStyle(HealthTheme.muted)
                             .frame(maxWidth: .infinity)
+                            .accessibilityHidden(true)
                     }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 6) {
@@ -277,13 +306,15 @@ struct SleepView: View {
     }
 
     private func calendarCellView(_ cell: SleepInsights.CalendarCell) -> some View {
-        VStack(spacing: 2) {
+        let isToday = cell.date.map { Calendar.current.isDateInToday($0) } ?? false
+        return VStack(spacing: 2) {
             if let date = cell.date {
                 Text("\(Calendar.current.component(.day, from: date))")
                     .font(.caption.weight(.semibold)).monospacedDigit()
                 if let minutes = cell.asleepMinutes {
                     Text(cell.isAnomalous ? "异常" : "\(minutes / 60).\(minutes % 60 * 10 / 60)h")
                         .font(.caption2).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(cell.isAnomalous ? HealthTheme.v3Risk : HealthTheme.sleep)
                 } else {
                     Text("—").font(.caption2).foregroundStyle(HealthTheme.muted)
@@ -293,10 +324,24 @@ struct SleepView: View {
                 Text(" ").font(.caption2)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 36)
+        .frame(maxWidth: .infinity, minHeight: calendarCellHeight)
         .background(cell.asleepMinutes == nil ? Color.clear : HealthTheme.sleep.opacity(0.10),
-                    in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(isToday ? HealthTheme.sleep : Color.clear, lineWidth: 1.2))
+        .accessibilityElement(children: .ignore)
+        .accessibilityHidden(cell.date == nil)
+        .accessibilityLabel(calendarCellLabel(cell, isToday: isToday))
+    }
+
+    private func calendarCellLabel(_ cell: SleepInsights.CalendarCell, isToday: Bool) -> String {
+        guard let date = cell.date else { return "" }
+        let day = date.formatted(.dateTime.month().day().weekday(.wide).locale(Locale(identifier: "zh_CN")))
+        let prefix = isToday ? "今天，" : ""
+        guard let minutes = cell.asleepMinutes else { return prefix + day + "，无睡眠记录" }
+        if cell.isAnomalous { return prefix + day + "，睡眠数据异常" }
+        return prefix + day + "，睡了 \(minutes / 60) 小时 \(minutes % 60) 分钟"
     }
 
     @ViewBuilder private var sleepGoalSection: some View {
@@ -306,6 +351,7 @@ struct SleepView: View {
                 VStack(alignment: .leading, spacing: 9) {
                     if hasSleepTarget {
                         Stepper("每晚睡眠目标 \(hoursText(sleepTargetMinutes))", onIncrement: { adjustTarget(by: 30) }, onDecrement: { adjustTarget(by: -30) })
+                            .frame(minHeight: 44)
                     } else {
                         Text("还没有设置每晚睡眠目标，设置后这里会显示每天的短缺。")
                             .font(.subheadline).foregroundStyle(HealthTheme.muted)
@@ -353,6 +399,7 @@ struct SleepView: View {
                         Task { await health.loadRecovery() }
                     }
                     .font(.caption)
+                    .frame(minHeight: 44)
                     .accessibilityLabel("取消核实\(day.date.formatted(dayStyle))的睡眠数据")
                 } else if day.latestSleepSampleEnd != nil {
                     Button("确认数据完整") {
@@ -361,6 +408,7 @@ struct SleepView: View {
                     }
                     .font(.caption)
                     .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
                     .accessibilityLabel("确认\(day.date.formatted(dayStyle))的睡眠数据完整")
                 }
             }
@@ -495,7 +543,7 @@ struct SleepView: View {
                     }
             }
         }
-        .frame(height: 190)
+        .frame(height: historyChartHeight)
         .chartYScale(domain: 0...600)
         .chartYAxis {
             AxisMarks(values: [240, 360, 480]) { value in
@@ -512,7 +560,16 @@ struct SleepView: View {
                 AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(Locale(identifier: "zh_CN")))
             }
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("近 7 日每日睡眠时长")
+        .accessibilityValue(historyChartAccessibilityValue)
+    }
+
+    private var historyChartAccessibilityValue: String {
+        let recorded = health.sleepHistory.filter(\.hasRecord)
+        guard !recorded.isEmpty else { return "暂无记录" }
+        let average = recorded.reduce(0) { $0 + $1.asleepMinutes } / recorded.count
+        return "有记录 \(recorded.count) 天，平均 \(average / 60) 小时 \(average % 60) 分钟；无记录的日子不补算"
     }
 
     @ViewBuilder private var sleepHistoryAverageLine: some View {

@@ -3,7 +3,10 @@ import HealthCore
 
 struct TodayView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @ScaledMetric(relativeTo: .body) private var habitRingSize = 64.0
+    @ScaledMetric(relativeTo: .body) private var sparklineHeight = 44.0
     @EnvironmentObject private var health: HealthViewModel
     @AppStorage("themePreference") private var themePreference: AppThemePreference = .system
     @State private var showSettings = false
@@ -121,6 +124,8 @@ struct TodayView: View {
             Text("读懂身体的每一天")
                 .font(.largeTitle.bold())
                 .foregroundStyle(HealthTheme.v3Ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             Text(Date.now.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(Locale(identifier: "zh_CN"))))
                 .font(.subheadline)
                 .foregroundStyle(HealthTheme.v3Muted)
@@ -153,6 +158,7 @@ struct TodayView: View {
                 ForEach(HeroMetric.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
+            .frame(minHeight: 44)
             .accessibilityIdentifier("today-hero-metric")
             heroContent
             sparkline
@@ -162,7 +168,11 @@ struct TodayView: View {
         .background(
             LinearGradient(colors: [heroColor.opacity(0.28), heroColor.opacity(0.08)],
                            startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 20))
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(heroColor.opacity(0.35), lineWidth: 0.8))
+        .animation(reduceMotion ? nil : HealthTheme.settleSpring, value: heroMetric)
         .accessibilityIdentifier("today-hero")
     }
 
@@ -194,17 +204,41 @@ struct TodayView: View {
         }
     }
 
+    private func heroBadge(_ badge: String) -> some View {
+        Text(badge).font(.caption.weight(.semibold))
+            .foregroundStyle(HealthTheme.v3Ink)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(heroColor.opacity(0.22), in: Capsule())
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func heroHeadline(value: String, badge: String, line: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text(value).font(.largeTitle.bold()).monospacedDigit()
-                    .foregroundStyle(HealthTheme.v3Ink)
-                Text(badge).font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(heroColor.opacity(0.2), in: Capsule())
+            // At accessibility text sizes the badge drops below the value
+            // instead of squeezing the headline into truncation.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    heroValue(value)
+                    heroBadge(badge)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    heroValue(value)
+                    heroBadge(badge)
+                    Spacer(minLength: 0)
+                }
             }
             Text(line).font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func heroValue(_ value: String) -> some View {
+        Text(value).font(.largeTitle.bold()).monospacedDigit()
+            .foregroundStyle(HealthTheme.v3Ink)
+            .lineLimit(2).minimumScaleFactor(0.7)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// 今日起伏小图：近 30 天 HRV 趋势折线，无数据明示。
@@ -215,19 +249,34 @@ struct TodayView: View {
             GeometryReader { geo in
                 let values = points.map(\.value)
                 let lo = values.min() ?? 0
-                let span = max((values.max() ?? 1) - lo, 1)
-                Path { path in
-                    for (index, point) in points.enumerated() {
-                        let x = geo.size.width * CGFloat(index) / CGFloat(max(points.count - 1, 1))
-                        let y = geo.size.height * (1 - CGFloat((point.value - lo) / span))
-                        if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
-                        else { path.addLine(to: CGPoint(x: x, y: y)) }
-                    }
+                let hi = values.max() ?? 1
+                let span = max(hi - lo, 1)
+                let coords = points.enumerated().map { index, point in
+                    CGPoint(x: geo.size.width * CGFloat(index) / CGFloat(max(points.count - 1, 1)),
+                            y: geo.size.height * (1 - CGFloat((point.value - lo) / span)))
                 }
-                .stroke(heroColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                ZStack {
+                    Path { path in
+                        guard let first = coords.first, let last = coords.last else { return }
+                        path.move(to: CGPoint(x: first.x, y: geo.size.height))
+                        coords.forEach { path.addLine(to: $0) }
+                        path.addLine(to: CGPoint(x: last.x, y: geo.size.height))
+                        path.closeSubpath()
+                    }
+                    .fill(LinearGradient(colors: [heroColor.opacity(0.22), heroColor.opacity(0.02)],
+                                         startPoint: .top, endPoint: .bottom))
+                    Path { path in
+                        guard let first = coords.first else { return }
+                        path.move(to: first)
+                        coords.dropFirst().forEach { path.addLine(to: $0) }
+                    }
+                    .stroke(heroColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
             }
-            .frame(height: 44)
+            .frame(height: sparklineHeight)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel("近 30 天 HRV 起伏")
+            .accessibilityValue("共 \(points.count) 天记录，最低 \(Int((points.map(\.value).min() ?? 0).rounded())) 毫秒，最高 \(Int((points.map(\.value).max() ?? 0).rounded())) 毫秒")
             .accessibilityIdentifier("today-hero-sparkline")
         } else {
             Text("趋势数据不足，暂无起伏图。").font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -236,7 +285,10 @@ struct TodayView: View {
 
     /// 习惯圆环：只用已有读数，缺项显示暂无，不补造。
     private var habitRings: some View {
-        HStack(spacing: 12) {
+        // Four across at normal sizes; two-by-two at accessibility sizes
+        // so ring labels stay readable instead of shrinking to fit.
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12),
+                                 count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 12) {
             habitRing(title: "睡眠", text: sleepDurationText == "—" ? "暂无" : sleepDurationText,
                       fraction: health.sleep.map { min(Double($0.totalAsleepMinutes) / 480, 1) }, color: HealthTheme.v3SleepText)
             habitRing(title: "步数", text: health.readings["stepCount"].map { "\(Int($0.value))" } ?? "暂无",
@@ -258,14 +310,19 @@ struct TodayView: View {
                         .rotationEffect(.degrees(-90))
                 }
                 Text(text).font(.caption2.weight(.semibold)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 6)
             }
-            .frame(width: 64, height: 64)
+            .frame(width: habitRingSize, height: habitRingSize)
             Text(title).font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title) \(text)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(fraction.map { "\(text)，约为参考目标的百分之\(Int((min(max($0, 0), 1) * 100).rounded()))" } ?? text)
     }
 
     private var sampleDateStyle: Date.FormatStyle {
@@ -317,6 +374,7 @@ struct TodayView: View {
             vitalsSection
             weeklySection
             panoramaSection
+            baselineBandSection
             modulesSection
             insightsSection
         }
@@ -559,6 +617,57 @@ struct TodayView: View {
         } else {
             Text("\(panoramaRange.title)记录不足，暂无趋势线")
                 .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+        }
+    }
+
+    /// Build 72 个人基线范围与恢复依据构成：HRV/静息心率/主睡眠各自
+    /// 相对自己平常范围（此前每日值中间一半）的位置与一致性，
+    /// 加活动与当晚睡眠关联。只报构成，不生成恢复分，缺数据明说。
+    private var baselineBandSection: some View {
+        let composition = RecoveryComposition.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: .now)
+        let activitySleep = ActivitySleepAssociation.evaluate(
+            steps: health.trends["stepCount"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: .now)
+        return V3Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("个人基线范围 · 恢复依据", systemImage: "chart.bar.xaxis")
+                    .font(HealthTheme.v3SectionFont)
+                    .foregroundStyle(HealthTheme.v3Ink)
+                Text(composition.summaryLine)
+                    .font(HealthTheme.v3BodyFont)
+                    .foregroundStyle(HealthTheme.v3Ink)
+                    .accessibilityIdentifier("today-baseline-band-summary")
+                ForEach(composition.factors, id: \.name) { factor in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(factor.push.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(pushColor(factor.push))
+                        Text(factor.detail)
+                            .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("today-baseline-band-\(factor.name)")
+                }
+                Divider()
+                Text(activitySleep.line)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .accessibilityIdentifier("today-activity-sleep")
+                Text("平常范围是此前 30 天内每日值的中间一半（第 25–75 百分位），最近一天不进基线；位置只提示变化，不作诊断，也没有合成总分。")
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("today-baseline-band-card")
+    }
+
+    private func pushColor(_ push: RecoveryComposition.Push) -> Color {
+        switch push {
+        case .strain: return HealthTheme.v3EnergyText
+        case .ease: return HealthTheme.v3RecoveryText
+        case .neutral, .unknown: return HealthTheme.v3Muted
         }
     }
 
