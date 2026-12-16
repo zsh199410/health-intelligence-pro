@@ -118,6 +118,7 @@ struct HeartView: View {
                         }
                     }
                     .accessibilityIdentifier("hypertension-baseline-card")
+                    heartRateBandsCard
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -157,7 +158,64 @@ struct HeartView: View {
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("心脏")
             .refreshable { await health.refresh() }
+            .task {
+                for id in ["heartRate", "heartRateRecoveryOneMinute"] {
+                    if let metric = HealthCatalog.byID[id] {
+                        await health.loadTrend(for: metric, days: 30)
+                    }
+                }
+            }
         }
+    }
+
+    /// 日均心率分布带 + 恢复心率：只用已加载的 30 天日值趋势，
+    /// 无记录明说，不填零、不套外部阈值。
+    private var heartRateBandsCard: some View {
+        let bands = DailyHeartRateBands.summarize(points: health.trends["heartRate"] ?? [])
+        let recovery = HeartRateRecoverySummary.summarize(
+            points: health.trends["heartRateRecoveryOneMinute"] ?? [])
+        let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
+            || health.trendFailedMetricIDs.contains("heartRateRecoveryOneMinute")
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("日均心率分布与恢复心率", systemImage: "chart.bar.fill")
+                    .font(.headline).foregroundStyle(HealthTheme.ink)
+                Text(bands.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if bands.recordedDays > 0 {
+                    ForEach(bands.bands) { band in
+                        HStack(spacing: 10) {
+                            Text(band.label)
+                                .font(.caption).foregroundStyle(HealthTheme.muted)
+                                .frame(width: 76, alignment: .leading)
+                            GeometryReader { proxy in
+                                Capsule()
+                                    .fill(HealthTheme.coral.opacity(band.dayCount > 0 ? 0.75 : 0.15))
+                                    .frame(width: max(4, proxy.size.width * band.share), height: 8)
+                            }
+                            .frame(height: 8)
+                            Text(band.lineText)
+                                .font(.caption).foregroundStyle(HealthTheme.ink)
+                                .frame(width: 92, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("日均心率\(band.label)次每分，\(band.lineText)")
+                    }
+                }
+                Divider()
+                Text("运动后 1 分钟恢复心率")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(recovery.lineText)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-rate-bands-card")
     }
 }
 

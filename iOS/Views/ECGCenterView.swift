@@ -42,6 +42,30 @@ struct ECGCenterView: View {
                 } footer: {
                     Text("统计最近 90 个本地自然日内可读取的记录，每次测量计一条，占比为该分类条数除以总条数。分类是苹果系统对单次测量的标注，这里只计数，不作诊断。")
                 }
+                Section {
+                    let change = ECGClassificationChange.compare(records: health.ecgs)
+                    Text(change.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(change.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("分类构成变化 · 近 30 天对照前 30 天")
+                } footer: {
+                    Text("只比苹果系统分类的条数与占比增减，不解释分类含义；条数少时占比波动大。")
+                }
+                .accessibilityIdentifier("ecg-classification-change")
+                Section {
+                    Text(ECGMeasurementCadence.summarize(records: health.ecgs).lineText)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text(ECGHeartRateHistory.summarize(records: health.ecgs).lineText)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                } header: {
+                    Text("测量节奏与心电心率 · 近 90 天")
+                } footer: {
+                    Text("节奏只描述测量行为；心率是每次测量当下的平均，不代表全天水平，也不作诊断。")
+                }
+                .accessibilityIdentifier("ecg-cadence-history")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {

@@ -10,6 +10,7 @@ struct ReportView: View {
     @State private var periodReport: PeriodHealthReport?
     @State private var retry = 0
     @State private var pulseSessions: [WeeklyHealthSummary.PulseSession] = []
+    @State private var exportInfo: String?
 
     private struct LoadKey: Equatable {
         let period: ReportPeriod
@@ -57,30 +58,14 @@ struct ReportView: View {
                     } else {
                         ProgressView("正在读取时段数据")
                     }
+                    SectionHeadline(title: "周报小结", subtitle: "近7天 · 与今日页同口径，只整理实测")
+                    summaryCard(weeklySummary, shareTitle: "分享周报小结",
+                                identifier: "report-weekly-summary",
+                                shareIdentifier: "report-weekly-share")
                     SectionHeadline(title: "月报小结", subtitle: "近30天 · 与周报同口径，只整理实测")
-                    HealthCard {
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(monthlySummary.items) { item in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.title).font(.headline)
-                                    Text(item.detail).font(.subheadline)
-                                        .foregroundStyle(HealthTheme.muted)
-                                }
-                            }
-                            if !monthlySummary.missingItems.isEmpty {
-                                Text("数据不足未纳入：" + monthlySummary.missingItems.joined(separator: "、")
-                                    + "。缺失不等于正常。")
-                                    .font(.footnote).foregroundStyle(HealthTheme.muted)
-                            }
-                            ShareLink(item: monthlySummary.shareText(
-                                sourceNote: "本机 Apple 健康（睡眠、步数、静息心率、HRV SDNN）与本机把脉档案，统计至本次读取时刻")) {
-                                Label("分享月报小结", systemImage: "square.and.arrow.up")
-                            }
-                            .accessibilityIdentifier("report-monthly-share")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .accessibilityIdentifier("report-monthly-summary")
+                    summaryCard(monthlySummary, shareTitle: "分享月报小结",
+                                identifier: "report-monthly-summary",
+                                shareIdentifier: "report-monthly-share")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -101,6 +86,26 @@ struct ReportView: View {
                         Text("读取时间：\(ChineseDateTime.full(refreshed))")
                             .font(.caption).foregroundStyle(HealthTheme.muted)
                     }
+                    SectionHeadline(title: "导出完整性", subtitle: "生成 PDF 前先核对纳入与缺失")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if let report = periodReport, report.period == period {
+                                let withData = report.rows.filter {
+                                    $0.result != "暂无可读取记录" && $0.result != "读取失败"
+                                }.count
+                                Text("时段报告：\(report.rows.count) 项中 \(withData) 项有记录")
+                            } else {
+                                Text("时段报告：读取中，读完才能导出")
+                            }
+                            Text("周报小结（近7天）与月报小结（近30天）：均纳入 PDF，缺失项目逐项列明")
+                            Text("最近记录快照：\(HealthCatalog.all.count) 项指标中 \(health.readings.count) 项有记录，\(health.failedMetricIDs.count) 项读取失败")
+                            Text("本地规则解读：\(health.insights.count) 条。缺失不等于正常，读取失败不等于没有记录。")
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-export-completeness")
                     HealthPrimaryButton(
                         title: exportState == .success ? "已生成 PDF" : "生成本地 PDF 健康摘要",
                         icon: "square.and.arrow.up",
@@ -108,11 +113,17 @@ struct ReportView: View {
                     ) {
                         do {
                             guard let report = periodReport, report.period == period else { return }
-                            exportURL = try PDFReportExporter.export(periodReport: report, readings: health.readings,
+                            let url = try PDFReportExporter.export(periodReport: report, readings: health.readings,
                                                                      sleep: health.sleep,
                                                                      insights: health.insights,
                                                                      failedMetricIDs: health.failedMetricIDs,
+                                                                     weeklyLines: weeklySummary.textLines,
                                                                      monthlyLines: monthlySummary.textLines)
+                            exportURL = url
+                            let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
+                            exportInfo = "已生成 \(url.lastPathComponent)"
+                                + (bytes.map { " · \(max(1, $0 / 1024)) KB" } ?? "")
+                                + " · \(ChineseDateTime.full(Date()))"
                             exportState = .success
                         } catch {
                             exportError = error.localizedDescription
@@ -120,6 +131,10 @@ struct ReportView: View {
                         }
                     }
                     .disabled(periodReport?.period != period)
+                    if let exportInfo {
+                        Text(exportInfo).font(.footnote).foregroundStyle(HealthTheme.muted)
+                            .accessibilityIdentifier("report-export-info")
+                    }
                     if let exportURL {
                         ShareLink(item: exportURL) {
                             Label("分享本次 PDF 报告", systemImage: "doc.richtext")
@@ -139,6 +154,7 @@ struct ReportView: View {
             .task(id: LoadKey(period: period, refreshed: health.lastRefreshedAt, retry: retry)) {
                 periodReport = nil
                 exportURL = nil
+                exportInfo = nil
                 exportState = .idle
                 do {
                     let report = try await PeriodHealthReport.read(period: period, repository: HealthKitRepository())
@@ -158,8 +174,39 @@ struct ReportView: View {
         }
     }
 
-    /// 近30天月报：与今日页周报同一生成器、同一数据来源。
-    private var monthlySummary: WeeklyHealthSummary.Result {
+    @ViewBuilder
+    private func summaryCard(_ summary: WeeklyHealthSummary.Result, shareTitle: String,
+                             identifier: String, shareIdentifier: String) -> some View {
+        HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(summary.items) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).font(.headline)
+                        Text(item.detail).font(.subheadline)
+                            .foregroundStyle(HealthTheme.muted)
+                    }
+                }
+                if !summary.missingItems.isEmpty {
+                    Text("数据不足未纳入：" + summary.missingItems.joined(separator: "、")
+                        + "。缺失不等于正常。")
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                }
+                ShareLink(item: summary.shareText(
+                    sourceNote: "本机 Apple 健康（睡眠、步数、静息心率、HRV SDNN）与本机把脉档案，统计至本次读取时刻")) {
+                    Label(shareTitle, systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier(shareIdentifier)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier(identifier)
+    }
+
+    private var weeklySummary: WeeklyHealthSummary.Result { summary(periodDays: 7) }
+    private var monthlySummary: WeeklyHealthSummary.Result { summary(periodDays: 30) }
+
+    /// 周报/月报同一生成器、同一数据来源，仅窗口不同。
+    private func summary(periodDays: Int) -> WeeklyHealthSummary.Result {
         WeeklyHealthSummary.generate(.init(
             sleepHours: health.sleepHistory
                 .filter { $0.hasRecord && !$0.isAnomalous }
@@ -170,7 +217,7 @@ struct ReportView: View {
                 .map { .init(date: $0.recordedAt, value: $0.value) },
             hrvSDNN: (health.trends["hrv"] ?? [])
                 .map { .init(date: $0.recordedAt, value: $0.value) },
-            pulseSessions: pulseSessions), now: Date(), periodDays: 30)
+            pulseSessions: pulseSessions), now: Date(), periodDays: periodDays)
     }
 
     private func loadPulseSessions() {

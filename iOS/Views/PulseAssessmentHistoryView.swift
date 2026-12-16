@@ -11,6 +11,29 @@ struct PulseAssessmentHistoryView: View {
     @State private var backupURL: URL?
     @State private var backupMessage: String?
     @State private var importingBackup = false
+    @State private var pendingImport: (url: URL, preview: PulseBackupService.ImportPreview)?
+    @EnvironmentObject private var journal: JournalStore
+
+    private func inspectionText(_ inspection: PulseBackup.Inspection,
+                                byteCount: Int, checksum: String) -> String {
+        var lines = ["导出于 \(inspection.exportedAt.formatted(date: .abbreviated, time: .shortened)) · 版本 \(inspection.version)"]
+        lines.append("把脉档案 \(inspection.archiveEntryCount) 条 · 报告 \(inspection.snapshotCount) 份 · 问卷 \(inspection.constitutionRecordCount) 条")
+        if let journalCount = inspection.journalEntryCount {
+            lines.append("健康日志 \(journalCount) 条")
+        } else {
+            lines.append("健康日志：旧版备份未包含（不是 0 条）")
+        }
+        if let earliest = inspection.earliestRecordAt, let latest = inspection.latestRecordAt {
+            lines.append("记录范围 \(earliest.formatted(date: .abbreviated, time: .omitted)) – \(latest.formatted(date: .abbreviated, time: .omitted))")
+        }
+        lines.append("文件 \(max(1, byteCount / 1024)) KB · 校验和 \(checksum)")
+        if inspection.issues.isEmpty {
+            lines.append("校验通过。恢复只补入缺失记录，同 ID 不覆盖。")
+        } else {
+            lines.append("校验未通过：" + inspection.issues.joined(separator: "；"))
+        }
+        return lines.joined(separator: "\n")
+    }
 
     private func rateText(_ snapshot: PulseAssessmentSnapshot) -> String {
         guard let rate = snapshot.rate else { return snapshot.outcomeLabel }
@@ -23,9 +46,14 @@ struct PulseAssessmentHistoryView: View {
                     .accessibilityIdentifier("pulse-report-compare")
             }
             Section("本地备份") {
-                Button("导出备份（档案+报告+问卷）") {
-                    do { backupURL = try PulseBackupService.exportFile(); backupMessage = nil }
-                    catch { backupMessage = "备份导出失败，原数据不变。" }
+                Button("导出备份（档案+报告+问卷+日志）") {
+                    do {
+                        let result = try PulseBackupService.exportWithInspection()
+                        backupURL = result.url
+                        backupMessage = inspectionText(result.inspection,
+                                                       byteCount: result.byteCount,
+                                                       checksum: result.checksum)
+                    } catch { backupMessage = "备份导出失败，原数据不变。" }
                 }
                 .accessibilityIdentifier("pulse-backup-export")
                 if let backupURL {
@@ -34,7 +62,7 @@ struct PulseAssessmentHistoryView: View {
                 Button("从备份恢复") { importingBackup = true }
                     .accessibilityIdentifier("pulse-backup-import")
                 if let backupMessage { Text(backupMessage).font(.footnote).foregroundStyle(.secondary) }
-                Text("恢复只补入缺失记录，同 ID 不覆盖；校验失败不改动原数据。")
+                Text("恢复先预检呈现内容与校验和，确认后才写入；只补入缺失记录，同 ID 不覆盖，校验失败或写入失败不改动原数据。")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if let error { Text(error).foregroundStyle(.secondary) }
@@ -69,12 +97,33 @@ struct PulseAssessmentHistoryView: View {
             switch result {
             case .success(let url):
                 do {
-                    let counts = try PulseBackupService.importFile(url)
-                    backupMessage = "恢复完成：新增档案 \(counts.entriesAdded)、报告 \(counts.snapshotsAdded)、问卷 \(counts.constitutionRecordsAdded)，跳过已有 \(counts.skipped)。"
-                    reload()
-                } catch { backupMessage = "恢复失败，备份未通过校验，原数据不变。" }
+                    // 先只读预检，确认后才真正恢复。
+                    pendingImport = (url, try PulseBackupService.inspectFile(url))
+                } catch { backupMessage = "备份文件无法读取或格式不正确，原数据不变。" }
             case .failure:
                 backupMessage = "未选择备份文件。"
+            }
+        }
+        .confirmationDialog("确认从这份备份恢复？",
+            isPresented: Binding(get: { pendingImport != nil },
+                                 set: { if !$0 { pendingImport = nil } })) {
+            if let pending = pendingImport, pending.preview.inspection.isValid {
+                Button("确认恢复（只补缺失，不覆盖）") {
+                    pendingImport = nil
+                    do {
+                        let counts = try PulseBackupService.importFile(pending.url)
+                        backupMessage = "恢复完成：新增档案 \(counts.entriesAdded)、报告 \(counts.snapshotsAdded)、问卷 \(counts.constitutionRecordsAdded)、日志 \(counts.journalEntriesAdded)，跳过已有 \(counts.skipped)。"
+                        journal.reloadFromDisk()
+                        reload()
+                    } catch { backupMessage = "恢复失败，原数据已回滚不变。" }
+                }
+            }
+            Button("取消", role: .cancel) { pendingImport = nil }
+        } message: {
+            if let pending = pendingImport {
+                Text(inspectionText(pending.preview.inspection,
+                                    byteCount: pending.preview.byteCount,
+                                    checksum: pending.preview.checksum))
             }
         }
         .confirmationDialog("删除这份本地报告？", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })) {

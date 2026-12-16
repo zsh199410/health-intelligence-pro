@@ -7,9 +7,32 @@ struct RecordsView: View {
     @State private var showingMeasurement = false
     @State private var showingJournal = false
     @State private var searchText = ""
+    @State private var freshnessFilter: RecordFreshness?
+    @State private var journalCategory: JournalEntry.Category?
+
+    private func freshness(of metric: HealthMetric) -> RecordFreshness {
+        RecordFreshness.classify(recordedAt: health.readings[metric.id]?.recordedAt, now: Date())
+    }
 
     private func visibleMetrics(in group: MetricGroup) -> [HealthMetric] {
-        HealthCatalog.all.filter { $0.group == group && (searchText.isEmpty || $0.name.localizedCaseInsensitiveContains(searchText) || $0.id.localizedCaseInsensitiveContains(searchText)) }
+        HealthCatalog.all.filter {
+            $0.group == group
+                && RecordSearch.metricMatches(query: searchText, id: $0.id, name: $0.name,
+                                              unitText: $0.unitText, groupName: group.rawValue)
+                && (freshnessFilter == nil || freshness(of: $0) == freshnessFilter)
+        }
+    }
+
+    private var visibleJournal: [JournalEntry] {
+        journal.entries.filter {
+            (journalCategory == nil || $0.category == journalCategory)
+                && RecordSearch.journalMatches(query: searchText, title: $0.title,
+                                               detail: $0.detail, categoryName: $0.category.rawValue)
+        }
+    }
+
+    private var isFiltering: Bool {
+        !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
 
     /// One semantic hue per metric group, matching the page accents.
@@ -41,6 +64,29 @@ struct RecordsView: View {
                         Label("健康趋势卡片", systemImage: "chart.xyaxis.line")
                     }
                 }
+                Section("筛选") {
+                    Picker("记录新鲜度", selection: $freshnessFilter) {
+                        Text("全部指标").tag(RecordFreshness?.none)
+                        ForEach(RecordFreshness.allCases, id: \.self) { value in
+                            Text(value.rawValue).tag(RecordFreshness?.some(value))
+                        }
+                    }
+                    .accessibilityIdentifier("records-freshness-filter")
+                    Picker("日志类别", selection: $journalCategory) {
+                        Text("全部日志").tag(JournalEntry.Category?.none)
+                        ForEach(JournalEntry.Category.allCases, id: \.self) { value in
+                            Text(value.rawValue).tag(JournalEntry.Category?.some(value))
+                        }
+                    }
+                    .accessibilityIdentifier("records-journal-filter")
+                    if isFiltering {
+                        Text("筛选结果：指标 \(MetricGroup.allCases.reduce(0) { $0 + visibleMetrics(in: $1).count }) 项 · 日志 \(visibleJournal.count) 条。暂无或陈旧不等于正常。")
+                            .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        Button("清除筛选") {
+                            searchText = ""; freshnessFilter = nil; journalCategory = nil
+                        }
+                    }
+                }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
                     Section(group.rawValue) {
@@ -53,8 +99,10 @@ struct RecordsView: View {
                                         .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(metric.name)
-                                        Text(health.readings[metric.id]?.recordedAt.formatted(date: .abbreviated, time: .omitted)
-                                             ?? "暂无可读取记录")
+                                        Text(health.readings[metric.id].map {
+                                                $0.recordedAt.formatted(date: .abbreviated, time: .omitted)
+                                                    + (freshness(of: metric) == .stale ? " · 超过 7 天未更新" : "")
+                                             } ?? "暂无可读取记录")
                                             .font(.caption).foregroundStyle(HealthTheme.muted)
                                     }
                                     Spacer()
@@ -68,11 +116,11 @@ struct RecordsView: View {
                     }
                     }
                 }
-                if !searchText.isEmpty && MetricGroup.allCases.allSatisfy({ visibleMetrics(in: $0).isEmpty }) {
+                if isFiltering && MetricGroup.allCases.allSatisfy({ visibleMetrics(in: $0).isEmpty }) {
                     Section {
                         HealthEmptyStateView(systemImage: "magnifyingglass",
-                            title: "没有找到「\(searchText)」",
-                            message: "换个关键词试试，例如心率、HRV、血氧；没有记录不等于测量正常。")
+                            title: searchText.isEmpty ? "当前筛选下没有指标" : "没有找到「\(searchText)」",
+                            message: "换个关键词或清除筛选试试，例如心率、HRV、血氧饱和度；没有记录不等于测量正常。")
                     }
                 }
                 Section("个人健康日志") {
@@ -80,8 +128,12 @@ struct RecordsView: View {
                         HealthEmptyStateView(systemImage: "square.and.pencil",
                             title: "暂无笔记",
                             message: "点上方「添加症状、用药或健康笔记」记第一条。")
+                    } else if visibleJournal.isEmpty {
+                        HealthEmptyStateView(systemImage: "magnifyingglass",
+                            title: "当前筛选下没有日志",
+                            message: "换个关键词或清除筛选；日志本身没有被删除。")
                     }
-                    ForEach(journal.entries) { entry in
+                    ForEach(visibleJournal) { entry in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack { Text(entry.category.rawValue).font(.caption).foregroundStyle(HealthTheme.muted)
                                 Spacer()
@@ -90,14 +142,17 @@ struct RecordsView: View {
                             Text(entry.title).font(.headline)
                             if !entry.detail.isEmpty { Text(entry.detail).font(.subheadline) }
                         }.padding(.vertical, 4)
-                    }.onDelete(perform: journal.remove)
+                        .swipeActions {
+                            Button("删除", role: .destructive) { journal.remove(id: entry.id) }
+                        }
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
             .background(HealthTheme.canvas.ignoresSafeArea())
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("健康数据库")
-            .searchable(text: $searchText, prompt: "搜索心率、HRV、血糖等")
+            .searchable(text: $searchText, prompt: "搜索指标或日志，如血氧饱和度、用药")
             .sheet(isPresented: $showingMeasurement) { ManualMeasurementView() }
             .sheet(isPresented: $showingJournal) { JournalEntryView() }
             .alert("本地记录", isPresented: Binding(
@@ -184,7 +239,7 @@ struct JournalEntryView: View {
                 TextField("标题，例如：服药后轻微不适", text: $title)
                 TextField("记录详情", text: $detail, axis: .vertical)
                     .lineLimit(3...8)
-                Text("该笔记只保存在本机应用私有目录中。卸载 App 可能删除数据，请自行导出备份。")
+                Text("该笔记只保存在本机应用私有目录中，并已纳入「身体报告历史 → 本地备份」的导出与恢复。卸载 App 可能删除数据，请先导出备份。")
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             .navigationTitle("新增健康记录")
