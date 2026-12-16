@@ -6,15 +6,29 @@ import HealthCore
 enum PDFReportExporter {
     static func export(periodReport: PeriodHealthReport, readings: [String: MetricReading], sleep: SleepSummary?,
                        insights: [HealthInsight], failedMetricIDs: [String] = [],
-                       monthlyLines: [String] = []) throws -> URL {
+                       weeklyLines: [String] = [], monthlyLines: [String] = []) throws -> URL {
         let generatedAt = Date()
+        let stampFormatter = DateFormatter()
+        stampFormatter.locale = Locale(identifier: "en_US_POSIX")
+        stampFormatter.dateFormat = "yyyyMMdd-HHmm"
         let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent("HealthReport-\(UUID().uuidString).pdf")
+            .appendingPathComponent("HealthReport-\(stampFormatter.string(from: generatedAt)).pdf")
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
         let data = renderer.pdfData { context in
-            context.beginPage()
             let margin: CGFloat = 42
             var cursor: CGFloat = 48
+            var pageNumber = 0
+            func beginPage() {
+                context.beginPage()
+                pageNumber += 1
+                cursor = 48
+                let footer = "健康中枢 · 个人健康摘要 · 第 \(pageNumber) 页 · 本机生成，未上传"
+                (footer as NSString).draw(
+                    in: CGRect(x: margin, y: 812, width: 595 - margin * 2, height: 14),
+                    withAttributes: [.font: UIFont.systemFont(ofSize: 8),
+                                     .foregroundColor: UIColor.gray])
+            }
+            beginPage()
             func draw(_ text: String, size: CGFloat, bold: Bool = false, tint: UIColor = .black) {
                 let font: UIFont = bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size)
                 let style = NSMutableParagraphStyle(); style.lineBreakMode = .byWordWrapping
@@ -26,8 +40,8 @@ enum PDFReportExporter {
                     with: CGSize(width: maxWidth, height: 1200),
                     options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attributes, context: nil)
                 let requiredHeight = max(ceil(bounds.height), size + 4)
-                if cursor + requiredHeight > 805 {
-                    context.beginPage(); cursor = 48
+                if cursor + requiredHeight > 800 {
+                    beginPage()
                 }
                 (text as NSString).draw(in: CGRect(x: margin, y: cursor, width: maxWidth, height: requiredHeight + 3),
                                         withAttributes: attributes)
@@ -35,13 +49,31 @@ enum PDFReportExporter {
             }
             draw("健康中枢 · 个人健康摘要", size: 22, bold: true)
             draw("生成于 \(generatedAt.formatted(date: .complete, time: .shortened)) · 来自本机 HealthKit 记录", size: 10)
+            draw("导出完整性清单", size: 16, bold: true)
+            let periodWithData = periodReport.rows.filter { $0.result != "暂无可读取记录" && $0.result != "读取失败" }.count
+            draw("· 时段报告：\(periodReport.rows.count) 项中 \(periodWithData) 项有记录", size: 11)
+            draw("· 周报小结（近7天）：\(weeklyLines.isEmpty ? "未纳入" : "已纳入")", size: 11)
+            draw("· 月报小结（近30天）：\(monthlyLines.isEmpty ? "未纳入" : "已纳入")", size: 11)
+            draw("· 最近记录快照：\(HealthCatalog.all.count) 项指标中 \(readings.count) 项有记录，\(failedMetricIDs.count) 项读取失败", size: 11)
+            draw("· 本地规则解读：\(insights.count) 条", size: 11)
+            draw("缺失或读取失败的项目在下文逐项列明；缺失不等于正常，读取失败不等于没有记录。", size: 10)
+            cursor += 8
             draw("时段报告 · Apple 健康日统计", size: 16, bold: true)
             draw(periodReport.rangeText, size: 11)
             for row in periodReport.rows {
                 draw("\(row.name) · \(row.result) · \(row.detail)", size: 11)
             }
+            if !weeklyLines.isEmpty {
+                beginPage()
+                draw("周报小结 · 近7天", size: 16, bold: true)
+                draw("数据来源：本机 Apple 健康与本机把脉档案；缺失项目逐项列明，缺失不等于正常。", size: 10)
+                for line in weeklyLines.dropFirst() {
+                    draw(line, size: 11)
+                }
+                cursor += 8
+            }
             if !monthlyLines.isEmpty {
-                context.beginPage(); cursor = 48
+                beginPage()
                 draw("月报小结 · 近30天", size: 16, bold: true)
                 draw("数据来源：本机 Apple 健康与本机把脉档案；缺失项目逐项列明，缺失不等于正常。", size: 10)
                 for line in monthlyLines.dropFirst() {
@@ -81,6 +113,9 @@ enum PDFReportExporter {
                 draw("睡眠分期记录：\(sleep.totalAsleepMinutes / 60) 小时 \(sleep.totalAsleepMinutes % 60) 分", size: 13, bold: true)
             }
             draw("本地规则解读", size: 16, bold: true)
+            if insights.isEmpty {
+                draw("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示；暂无观察不等于一切正常。", size: 11)
+            }
             for item in insights {
                 draw(item.title, size: 12, bold: true)
                 draw(item.body, size: 11)
