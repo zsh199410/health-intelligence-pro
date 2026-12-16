@@ -31,6 +31,7 @@ struct ReportView: View {
                                 .font(.subheadline).foregroundStyle(.white.opacity(0.8))
                             Image(systemName: "doc.text.magnifyingglass")
                                 .font(.system(.largeTitle, design: .rounded)).foregroundStyle(.white.opacity(0.8))
+                                .accessibilityHidden(true)
                         }
                     }
                     SectionHeadline(title: "时段报告", subtitle: "本机 Apple 健康 · 统计至本次读取时刻")
@@ -39,6 +40,7 @@ struct ReportView: View {
                         Text("近 7 天").tag(ReportPeriod.week)
                         Text("近 30 天").tag(ReportPeriod.month)
                     }.pickerStyle(.segmented)
+                    .accessibilityHint("选择今日、近 7 天或近 30 天报告")
                     if let report = periodReport, report.period == period {
                         Text(report.rangeText).font(.footnote)
                         HealthCard {

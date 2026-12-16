@@ -198,14 +198,12 @@ struct ModuleCardContent: View {
                     Text(module.supportingLine)
                         .font(HealthTheme.v3AuxFont)
                         .foregroundStyle(HealthTheme.v3Muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(module.levelLine)
                     .font(HealthTheme.v3AuxFont)
                     .foregroundStyle(module.levelColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -271,8 +269,7 @@ struct MetricCard: View {
                     Text(reading.map { ChineseDateTime.full($0.recordedAt) } ?? emptyText)
                         .font(.caption2)
                         .foregroundStyle(HealthTheme.v3Muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(reading.map { $0.source.isEmpty ? "来源：Apple 健康" : "来源：Apple 健康 · \($0.source)" } ?? "来源 —")
                         .font(.caption2)
                         .foregroundStyle(HealthTheme.v3Muted)
@@ -502,6 +499,28 @@ struct V3StaleBanner: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(HealthTheme.v3Energy.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Unified empty state (stage-5 UI spec): plain-language title + reason,
+/// semantic colors, wraps at accessibility Dynamic Type sizes, and reads
+/// as one VoiceOver element. Status is never conveyed by color alone.
+struct HealthEmptyStateView: View {
+    let systemImage: String
+    let title: String
+    let message: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(HealthTheme.ink)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(HealthTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }

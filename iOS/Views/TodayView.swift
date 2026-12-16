@@ -40,9 +40,10 @@ struct TodayView: View {
                     stateContent
                     footer
                 }
-                .padding(.horizontal, HealthTheme.v3Margin)
-                .padding(.bottom, 28)
+                .padding(.horizontal, HealthTheme.pageMargin)
             }
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
+            .scrollBounceBehavior(.basedOnSize)
             .background(HealthTheme.v3Canvas.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -27,7 +27,9 @@ struct HeartView: View {
                             .background(HealthTheme.coral.opacity(0.1), in: RoundedRectangle(cornerRadius: 18))
                         VStack(alignment: .leading, spacing: 6) {
                             Text("心脏健康").font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                                .accessibilityAddTraits(.isHeader)
                             Text("理解变化，不由单次数值推断疾病")
+                                .fixedSize(horizontal: false, vertical: true)
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
                         }
                     }

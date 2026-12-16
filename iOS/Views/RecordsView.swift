@@ -50,6 +50,7 @@ struct RecordsView: View {
                                     Image(systemName: metric.symbol)
                                         .frame(width: 24)
                                         .foregroundStyle(groupTint(group))
+                                        .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(metric.name)
                                         Text(health.readings[metric.id]?.recordedAt.formatted(date: .abbreviated, time: .omitted)
@@ -60,14 +61,25 @@ struct RecordsView: View {
                                     Text(health.readings[metric.id].map { "\(metric.display($0.value)) \(metric.unitText)" } ?? "—")
                                         .font(.subheadline.monospacedDigit())
                                 }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(health.readings[metric.id].map { "\(metric.name)，\(metric.display($0.value)) \(metric.unitText)" } ?? "\(metric.name)，暂无可读取记录")
                             }
                         }
                     }
                     }
                 }
+                if !searchText.isEmpty && MetricGroup.allCases.allSatisfy({ visibleMetrics(in: $0).isEmpty }) {
+                    Section {
+                        HealthEmptyStateView(systemImage: "magnifyingglass",
+                            title: "没有找到「\(searchText)」",
+                            message: "换个关键词试试，例如心率、HRV、血氧；没有记录不等于测量正常。")
+                    }
+                }
                 Section("个人健康日志") {
                     if journal.entries.isEmpty {
-                        Text("暂无笔记。点上方「添加症状、用药或健康笔记」记第一条。").foregroundStyle(HealthTheme.muted)
+                        HealthEmptyStateView(systemImage: "square.and.pencil",
+                            title: "暂无笔记",
+                            message: "点上方「添加症状、用药或健康笔记」记第一条。")
                     }
                     ForEach(journal.entries) { entry in
                         VStack(alignment: .leading, spacing: 4) {

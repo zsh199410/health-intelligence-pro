@@ -18,6 +18,8 @@ struct SleepView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("睡眠，是身体的修复时间")
                         .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     if let summary = health.sleep, let window = health.sleepWindow {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("最近一夜主睡眠").font(.headline)
@@ -82,7 +84,7 @@ struct SleepView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
             }
-            .safeAreaPadding(.bottom, 28)
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .background(HealthTheme.canvas.ignoresSafeArea())
             .navigationTitle("睡眠健康")
             .task {

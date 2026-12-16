@@ -22,6 +22,7 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "lock.shield.fill")
                             .foregroundStyle(HealthTheme.teal).font(.title2)
+                            .accessibilityHidden(true)
                             .frame(width: 48, height: 48)
                             .background(HealthTheme.teal.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
                         VStack(alignment: .leading, spacing: 4) {
@@ -38,6 +39,7 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                    .accessibilityHint("选择浅色、深色或跟随系统外观")
                     Text("跟随系统会随 iPhone 的浅色/深色设置自动切换；切换主题不会重新加载数据或丢失当前页面。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
