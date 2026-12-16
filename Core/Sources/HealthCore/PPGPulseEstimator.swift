@@ -19,6 +19,11 @@ public enum PPGPulseEstimator {
         public let intervalCV: Double?
         /// Channel that produced this diagnosis: "red", "green" or "blue".
         public let channel: String
+        /// Camera presentation times bounding the accepted stable segment,
+        /// so callers can judge contact over the segment actually reported
+        /// instead of the whole window. Nil when no segment was accepted.
+        public let segmentStartTime: TimeInterval?
+        public let segmentEndTime: TimeInterval?
     }
 
     public static func estimate(_ frames: [PPGCameraFrame]) -> Estimate? {
@@ -43,7 +48,8 @@ public enum PPGPulseEstimator {
         guard PPGCaptureQuality.assess(frames) == .readyForAnalysis,
               frames.first != nil, frames.last != nil else {
             return Diagnosis(estimate: nil, reasonCode: "E-QUALITY", peakCount: 0,
-                             intervalMedian: nil, intervalCV: nil, channel: "red")
+                             intervalMedian: nil, intervalCV: nil, channel: "red",
+                             segmentStartTime: nil, segmentEndTime: nil)
         }
         let channels: [(name: String, values: [Double])] = [
             ("red", frames.map(\.redLevel)),
@@ -79,13 +85,28 @@ public enum PPGPulseEstimator {
         // Independently analyzable channels must agree. A large optical swing
         // alone cannot resolve motion, harmonics or conflicting periodicities.
         // This is an experimental rejection threshold, not an accuracy claim.
-        if let low = valid.compactMap({ $0.diagnosis.estimate?.beatsPerMinute }).min(),
-           let high = valid.compactMap({ $0.diagnosis.estimate?.beatsPerMinute }).max(),
-           high - low > max(5, 0.10 * low), let best = valid.first {
+        // Two channels agreeing within the tolerance corroborate each other;
+        // a lone dissenting third channel (blue in particular is known to
+        // lock onto drift/harmonics at low torch levels) does not veto a
+        // corroborated pair. With no agreeing pair, conflict still rejects.
+        func agree(_ a: Double, _ b: Double) -> Bool {
+            abs(a - b) <= max(5, 0.10 * min(a, b))
+        }
+        if let corroborated = valid.first(where: { candidate in
+            guard let rate = candidate.diagnosis.estimate?.beatsPerMinute else { return false }
+            return valid.contains {
+                $0.diagnosis.channel != candidate.diagnosis.channel
+                    && ($0.diagnosis.estimate.map { agree($0.beatsPerMinute, rate) } ?? false)
+            }
+        }) {
+            return corroborated.diagnosis
+        }
+        if valid.count >= 2, let best = valid.first {
             return Diagnosis(estimate: nil, reasonCode: "E-CHANNEL-CONFLICT",
                              peakCount: best.diagnosis.peakCount,
                              intervalMedian: best.diagnosis.intervalMedian,
-                             intervalCV: best.diagnosis.intervalCV, channel: best.diagnosis.channel)
+                             intervalCV: best.diagnosis.intervalCV, channel: best.diagnosis.channel,
+                             segmentStartTime: nil, segmentEndTime: nil)
         }
         if let accepted = valid.first {
             return accepted.diagnosis
@@ -94,7 +115,8 @@ public enum PPGPulseEstimator {
             return best.diagnosis
         }
         return Diagnosis(estimate: nil, reasonCode: "E-SWING", peakCount: 0,
-                         intervalMedian: nil, intervalCV: nil, channel: "red")
+                         intervalMedian: nil, intervalCV: nil, channel: "red",
+                         segmentStartTime: nil, segmentEndTime: nil)
     }
 
     /// Linear trend removal first, so a steady brightness ramp from pressure
@@ -144,24 +166,60 @@ public enum PPGPulseEstimator {
     private static func diagnoseChannel(frames: [PPGCameraFrame],
                                         samples: [(time: TimeInterval, value: Double)],
                                         swing: Double, channel: String) -> Diagnosis {
+        guard let first = frames.first, let last = frames.last else {
+            return Diagnosis(estimate: nil, reasonCode: "E-QUALITY", peakCount: 0,
+                             intervalMedian: nil, intervalCV: nil, channel: channel,
+                             segmentStartTime: nil, segmentEndTime: nil)
+        }
+        // Relative swing gate on the DC-normalized signal (0.2% modulation).
+        guard swing >= 0.002 else {
+            return Diagnosis(estimate: nil, reasonCode: "E-SWING", peakCount: 0,
+                             intervalMedian: nil, intervalCV: nil, channel: channel,
+                             segmentStartTime: nil, segmentEndTime: nil)
+        }
+
+        // Thresholds from the whole window first, then from the later
+        // window only, so a large-amplitude settling head cannot mask the
+        // stable pulse. Both peak sets face the same acceptance bars; the
+        // winner is chosen by acceptance and stable-segment span, never by
+        // raw peak count alone (more peaks can mean harmonic double-counts).
+        let tail = samples.filter { $0.time - first.timestamp >= 3 }
+        let whole = Self.evaluatePeakTimes(
+            Self.peakTimes(samples: samples, thresholdSamples: samples),
+            first: first, last: last, channel: channel)
+        let retry = Self.evaluatePeakTimes(
+            Self.peakTimes(samples: samples, thresholdSamples: tail),
+            first: first, last: last, channel: channel)
+        return Self.preferred(whole, retry)
+    }
+
+    private static func preferred(_ a: Diagnosis, _ b: Diagnosis) -> Diagnosis {
+        let aSpan = (a.segmentEndTime ?? 0) - (a.segmentStartTime ?? 0)
+        let bSpan = (b.segmentEndTime ?? 0) - (b.segmentStartTime ?? 0)
+        if (a.estimate != nil) != (b.estimate != nil) {
+            return a.estimate != nil ? a : b
+        }
+        if a.estimate != nil { return bSpan > aSpan ? b : a }
+        // Both rejected: keep the one that found the longer stable run
+        // (reported via peak count of the segment-bearing diagnosis),
+        // so diagnostics describe the best evidence, not the noisiest.
+        if a.reasonCode == "E-SEGMENT" || b.reasonCode == "E-SEGMENT" {
+            if a.reasonCode != b.reasonCode {
+                return a.reasonCode == "E-SEGMENT" ? a : b
+            }
+        }
+        return b.peakCount > a.peakCount ? b : a
+    }
+
+    private static func evaluatePeakTimes(
+        _ times: [TimeInterval], first: PPGCameraFrame,
+        last: PPGCameraFrame, channel: String) -> Diagnosis {
         func reject(_ code: String, peaks: Int = 0,
                     median: TimeInterval? = nil, cv: Double? = nil) -> Diagnosis {
             Diagnosis(estimate: nil, reasonCode: code, peakCount: peaks,
-                      intervalMedian: median, intervalCV: cv, channel: channel)
+                      intervalMedian: median, intervalCV: cv, channel: channel,
+                      segmentStartTime: nil, segmentEndTime: nil)
         }
-        guard let first = frames.first, let last = frames.last else {
-            return reject("E-QUALITY")
-        }
-        // Relative swing gate on the DC-normalized signal (0.2% modulation).
-        guard swing >= 0.002 else { return reject("E-SWING") }
-
-        // Thresholds from the whole window first. If that finds more peaks
-        // with thresholds from the later window only, use those, so a
-        // large-amplitude settling head cannot mask the stable pulse.
-        let tail = samples.filter { $0.time - first.timestamp >= 3 }
-        var times = Self.peakTimes(samples: samples, thresholdSamples: samples)
-        let retry = Self.peakTimes(samples: samples, thresholdSamples: tail)
-        if retry.count > times.count { times = retry }
         guard times.count >= 2 else { return reject("E-PEAKS", peaks: times.count) }
         let intervals = zip(times.dropFirst(), times).map { $0.0 - $0.1 }
 
@@ -203,7 +261,9 @@ public enum PPGPulseEstimator {
         return Diagnosis(
             estimate: Estimate(beatsPerMinute: 60 / median, intervals: segmentIntervals),
             reasonCode: "E-OK", peakCount: times.count,
-            intervalMedian: median, intervalCV: cv, channel: channel)
+            intervalMedian: median, intervalCV: cv, channel: channel,
+            segmentStartTime: times[segment.start],
+            segmentEndTime: times[segment.end + 1])
     }
 
     /// Hysteresis peak detection: each excursion must cross both thresholds.
@@ -230,6 +290,14 @@ public enum PPGPulseEstimator {
             } else if armed && sample.value >= upper && sample.value > (peak?.value ?? -.infinity) {
                 peak = sample
             }
+        }
+        // Flush a final excursion whose maximum was observed and has
+        // started falling; dropping it loses the last beat and can push
+        // an otherwise stable segment under the span bar. A peak sitting
+        // on the very last sample is truncated and stays uncounted.
+        if let peak, let lastSample = samples.last,
+           peak.time < lastSample.time, lastSample.value < peak.value {
+            times.append(peak.time)
         }
         return times
     }

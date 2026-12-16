@@ -116,6 +116,8 @@ public enum PPGCaptureQuality {
         var clippedFrames = 0
         var mean = 0.0
         var squaredDeviations = 0.0
+        var greenMean = 0.0
+        var greenSquaredDeviations = 0.0
 
         for (index, frame) in frames.enumerated() {
             guard frame.timestamp.isFinite,
@@ -159,6 +161,9 @@ public enum PPGCaptureQuality {
             let delta = frame.redLevel - mean
             mean += delta / Double(index + 1)
             squaredDeviations += delta * (frame.redLevel - mean)
+            let greenDelta = frame.greenLevel - greenMean
+            greenMean += greenDelta / Double(index + 1)
+            greenSquaredDeviations += greenDelta * (frame.greenLevel - greenMean)
         }
 
         let duration = last.timestamp - first.timestamp
@@ -167,7 +172,12 @@ public enum PPGCaptureQuality {
             return .irregularTiming
         }
         guard Double(clippedFrames) / Double(frames.count) < 0.1 else { return .excessiveClipping }
-        guard sqrt(squaredDeviations / Double(frames.count)) >= 0.0005 else { return .flatSignal }
+        // Flat means no channel carries variation. A saturated-flat red
+        // channel with a live green pulsation is analyzable by the
+        // estimator's per-channel bars; red-only flatness over-rejected it.
+        guard sqrt(squaredDeviations / Double(frames.count)) >= 0.0005
+                || sqrt(greenSquaredDeviations / Double(frames.count)) >= 0.0005
+        else { return .flatSignal }
         if first.spatialContrast != nil && max(contrastEnergy.x, contrastEnergy.y) > 0.64 * commonEnergy {
             // Spatial contrast energy alone over-rejects weak-signal
             // recordings: at low torch levels the common pulsation energy
