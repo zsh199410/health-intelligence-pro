@@ -58,6 +58,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
     private var torchLevel: Float = 0.1
     private var configureAttempts = 0
     private var sessionRebuilds = 0
+    private var rebuildPending = false
+    private var tickScheduled = false
+    private var lastTorchAdaptAt: TimeInterval?
     private var sessionObservers: [NSObjectProtocol] = []
     private let queue = DispatchQueue(label: "health.ppg.capture")
     private var captureID: UUID?
@@ -81,6 +84,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             self.torchLevel = 0.1
             self.configureAttempts = 0
             self.sessionRebuilds = 0
+            self.rebuildPending = false
+            self.lastTorchAdaptAt = nil
             self.publish(Snapshot(stage: .requestingPermission, message: "等待相机权限"))
             AVCaptureDevice.requestAccess(for: .video) { allowed in
                 self.queue.async {
@@ -211,10 +216,37 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
         camera = nil
     }
 
-    /// Screen lock / interruption can leave a dead session behind.
-    /// Before acquisition starts, rebuild from scratch when the system
-    /// says the interruption ended or the session hit a runtime error;
-    /// mid-acquisition interruptions still stop via the view lifecycle.
+    /// Rebuild from scratch after an interruption/runtime error that hit
+    /// before the analysis window (positioning or the discarded settle
+    /// head). Mid-analysis interruptions still finish: frames already
+    /// collected cannot be spliced across a gap. Returns false when the
+    /// rebuild budget is spent or analysis is already under way.
+    @discardableResult
+    private func rebuildSession(id: UUID) -> Bool {
+        guard captureID == id, !rebuildPending, sessionRebuilds < 2 else { return false }
+        let inSettle = measureStartedAt.map {
+            ProcessInfo.processInfo.systemUptime - $0 < Self.settleDuration
+        } ?? false
+        guard measureStartedAt == nil || inSettle else { return false }
+        rebuildPending = true
+        sessionRebuilds += 1
+        measureStartedAt = nil
+        coveredSince = nil
+        frames.removeAll()
+        teardownSession()
+        publish(Snapshot(stage: .preparing,
+                         message: "相机已恢复，正在重新准备…"))
+        queue.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.captureID == id else { return }
+            self.rebuildPending = false
+            guard self.session == nil else { return }
+            self.startedAt = ProcessInfo.processInfo.systemUptime
+            self.lastFrameReceivedAt = nil
+            self.configure(id: id)
+        }
+        return true
+    }
+
     private func observeSession(id: UUID, session: AVCaptureSession) {
         let center = NotificationCenter.default
         let names: [Notification.Name] = [
@@ -226,18 +258,8 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                                               queue: nil) { [weak self] _ in
                 guard let self else { return }
                 self.queue.async {
-                    guard self.captureID == id, self.session === session,
-                          self.measureStartedAt == nil,
-                          self.sessionRebuilds < 2 else { return }
-                    self.sessionRebuilds += 1
-                    self.teardownSession()
-                    self.publish(Snapshot(stage: .preparing,
-                                          message: "相机已恢复，正在重新准备…"))
-                    self.queue.asyncAfter(deadline: .now() + 0.8) { [weak self] in
-                        guard let self, self.captureID == id,
-                              self.session == nil else { return }
-                        self.configure(id: id)
-                    }
+                    guard self.session === session else { return }
+                    self.rebuildSession(id: id)
                 }
             }
             sessionObservers.append(observer)
@@ -246,6 +268,9 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
 
     private func adaptTorch(id: UUID) {
         guard captureID == id, let camera else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let last = lastTorchAdaptAt, now - last < 0.6 { return }
+        lastTorchAdaptAt = now
         let recent = Array(frames.suffix(15))
         let meanRed = recent.isEmpty ? 0
             : recent.reduce(0) { $0 + $1.redLevel } / Double(recent.count)
@@ -283,23 +308,44 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
     /// Monotonic elapsed time is a progress indication, not signal quality.
     /// The timer also checks conditions when no camera frames arrive.
     private func scheduleTick(id: UUID) {
+        // One tick chain per capture: a rebuild's configure must not
+        // spawn a second chain beside the surviving one.
+        guard !tickScheduled else { return }
+        tickScheduled = true
         queue.asyncAfter(deadline: .now() + 0.2) { [weak self] in
             self?.tick(id: id)
         }
     }
 
     private func tick(id: UUID) {
+        tickScheduled = false
         guard captureID == id, let startedAt else { return }
         guard ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else {
             finish("设备温度升高，采集已停止。")
             return
         }
-        guard session?.isRunning == true, session?.isInterrupted == false else {
-            finish("相机采集被中断，请重新测量。")
+        let now = ProcessInfo.processInfo.systemUptime
+        if rebuildPending {
+            scheduleTick(id: id)
             return
         }
-        let now = ProcessInfo.processInfo.systemUptime
-        if let failure = PPGCaptureSafety.failure(now: now, started: startedAt, lastFrame: lastFrameReceivedAt) {
+        guard session?.isRunning == true, session?.isInterrupted == false else {
+            // The 0.2s tick used to finish here before interruptionEnded
+            // could trigger a rebuild, so a brief lock/call during
+            // positioning was unrecoverable despite the rebuild path.
+            if rebuildSession(id: id) {
+                scheduleTick(id: id)
+            } else {
+                finish("相机采集被中断，请重新测量。")
+            }
+            return
+        }
+        // Illumination safety counts continuous covered acquisition:
+        // positioning time before measure start must not eat the budget
+        // (precision runs 32s; >13s positioning tripped the 45s limit
+        // mid-measurement). Positioning itself is capped below.
+        let safetyStarted = measureStartedAt.map { $0 - Self.settleDuration } ?? startedAt
+        if let failure = PPGCaptureSafety.failure(now: now, started: safetyStarted, lastFrame: lastFrameReceivedAt) {
             let message = failure == .illuminationLimit
                 ? "补光已达安全时限，已停止。请移开手指休息后重试。"
                 : "相机未持续提供新画面，已关闭补光，请重新测量。"
@@ -307,7 +353,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             return
         }
         if measureStartedAt == nil {
-            if now - startedAt > 60 {
+            if now - startedAt > 40 {
                 finish("长时间未盖严，请调整手指位置后重试。")
                 return
             }
@@ -339,7 +385,14 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                 }
             } else {
                 coveredSince = nil
-                if meanRed < 0.3 && contactRatio >= 0.5 { adaptTorch(id: id) }
+                // Adapt both ways: a saturated fingertip (meanRed above
+                // the 0.85 start gate) previously never stepped the torch
+                // down during positioning and could only time out.
+                let meanClipped = recent.isEmpty ? 0
+                    : recent.reduce(0) { $0 + $1.clippedFraction } / Double(recent.count)
+                if contactRatio >= 0.5 && (meanRed < 0.3 || meanRed > 0.85 || meanClipped > 0.1) {
+                    adaptTorch(id: id)
+                }
             }
             let visible = Array(frames.suffix(96))
             let contrast = recent.isEmpty ? SIMD2<Double>.zero
@@ -385,6 +438,7 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
             visible = []
         }
         let settling = totalElapsed < Self.settleDuration
+        if settling { adaptTorch(id: id) }
         let recent = Array(frames.suffix(24))
         let contactRatio = recent.isEmpty ? 0
             : Double(recent.filter(\.contact).count) / Double(recent.count)
@@ -448,12 +502,6 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                    diagnostics: diagnostics, rejectCode: quality.code)
             return
         }
-        let contactFraction = diagnostics?.contactFraction ?? 0
-        guard contactFraction >= 0.90 else {
-            finish("指尖覆盖信号不稳定，请调整位置后重测。", waveform: analysis,
-                   diagnostics: diagnostics, rejectCode: "C-COVERAGE")
-            return
-        }
         let diagnosis = PPGPulseEstimator.diagnose(analysis)
         guard let estimate = diagnosis.estimate else {
             let message = diagnosis.reasonCode == "E-CHANNEL-CONFLICT"
@@ -464,6 +512,25 @@ final class PPGCameraCapture: NSObject, ObservableObject, AVCaptureVideoDataOutp
                    peakCount: diagnosis.peakCount, intervalCV: diagnosis.intervalCV,
                    channel: diagnosis.channel)
             return
+        }
+        // Contact is judged over the accepted stable segment actually
+        // reported, not the whole window: a brief lift in the discarded
+        // tail no longer voids a fully covered segment. The 0.90 bar
+        // itself is unchanged.
+        if let segStart = diagnosis.segmentStartTime,
+           let segEnd = diagnosis.segmentEndTime {
+            let segmentFrames = analysis.filter {
+                $0.timestamp >= segStart && $0.timestamp <= segEnd
+            }
+            let segmentContact = segmentFrames.isEmpty ? 0
+                : Double(segmentFrames.filter(\.contact).count) / Double(segmentFrames.count)
+            guard segmentContact >= 0.90 else {
+                finish("指尖覆盖信号不稳定，请调整位置后重测。", waveform: analysis,
+                       diagnostics: diagnostics, rejectCode: "C-COVERAGE",
+                       peakCount: diagnosis.peakCount,
+                       intervalCV: diagnosis.intervalCV, channel: diagnosis.channel)
+                return
+            }
         }
         var window: ClosedRange<Date>?
         if let anchor = clockAnchor, let first = analysis.first, let last = analysis.last {
