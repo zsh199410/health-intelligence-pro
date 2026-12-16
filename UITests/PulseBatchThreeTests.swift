@@ -75,6 +75,14 @@ final class PulseBatchThreeTests: XCTestCase {
 
     private func tap(_ id: String, down: Bool = false) {
         let target = app.buttons[id]
+        // Wait for the element to exist before scrolling for it. Scrolling
+        // for a not-yet-existing element (e.g. ppg-start while the push
+        // from 把脉中心 has not landed, or after a quick-entry tap that
+        // missed during scroll deceleration) drags the wrong page 18
+        // times and ends in "No matches found" instead of waiting for
+        // the destination page. Existence first, then settled scrolling.
+        XCTAssertTrue(target.waitForExistence(timeout: 15),
+                      "\(id) never appeared")
         XCTAssertTrue(scrollToHittable(target, preferDown: down),
                       "\(id) never became hittable")
         XCTAssertTrue(waitHittable(target, timeout: 10), id)
@@ -149,7 +157,22 @@ final class PulseBatchThreeTests: XCTestCase {
         tapBack("把脉中心")
         XCTAssertTrue(app.buttons["ppg-center-quick-entry"].waitForExistence(timeout: 10),
                       "quick entry must exist after returning to 把脉中心")
+        // The quick entry sits at the top of 把脉中心 while this flow
+        // returns from the history stack with a retained scroll offset,
+        // so its tap can land while the scroll view is still settling
+        // and miss the NavigationLink entirely. Other suites wait for
+        // the capture page's navigation bar after this tap; this one
+        // went straight for ppg-start, which does not exist until the
+        // push lands. Wait for the destination, re-tapping the entry
+        // once if the first tap missed, before touching ppg-start.
         tap("ppg-center-quick-entry", down: true)
+        if !app.navigationBars["指尖脉搏信号"].waitForExistence(timeout: 10) {
+            tap("ppg-center-quick-entry", down: true)
+            XCTAssertTrue(app.navigationBars["指尖脉搏信号"].waitForExistence(timeout: 15),
+                          "capture page never appeared after quick entry")
+        }
+        XCTAssertTrue(app.buttons["ppg-start"].waitForExistence(timeout: 15),
+                      "ppg-start never appeared on capture page")
         addUIInterruptionMonitor(withDescription: "相机权限") { alert in
             for name in ["Allow", "允许", "OK", "好"] where alert.buttons[name].exists { alert.buttons[name].tap(); return true }
             return false
