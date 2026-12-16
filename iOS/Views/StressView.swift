@@ -19,6 +19,8 @@ import HealthCore
 struct StressView: View {
     @EnvironmentObject private var health: HealthViewModel
     @StateObject private var loader: StressDataLoader
+    @State private var analysisRange: StressAnalysisRange = .month
+    @State private var analysisMetricID = "hrv"
 
     init() {
         _loader = StateObject(wrappedValue: StressDataLoader(repository: HealthKitRepository()))
@@ -210,6 +212,7 @@ struct StressView: View {
                 trendSection
                 constituentsSection
                 baselineSection
+                analysisSection
                 activityNoteCard
                 disclaimerCard
             }
@@ -416,6 +419,251 @@ struct StressView: View {
             return "\(formatted) \(unit)（当日 \(sign)\(percent)%）"
         }
         return "\(formatted) \(unit)"
+    }
+
+
+    // MARK: - 分析区（周/月/年 · 中位数 · 分布 · 星期 · 日历 · 时段）
+
+    private var analysisMetricName: String { analysisMetricID == "hrv" ? "HRV" : "静息心率" }
+    private var analysisUnit: String { analysisMetricID == "hrv" ? "毫秒" : "次/分" }
+    private var analysisLowerIsTired: Bool { analysisMetricID == "hrv" }
+
+    private var analysisSummary: StressAnalysisSummary {
+        StressAnalysis.summarize(
+            points: health.trends[analysisMetricID] ?? [],
+            range: analysisRange, now: Date())
+    }
+
+    private var analysisBuckets: [StressHourBucket] {
+        StressAnalysis.hourBuckets(hours: stressHours)
+    }
+
+    private var analysisSection: some View {
+        let summary = analysisSummary
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "压力分析", subtitle: "生理负荷信号估算的构成指标回顾 · 不是压力诊断")
+            V3Card {
+                VStack(alignment: .leading, spacing: 14) {
+                    Picker("时间范围", selection: $analysisRange) {
+                        ForEach(StressAnalysisRange.allCases, id: \.self) { range in
+                            Text(range.rawValue).tag(range)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("stress-analysis-range")
+                    .onChange(of: analysisRange) { _, range in
+                        if range == .year {
+                            Task {
+                                for id in ["hrv", "restingHeartRate"] {
+                                    if let metric = HealthCatalog.byID[id] {
+                                        await health.loadTrend(for: metric, days: 365)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Picker("指标", selection: $analysisMetricID) {
+                        Text("HRV").tag("hrv")
+                        Text("静息心率").tag("restingHeartRate")
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("stress-analysis-metric")
+
+                    if summary.isEmpty {
+                        Text("这个时间范围里没有\(analysisMetricName)记录。没有记录不代表身体状态好，只是没测或没同步。")
+                            .font(HealthTheme.v3BodyFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    } else {
+                        analysisMedianRow(summary)
+                        analysisTrendBars(summary)
+                        analysisDistributionRow(summary)
+                        analysisWeekdayBlock(summary)
+                        analysisCalendar(summary)
+                    }
+                    analysisHourBuckets
+                    ShareLink(item: StressAnalysis.exportText(
+                        metricName: analysisMetricName, unit: analysisUnit,
+                        summary: summary, buckets: analysisBuckets,
+                        lowerIsTired: analysisLowerIsTired)) {
+                        Label("导出分析摘要", systemImage: "square.and.arrow.up")
+                            .font(HealthTheme.v3BodyFont.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("stress-analysis-export")
+                    Text("估算依据：HRV、静息心率、静息时段心率与呼吸频率相对个人基线的变化；分析区只回顾这些构成指标的记录分布，不生成新的压力分数。")
+                        .font(HealthTheme.v3AuxFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                }
+            }
+        }
+    }
+
+    private func analysisMedianRow(_ summary: StressAnalysisSummary) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(analysisMetricName)中位数")
+                    .font(HealthTheme.v3AuxFont)
+                    .foregroundStyle(HealthTheme.v3Muted)
+                Text(summary.median.map { String(format: "%.0f", $0) } ?? "—")
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .foregroundStyle(HealthTheme.v3Ink)
+                Text(analysisUnit)
+                    .font(HealthTheme.v3AuxFont)
+                    .foregroundStyle(HealthTheme.v3Muted)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("有记录 \(summary.recordedDays) 天")
+                    .font(HealthTheme.v3BodyFont)
+                    .foregroundStyle(HealthTheme.v3Ink)
+                if let low = summary.lowest, let high = summary.highest {
+                    Text("最低 \(String(format: "%.0f", low.value)) · 最高 \(String(format: "%.0f", high.value)) \(analysisUnit)")
+                        .font(HealthTheme.v3AuxFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func analysisTrendBars(_ summary: StressAnalysisSummary) -> some View {
+        let points = (health.trends[analysisMetricID] ?? [])
+            .filter { summary.recordedDates.contains(Calendar.current.startOfDay(for: $0.recordedAt)) }
+            .sorted { $0.recordedAt < $1.recordedAt }
+        let maxValue = max(points.map(\.value).max() ?? 1, 1)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("趋势（有记录的日子，缺失不补零）")
+                .font(HealthTheme.v3AuxFont)
+                .foregroundStyle(HealthTheme.v3Muted)
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(Array(points.suffix(60).enumerated()), id: \.offset) { _, point in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(HealthTheme.v3Stress)
+                        .frame(height: max(4, 56 * point.value / maxValue))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 60, alignment: .bottom)
+            .accessibilityLabel("\(analysisMetricName)趋势，共 \(points.count) 个记录点")
+        }
+    }
+
+    private func analysisDistributionRow(_ summary: StressAnalysisSummary) -> some View {
+        Group {
+            if let lower = summary.lowerQuartile, let upper = summary.upperQuartile {
+                Text("分布：中间一半的日子在 \(String(format: "%.0f", lower))–\(String(format: "%.0f", upper)) \(analysisUnit) 之间。")
+                    .font(HealthTheme.v3BodyFont)
+                    .foregroundStyle(HealthTheme.v3Muted)
+            }
+        }
+    }
+
+    private func analysisWeekdayBlock(_ summary: StressAnalysisSummary) -> some View {
+        let maxMedian = max(summary.weekdays.compactMap(\.median).max() ?? 1, 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("一周哪天最累（按\(analysisMetricName)星期中位数）")
+                .font(HealthTheme.v3BodyFont.weight(.semibold))
+                .foregroundStyle(HealthTheme.v3Ink)
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(summary.weekdays, id: \.weekday) { day in
+                    VStack(spacing: 3) {
+                        if let median = day.median {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(HealthTheme.v3Stress)
+                                .frame(height: max(4, 44 * median / maxMedian))
+                            Text(String(format: "%.0f", median))
+                                .font(.caption2)
+                                .foregroundStyle(HealthTheme.v3Muted)
+                        } else {
+                            Text("无")
+                                .font(.caption2)
+                                .foregroundStyle(HealthTheme.v3Muted)
+                                .frame(height: 44, alignment: .bottom)
+                        }
+                        Text(day.name)
+                            .font(.caption2)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 76, alignment: .bottom)
+            if let tired = StressAnalysis.mostTiredWeekday(summary, lowerIsTired: analysisLowerIsTired),
+               let value = tired.median {
+                Text("\(tired.name)相对最累：\(analysisMetricName)中位数 \(String(format: "%.0f", value)) \(analysisUnit)（\(tired.recordedDays) 天记录）。这是相对说法，不代表那天身体出了问题。")
+                    .font(HealthTheme.v3BodyFont)
+                    .foregroundStyle(HealthTheme.v3Muted)
+            } else {
+                Text("每个星期几至少要有 2 天记录，才能比较哪天最累；现在数据还不够。")
+                    .font(HealthTheme.v3BodyFont)
+                    .foregroundStyle(HealthTheme.v3Muted)
+            }
+        }
+    }
+
+    private func analysisCalendar(_ summary: StressAnalysisSummary) -> some View {
+        let calendar = Calendar.current
+        let now = Date()
+        let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: now)) ?? now
+        let dayCount = calendar.range(of: .day, in: .month, for: now)?.count ?? 30
+        let recorded = Set(summary.recordedDates)
+        let firstWeekday = calendar.component(.weekday, from: monthStart)
+        let leadingBlanks = (firstWeekday + 5) % 7
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("本月记录日历（有\(analysisMetricName)记录的日子打点）")
+                .font(HealthTheme.v3BodyFont.weight(.semibold))
+                .foregroundStyle(HealthTheme.v3Ink)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
+                ForEach(0..<leadingBlanks, id: \.self) { _ in Color.clear.frame(height: 22) }
+                ForEach(1...dayCount, id: \.self) { day in
+                    let date = calendar.date(byAdding: .day, value: day - 1, to: monthStart) ?? monthStart
+                    VStack(spacing: 1) {
+                        Text("\(day)")
+                            .font(.caption2)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                        Circle()
+                            .fill(recorded.contains(date) ? HealthTheme.v3Stress : Color.clear)
+                            .frame(width: 6, height: 6)
+                    }
+                    .frame(height: 22)
+                }
+            }
+        }
+    }
+
+    private var analysisHourBuckets: some View {
+        let buckets = analysisBuckets
+        let maxHeartRate = max(buckets.compactMap(\.heartRateMedian).max() ?? 1, 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("时段分布（最近 24 小时）")
+                .font(HealthTheme.v3BodyFont.weight(.semibold))
+                .foregroundStyle(HealthTheme.v3Ink)
+            ForEach(buckets, id: \.index) { bucket in
+                HStack(spacing: 8) {
+                    Text(bucket.name)
+                        .font(HealthTheme.v3AuxFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .frame(width: 36, alignment: .leading)
+                    if let heartRate = bucket.heartRateMedian {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(HealthTheme.v3Stress.opacity(0.35 + 0.65 * heartRate / maxHeartRate))
+                            .frame(height: 14)
+                            .frame(maxWidth: .infinity)
+                        Text("心率中位数 \(String(format: "%.0f", heartRate)) 次/分")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    } else {
+                        Text("无数据")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                        Spacer()
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text("颜色越深，该时段心率中位数相对越高；活动时段心率升高由活动可解释，不等于压力大。")
+                .font(HealthTheme.v3AuxFont)
+                .foregroundStyle(HealthTheme.v3Muted)
+        }
     }
 
     private var activityNoteCard: some View {

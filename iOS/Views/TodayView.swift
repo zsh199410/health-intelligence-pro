@@ -17,6 +17,17 @@ struct TodayView: View {
     @State private var trainingLoadPageHookUsed = false
     @State private var energyPageHookUsed = false
     @State private var stressPageHookUsed = false
+    @State private var heroMetric: HeroMetric = .stress
+    @StateObject private var stressLoader = StressDataLoader(repository: HealthKitRepository())
+
+    /// 顶部大指标切换（原创信息层级）：压力为生理信号估算，
+    /// 恢复/准备只给依据明细，不生成综合分。
+    private enum HeroMetric: String, CaseIterable {
+        case stress = "压力估算"
+        case hrv = "HRV"
+        case recovery = "恢复依据"
+        case readiness = "准备参考"
+    }
 
     private let primary = ["restingHeartRate", "hrv", "oxygenSaturation", "respiratoryRate"]
 
@@ -36,7 +47,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero }
+                    if !hasNoData { hero; habitRings }
                     stateContent
                     footer
                 }
@@ -100,6 +111,7 @@ struct TodayView: View {
                     await health.loadSleepRegularity()
                 }
                 loadPulseSessions()
+                await stressLoader.load()
             }
         }
     }
@@ -116,34 +128,144 @@ struct TodayView: View {
         .padding(.top, 16)
     }
 
-    private var hero: some View {
-        V3Hero {
-            VStack(alignment: .leading, spacing: 16) {
-                if let sample = latestVital, let metric = HealthCatalog.byID[sample.id] {
-                    Label("最近一次生命体征记录", systemImage: "waveform.path.ecg")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3BrandText)
-                    Text(metric.name).font(.headline)
-                    Text("\(metric.display(sample.value)) \(sample.unit)")
-                        .font(.largeTitle.bold()).monospacedDigit()
-                    Text("\(sample.recordedAt.formatted(sampleDateStyle)) · 来源：Apple 健康 · \(sample.source)")
-                        .font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
-                    let status = freshness(of: sample.recordedAt)
-                    Text(status.0).font(.footnote.weight(.semibold)).foregroundStyle(status.1)
-                } else if let window = health.sleepWindow, health.sleep != nil {
-                    Label("最近一夜主睡眠", systemImage: "moon.zzz.fill")
-                        .font(.headline).foregroundStyle(HealthTheme.v3SleepText)
-                    Text(sleepDurationText).font(.largeTitle.bold()).monospacedDigit()
-                    Text("\(window.lowerBound.formatted(sampleDateStyle)) 至 \(window.upperBound.formatted(sampleDateStyle))")
-                        .font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
-                } else {
-                    Text("健康记录概览").font(.title2.bold())
-                }
-                Divider()
-                Text("已读取 \(health.readings.count) 项指标 · \(modulesWithData)/5 个模块有记录")
-                    .font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+    private var heroColor: Color {
+        switch heroMetric {
+        case .stress: return HealthTheme.stress
+        case .hrv: return HealthTheme.coral
+        case .recovery: return HealthTheme.recovery
+        case .readiness: return HealthTheme.v3BrandText
         }
+    }
+
+    private var stressEstimate: StressEstimate {
+        StressCalculator.estimate(
+            hours: stressLoader.hourlyInputs(),
+            hrvBaseline: BaselineAnalyzer.summarize(points: health.trends["hrv"] ?? [], now: .now).baseline,
+            restingBaseline: BaselineAnalyzer.summarize(points: health.trends["restingHeartRate"] ?? [], now: .now).baseline,
+            restingHeartRate: health.readings["restingHeartRate"]?.value,
+            restingHeartRateRecordedAt: health.readings["restingHeartRate"]?.recordedAt,
+            now: .now)
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Picker("顶部指标", selection: $heroMetric) {
+                ForEach(HeroMetric.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("today-hero-metric")
+            heroContent
+            sparkline
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(colors: [heroColor.opacity(0.28), heroColor.opacity(0.08)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityIdentifier("today-hero")
+    }
+
+    @ViewBuilder
+    private var heroContent: some View {
+        switch heroMetric {
+        case .stress:
+            let estimate = stressEstimate
+            heroHeadline(value: estimate.level == .insufficient ? "数据不足" : estimate.level.rawValue,
+                         badge: "生理信号估算 · 可信度\(estimate.confidence.rawValue)",
+                         line: estimate.drivers.first ?? "依据 HRV、静息心率与呼吸相对个人基线的偏离；不是压力诊断。")
+            Text("更新于 \((stressLoader.loadedAt ?? health.lastRefreshedAt ?? Date()).formatted(sampleDateStyle)) · 依据 \(estimate.coveredInputs)/\(estimate.totalInputs) 项输入")
+                .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+        case .hrv:
+            if let reading = health.readings["hrv"] {
+                heroHeadline(value: "\(Int(reading.value.rounded())) ms",
+                             badge: "最近一次记录",
+                             line: "\(reading.recordedAt.formatted(sampleDateStyle)) · 来源：Apple 健康 · \(reading.source)")
+            } else {
+                heroHeadline(value: "暂无数据", badge: "HRV", line: "还没有可读取的 HRV 记录，无记录不等于异常。")
+            }
+        case .recovery:
+            heroHeadline(value: sleepDurationText == "—" ? "依据明细" : sleepDurationText,
+                         badge: "不生成恢复分",
+                         line: "看主睡眠、静息心率与 HRV 相对个人基线的位置，明细在下方全景与恢复页。")
+        case .readiness:
+            heroHeadline(value: "参考说法", badge: "不生成准备指数",
+                         line: "结合昨夜睡眠与今日负荷信号安排强度；数据不足时只提示复测与休息。")
+        }
+    }
+
+    private func heroHeadline(value: String, badge: String, line: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(value).font(.largeTitle.bold()).monospacedDigit()
+                    .foregroundStyle(HealthTheme.v3Ink)
+                Text(badge).font(.caption.weight(.semibold))
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(heroColor.opacity(0.2), in: Capsule())
+            }
+            Text(line).font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
+        }
+    }
+
+    /// 今日起伏小图：近 30 天 HRV 趋势折线，无数据明示。
+    @ViewBuilder
+    private var sparkline: some View {
+        let points = (health.trends["hrv"] ?? []).suffix(30)
+        if points.count >= 2 {
+            GeometryReader { geo in
+                let values = points.map(\.value)
+                let lo = values.min() ?? 0
+                let span = max((values.max() ?? 1) - lo, 1)
+                Path { path in
+                    for (index, point) in points.enumerated() {
+                        let x = geo.size.width * CGFloat(index) / CGFloat(max(points.count - 1, 1))
+                        let y = geo.size.height * (1 - CGFloat((point.value - lo) / span))
+                        if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                        else { path.addLine(to: CGPoint(x: x, y: y)) }
+                    }
+                }
+                .stroke(heroColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+            .frame(height: 44)
+            .accessibilityLabel("近 30 天 HRV 起伏")
+            .accessibilityIdentifier("today-hero-sparkline")
+        } else {
+            Text("趋势数据不足，暂无起伏图。").font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+        }
+    }
+
+    /// 习惯圆环：只用已有读数，缺项显示暂无，不补造。
+    private var habitRings: some View {
+        HStack(spacing: 12) {
+            habitRing(title: "睡眠", text: sleepDurationText == "—" ? "暂无" : sleepDurationText,
+                      fraction: health.sleep.map { min(Double($0.totalAsleepMinutes) / 480, 1) }, color: HealthTheme.v3SleepText)
+            habitRing(title: "步数", text: health.readings["stepCount"].map { "\(Int($0.value))" } ?? "暂无",
+                      fraction: health.readings["stepCount"].map { min($0.value / 8000, 1) }, color: HealthTheme.recovery)
+            habitRing(title: "活动能量", text: health.readings["activeEnergy"].map { "\(Int($0.value))" } ?? "暂无",
+                      fraction: health.readings["activeEnergy"].map { min($0.value / 400, 1) }, color: HealthTheme.coral)
+            habitRing(title: "日光/呼吸", text: "暂无", fraction: nil, color: HealthTheme.stress)
+        }
+        .accessibilityIdentifier("today-habit-rings")
+    }
+
+    private func habitRing(title: String, text: String, fraction: Double?, color: Color) -> some View {
+        VStack(spacing: 6) {
+            ZStack {
+                Circle().stroke(color.opacity(0.18), lineWidth: 7)
+                if let fraction {
+                    Circle().trim(from: 0, to: max(min(fraction, 1), 0))
+                        .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                Text(text).font(.caption2.weight(.semibold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .frame(width: 64, height: 64)
+            Text(title).font(.caption).foregroundStyle(HealthTheme.v3Muted)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title) \(text)")
     }
 
     private var sampleDateStyle: Date.FormatStyle {

@@ -60,6 +60,9 @@ struct SleepView: View {
                                     .font(.footnote).foregroundStyle(HealthTheme.muted)
                             }
                         }
+                        stageShareSection(summary)
+                        referenceScoreSection(summary)
+                        sleepDebtSection
                         Text("夜间生命体征").font(.headline)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
                             ForEach(["oxygenSaturation", "respiratoryRate", "sleepingWristTemperature", "appleSleepingBreathingDisturbances"], id: \.self) { id in
@@ -73,11 +76,14 @@ struct SleepView: View {
                                 }
                             }
                         }
+                        vitalsRangeSection
+                        sleepHeartRateSection(window)
                     } else {
                         sleepStatus
                     }
                     sleepHistorySection
                     sleepRegularitySection
+                    sleepCalendarSection
                     sleepGoalSection
                     NavigationLink("近七日睡眠时间规律") {
                         SleepTimingVariationView()
@@ -88,6 +94,11 @@ struct SleepView: View {
             .background(HealthTheme.canvas.ignoresSafeArea())
             .navigationTitle("睡眠健康")
             .task {
+                for id in ["heartRate", "oxygenSaturation", "respiratoryRate", "sleepingWristTemperature"] {
+                    if let metric = HealthCatalog.byID[id], health.trends[id] == nil {
+                        await health.loadTrend(for: metric)
+                    }
+                }
                 await health.loadSleepHistory()
                 await health.loadSleepRegularity()
                 syncTargetFromStore()
@@ -101,6 +112,191 @@ struct SleepView: View {
                 syncTargetFromStore()
             }
         }
+    }
+
+
+    // MARK: 对标深化（原创）：占比 / 参考构成 / 睡眠债 / 体征范围 / 心率 / 月历
+
+    private func stageShareSection(_ summary: SleepSummary) -> some View {
+        HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("阶段占比").font(.headline)
+                ForEach(SleepInsights.stageShares(summary: summary)) { row in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Circle().fill(HealthTheme.stageColor(row.stage)).frame(width: 8, height: 8)
+                            Text(row.stage.displayName).font(.subheadline)
+                            Spacer()
+                            Text("\(row.minutes) 分钟 · \(row.shareText)")
+                                .font(.subheadline.weight(.semibold)).monospacedDigit()
+                        }
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(HealthTheme.muted.opacity(0.15))
+                                Capsule().fill(HealthTheme.stageColor(row.stage))
+                                    .frame(width: geo.size.width * CGFloat(min(max(row.share, 0), 1)))
+                            }
+                        }.frame(height: 6)
+                        if let delta = row.deltaText {
+                            Text(delta + "（参考区间只作对照，个体差异很大）")
+                                .font(.caption).foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .accessibilityIdentifier("sleep-stage-shares")
+    }
+
+    private func referenceScoreSection(_ summary: SleepSummary) -> some View {
+        let change = [health.sleepRegularity?.medianOnsetChange,
+                      health.sleepRegularity?.medianWakeChange].compactMap { $0 }.max()
+        let score = SleepInsights.referenceScore(
+            summary: summary,
+            targetMinutes: hasSleepTarget ? Int(sleepTargetMinutes) : 480,
+            regularityChangeMinutes: change)
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("睡眠参考分").font(.headline)
+                    Spacer()
+                    Text("\(score.total)").font(.title.bold()).monospacedDigit()
+                    Text("/ 100").font(.subheadline).foregroundStyle(HealthTheme.muted)
+                }
+                Text(score.compositionLine)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                if change == nil {
+                    Text("规律分需要至少两个相邻日的记录，本次按 0 计。")
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                }
+            }
+        }
+        .accessibilityIdentifier("sleep-reference-score")
+    }
+
+    @ViewBuilder private var sleepDebtSection: some View {
+        if hasSleepTarget {
+            let debt = SleepInsights.sleepDebt(days: health.sleepHistory,
+                                               targetMinutes: Int(sleepTargetMinutes))
+            HealthCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("睡眠债与今晚建议").font(.headline)
+                    Text(debt.summaryLine).font(.subheadline)
+                    Text("只按有记录且数据正常的日子算；无记录不算欠债，睡过头也不抵债。")
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                }
+            }
+            .accessibilityIdentifier("sleep-debt")
+        }
+    }
+
+    @ViewBuilder private var vitalsRangeSection: some View {
+        HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("夜间体征与个人范围").font(.headline)
+                ForEach(["oxygenSaturation", "respiratoryRate", "sleepingWristTemperature"], id: \.self) { id in
+                    if let metric = HealthCatalog.byID[id] {
+                        vitalsRangeRow(id: id, metric: metric)
+                    }
+                }
+                Text("个人范围取近 30 天记录的常见区间，只和自己比，不作正常或异常判定。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-vitals-range")
+    }
+
+    private func vitalsRangeRow(id: String, metric: HealthMetric) -> some View {
+        let history = (health.trends[id] ?? []).map(\.value)
+        return HStack(alignment: .firstTextBaseline) {
+            Text(metric.name).font(.subheadline)
+            Spacer()
+            if let reading = health.nightReadings[id] {
+                let comparison = SleepInsights.vitalsComparison(current: reading.value, history: history)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(metric.display(reading.value)) \(reading.unit)")
+                        .font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text(comparison.status.rawValue)
+                        .font(.caption).foregroundStyle(HealthTheme.muted)
+                }
+            } else {
+                Text("无夜间记录").font(.subheadline).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func sleepHeartRateSection(_ window: ClosedRange<Date>) -> some View {
+        let points = (health.trends["heartRate"] ?? []).filter {
+            $0.recordedAt >= window.lowerBound && $0.recordedAt <= window.upperBound
+        }
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("睡眠期间心率").font(.headline)
+                if points.count >= 2 {
+                    Chart(points) { point in
+                        LineMark(x: .value("时间", point.recordedAt),
+                                 y: .value("心率", point.value))
+                            .foregroundStyle(HealthTheme.sleep)
+                        PointMark(x: .value("时间", point.recordedAt),
+                                  y: .value("心率", point.value))
+                            .foregroundStyle(HealthTheme.sleep)
+                    }
+                    .frame(height: 120)
+                    .chartYAxisLabel("次/分")
+                    .accessibilityLabel("睡眠期间心率曲线，共 \(points.count) 个记录点")
+                } else {
+                    Text("这段睡眠期间心率记录点不足，画不出曲线；戴表睡觉并同步后这里会显示。")
+                        .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                }
+            }
+        }
+        .accessibilityIdentifier("sleep-heart-rate")
+    }
+
+    @ViewBuilder private var sleepCalendarSection: some View {
+        SectionHeadline(title: "睡眠月历", subtitle: "本月每天睡了多久；空白是无记录，不代表没睡")
+        HealthCard {
+            let cells = SleepInsights.monthCells(monthContaining: Date(), days: health.sleepHistory)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { name in
+                        Text(name).font(.caption).foregroundStyle(HealthTheme.muted)
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 6) {
+                    ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                        calendarCellView(cell)
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("sleep-calendar")
+    }
+
+    private func calendarCellView(_ cell: SleepInsights.CalendarCell) -> some View {
+        VStack(spacing: 2) {
+            if let date = cell.date {
+                Text("\(Calendar.current.component(.day, from: date))")
+                    .font(.caption.weight(.semibold)).monospacedDigit()
+                if let minutes = cell.asleepMinutes {
+                    Text(cell.isAnomalous ? "异常" : "\(minutes / 60).\(minutes % 60 * 10 / 60)h")
+                        .font(.caption2).monospacedDigit()
+                        .foregroundStyle(cell.isAnomalous ? HealthTheme.v3Risk : HealthTheme.sleep)
+                } else {
+                    Text("—").font(.caption2).foregroundStyle(HealthTheme.muted)
+                }
+            } else {
+                Text(" ").font(.caption)
+                Text(" ").font(.caption2)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 36)
+        .background(cell.asleepMinutes == nil ? Color.clear : HealthTheme.sleep.opacity(0.10),
+                    in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var sleepGoalSection: some View {
