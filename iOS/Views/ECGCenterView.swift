@@ -13,17 +13,34 @@ struct ECGCenterView: View {
             } else if health.ecgReadFailed {
                 EmptyHealthState(title: "心电记录读取失败", detail: "请解锁 iPhone 后下拉刷新。")
             } else if health.ecgs.isEmpty {
-                EmptyHealthState(title: "暂无可读取的 ECG", detail: "最近 90 天内未读取到记录。可在 Apple 健康中检查记录和共享权限。")
+                EmptyHealthState(title: "最近 90 天没有心电记录", detail: "可能是这段时间没用手表测心电图，或记录还没同步、没授权读取。没有记录不代表心脏正常，只是没数据。")
             } else {
-                let counts = Dictionary(grouping: health.ecgs, by: \.classification).mapValues(\.count)
+                let stats = ECGHistoryStatistics.summarize(records: health.ecgs)
                 Section {
-                    ForEach(counts.keys.sorted(), id: \.self) { label in
-                        LabeledContent(label, value: "\(counts[label, default: 0]) 条")
+                    Text(stats.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if let latest = stats.latest {
+                        LabeledContent("最近一次", value: ChineseDateTime.full(latest.recordedAt))
+                        if let age = stats.latestAgeText {
+                            LabeledContent("距今", value: age)
+                        }
+                        if let interval = stats.latestIntervalText {
+                            LabeledContent("与上一次", value: interval)
+                        } else {
+                            LabeledContent("与上一次", value: "只有这一条，无从比较")
+                        }
                     }
                 } header: {
-                    Text("Apple 系统分类 · 共 \(health.ecgs.count) 条")
+                    Text("最近 90 天概览")
+                }
+                Section {
+                    ForEach(stats.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("Apple 系统分类 · 共 \(stats.totalCount) 条")
                 } footer: {
-                    Text("统计最近 90 个本地自然日内可读取的记录。每次心电图测量计一条。")
+                    Text("统计最近 90 个本地自然日内可读取的记录，每次测量计一条，占比为该分类条数除以总条数。分类是苹果系统对单次测量的标注，这里只计数，不作诊断。")
                 }
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in

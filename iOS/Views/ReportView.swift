@@ -9,6 +9,7 @@ struct ReportView: View {
     @State private var period = ReportPeriod.week
     @State private var periodReport: PeriodHealthReport?
     @State private var retry = 0
+    @State private var pulseSessions: [WeeklyHealthSummary.PulseSession] = []
 
     private struct LoadKey: Equatable {
         let period: ReportPeriod
@@ -54,6 +55,30 @@ struct ReportView: View {
                     } else {
                         ProgressView("正在读取时段数据")
                     }
+                    SectionHeadline(title: "月报小结", subtitle: "近30天 · 与周报同口径，只整理实测")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(monthlySummary.items) { item in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title).font(.headline)
+                                    Text(item.detail).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            if !monthlySummary.missingItems.isEmpty {
+                                Text("数据不足未纳入：" + monthlySummary.missingItems.joined(separator: "、")
+                                    + "。缺失不等于正常。")
+                                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                            }
+                            ShareLink(item: monthlySummary.shareText(
+                                sourceNote: "本机 Apple 健康（睡眠、步数、静息心率、HRV SDNN）与本机把脉档案，统计至本次读取时刻")) {
+                                Label("分享月报小结", systemImage: "square.and.arrow.up")
+                            }
+                            .accessibilityIdentifier("report-monthly-share")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-monthly-summary")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -84,7 +109,8 @@ struct ReportView: View {
                             exportURL = try PDFReportExporter.export(periodReport: report, readings: health.readings,
                                                                      sleep: health.sleep,
                                                                      insights: health.insights,
-                                                                     failedMetricIDs: health.failedMetricIDs)
+                                                                     failedMetricIDs: health.failedMetricIDs,
+                                                                     monthlyLines: monthlySummary.textLines)
                             exportState = .success
                         } catch {
                             exportError = error.localizedDescription
@@ -118,6 +144,7 @@ struct ReportView: View {
                     periodReport = report
                 } catch { /* A new selection or navigation cancels the old report. */ }
             }
+            .onAppear { loadPulseSessions() }
             .background(HealthTheme.canvas.ignoresSafeArea())
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("健康报告")
@@ -126,6 +153,41 @@ struct ReportView: View {
                 set: { if !$0 { exportError = nil } }
             )) { Button("好的", role: .cancel) { exportError = nil } }
             message: { Text(exportError ?? "") }
+        }
+    }
+
+    /// 近30天月报：与今日页周报同一生成器、同一数据来源。
+    private var monthlySummary: WeeklyHealthSummary.Result {
+        WeeklyHealthSummary.generate(.init(
+            sleepHours: health.sleepHistory
+                .filter { $0.hasRecord && !$0.isAnomalous }
+                .map { .init(date: $0.date, value: Double($0.asleepMinutes) / 60) },
+            steps: (health.trends["stepCount"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            restingHeartRate: (health.trends["restingHeartRate"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            hrvSDNN: (health.trends["hrv"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            pulseSessions: pulseSessions), now: Date(), periodDays: 30)
+    }
+
+    private func loadPulseSessions() {
+        do {
+            let entries = try PulseLocalArchive.load().entries
+            let grouped = Dictionary(grouping: entries) {
+                Calendar.current.startOfDay(for: $0.optical.end)
+            }
+            pulseSessions = grouped.values.compactMap { dayEntries in
+                guard let entry = dayEntries.max(by: { $0.optical.end < $1.optical.end })
+                else { return nil }
+                let primary = PulseConstitutionTendency.evaluate(.init(
+                    rate: entry.optical.rate,
+                    intervalCV: entry.optical.coefficientOfVariation))?.primary.name
+                return WeeklyHealthSummary.PulseSession(
+                    date: entry.optical.end, primary: primary)
+            }.sorted { $0.date < $1.date }
+        } catch {
+            pulseSessions = []
         }
     }
 }

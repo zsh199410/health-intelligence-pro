@@ -7,6 +7,15 @@ struct HeartView: View {
     private let metricIDs = ["heartRate", "restingHeartRate", "hrv", "walkingHeartRateAverage",
                              "systolic", "diastolic", "atrialFibrillationBurden", "heartRateRecoveryOneMinute", "vo2Max"]
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    private var ecgEntrySubtitle: String {
+        let stats = ECGHistoryStatistics.summarize(records: health.ecgs)
+        guard let latest = stats.latest else {
+            return "最近 90 天没有可读取的心电记录"
+        }
+        var text = "近 90 天 \(stats.totalCount) 条 · 最新\(latest.classification)"
+        if let age = stats.latestAgeText { text += "（\(age)）" }
+        return text
+    }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -27,8 +36,12 @@ struct HeartView: View {
                     } label: {
                         HealthCard {
                             HStack {
-                                Label("心电中心", systemImage: "waveform.path.ecg")
-                                    .font(.headline)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Label("心电中心", systemImage: "waveform.path.ecg")
+                                        .font(.headline)
+                                    Text(ecgEntrySubtitle)
+                                        .font(.caption).foregroundStyle(HealthTheme.muted)
+                                }
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .foregroundStyle(HealthTheme.muted)
@@ -155,17 +168,9 @@ struct ECGDetailView: View {
     @State private var latestPulseRate: Double?
     @State private var latestPulseDate: Date?
 
-    private func pulseDiffText(avg: Double, pulse: Double) -> String {
-        String(Int(abs(avg - pulse).rounded())) + " 次/分"
-    }
-
-    private func pulseNoteText(pulse: Double) -> String {
-        var text = "最近把脉 " + String(Int(pulse.rounded())) + " 次/分"
-        if let date = latestPulseDate {
-            text += " · " + ChineseDateTime.full(date)
-        }
-        text += "；不同时间测量，差值不代表测量误差。"
-        return text
+    private func pulseComparison(avg: Double, pulse: Double) -> ECGPulseComparison? {
+        ECGPulseComparison.compare(ecgRate: avg, ecgDate: ecg.recordedAt,
+                                   pulseRate: pulse, pulseDate: latestPulseDate ?? ecg.recordedAt)
     }
 
     var body: some View {
@@ -187,10 +192,14 @@ struct ECGDetailView: View {
                                     .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
                             }
                         }
-                        if let avg = ecg.averageHeartRate, let pulse = latestPulseRate {
-                            LabeledContent("与最近把脉差值", value: pulseDiffText(avg: avg, pulse: pulse))
-                            Text(pulseNoteText(pulse: pulse))
+                        if let avg = ecg.averageHeartRate, let pulse = latestPulseRate,
+                           let comparison = pulseComparison(avg: avg, pulse: pulse) {
+                            LabeledContent("与最近把脉差值", value: comparison.differenceText)
+                            Text("最近把脉 \(Int(pulse.rounded())) 次/分" +
+                                 (latestPulseDate.map { " · " + ChineseDateTime.full($0) } ?? "") +
+                                 "。\(comparison.noteText)")
                                 .font(.footnote).foregroundStyle(HealthTheme.muted)
+                                .accessibilityIdentifier("ecg-pulse-difference")
                         }
                         Text(ecg.recordedAt.formatted(.dateTime.year().month().day().hour().minute().second().locale(Locale(identifier: "zh_CN"))))
                             .font(.caption).foregroundStyle(HealthTheme.muted)
@@ -465,7 +474,7 @@ struct MetricDetailView: View {
                             }
                         }
                         if trendPoints.isEmpty {
-                            EmptyHealthState(title: "暂无趋势记录", detail: "检查数据来源和 Apple 健康授权。", symbol: "chart.xyaxis.line")
+                            EmptyHealthState(title: "近\(displayedDays)天没有\(metric.name)记录", detail: "可能是手表没戴、没同步，或没授权读取。没有记录不代表身体正常，只是这段时间没数据。", symbol: "chart.xyaxis.line")
                                 .frame(minHeight: 180)
                         } else {
                             Chart {
@@ -483,7 +492,7 @@ struct MetricDetailView: View {
                                 }
                             }.frame(height: 225)
                                 .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) }
-                                .chartYAxisLabel(metric.unitText)
+                                .chartYAxisLabel(metric.unitText.isEmpty ? "数值" : metric.unitText)
                                 .accessibilityHidden(true)
                             DisclosureGroup("逐日数值", isExpanded: $dailyListExpanded) {
                                 VStack(alignment: .leading, spacing: 10) {
@@ -511,7 +520,7 @@ struct MetricDetailView: View {
                             }
                             .font(.subheadline)
                         }
-                        Text("按自然日汇总可用记录；最新读数与每日平均值可能不同。不同测量来源不一定可直接比较。缺测的日期不连线，图表只连接连续有记录的日期。")
+                        Text("纵轴单位：\(metric.unitText.isEmpty ? "无量纲" : metric.unitText)；近\(displayedDays)天共 \(trendPoints.count) 天有记录。按自然日汇总可用记录；最新读数与每日平均值可能不同。不同测量来源不一定可直接比较。缺测的日期不连线，图表只连接连续有记录的日期。")
                             .font(.footnote).foregroundStyle(HealthTheme.muted)
                     }
                 }
