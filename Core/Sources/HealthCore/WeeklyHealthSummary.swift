@@ -1,6 +1,6 @@
 import Foundation
 
-/// Build 64 周报一页：近 7 天主睡眠、步数、静息心率与 HRV 趋势方向、
+/// 周报/月报小结：近 7 天或近 30 天主睡眠、步数、静息心率与 HRV 趋势方向、
 /// 把脉次数与常见倾向、体质倾向变化。
 /// 只整理已有实测：缺测逐项明示不补零、不插值，无合成总分，不作诊断。
 public enum WeeklyHealthSummary {
@@ -53,11 +53,12 @@ public enum WeeklyHealthSummary {
     }
 
     public struct Result: Equatable, Sendable {
+        public let periodDays: Int
         public let items: [Item]
         /// 数据不足而没有结论的项目名，逐项明示。
         public let missingItems: [String]
         public var textLines: [String] {
-            var lines = ["本周小结 · 近7天（只整理实测，无合成总分，不作诊断）"]
+            var lines = [(periodDays == 7 ? "本周小结 · 近7天" : "月报小结 · 近30天") + "（只整理实测，无合成总分，不作诊断）"]
             lines += items.map { $0.title + "：" + $0.detail }
             if !missingItems.isEmpty {
                 lines.append("数据不足未纳入：" + missingItems.joined(separator: "、")
@@ -65,11 +66,25 @@ public enum WeeklyHealthSummary {
             }
             return lines
         }
+
+    /// 分享文本：正文后附数据来源与缺失说明，口径与页面一致。
+    public func shareText(sourceNote: String) -> String {
+        var lines = textLines
+        lines.append("数据来源：" + sourceNote)
+        lines.append("缺失说明：没有记录的项目逐项列在上文，缺失不等于正常，"
+            + "可能是未授权、未佩戴或未测量；本小结只整理实测，不作诊断。")
+        return lines.joined(separator: "\n")
+    }
     }
 
+
     public static func generate(_ inputs: Inputs, now: Date,
-                                calendar: Calendar = .current) -> Result {
-        let start = calendar.date(byAdding: .day, value: -7, to: now) ?? now
+                                calendar: Calendar = .current,
+                                periodDays: Int = 7) -> Result {
+        let days = periodDays == 30 ? 30 : 7
+        let range = days == 7 ? "近7天" : "近30天"
+        let earlyLabel = days == 7 ? "周初" : "月初"
+        let start = calendar.date(byAdding: .day, value: -days, to: now) ?? now
         func window(_ values: [DayValue]) -> [DayValue] {
             values.filter {
                 $0.value.isFinite && $0.value > 0
@@ -84,7 +99,7 @@ public enum WeeklyHealthSummary {
         if sleep.isEmpty {
             missing.append("主睡眠")
             items.append(Item(title: "主睡眠",
-                              detail: "近7天暂无主睡眠记录，戴表睡觉后这里会给出时长与规律性。"))
+                              detail: range + "暂无主睡眠记录，戴表睡觉后这里会给出时长与规律性。"))
         } else {
             let hours = sleep.map(\.value)
             let mean = hours.reduce(0, +) / Double(hours.count)
@@ -106,7 +121,7 @@ public enum WeeklyHealthSummary {
         if steps.isEmpty {
             missing.append("步数")
             items.append(Item(title: "步数与活动",
-                              detail: "近7天暂无步数记录。"))
+                              detail: range + "暂无步数记录。"))
         } else {
             let values = steps.map(\.value)
             let mean = values.reduce(0, +) / Double(values.count)
@@ -116,12 +131,15 @@ public enum WeeklyHealthSummary {
         }
 
         // 静息心率与 HRV 趋势方向。
+        let trendMinDays = days == 7 ? 4 : 8
         items.append(trendItem(title: "静息心率", unit: "次/分",
                                values: window(inputs.restingHeartRate),
-                               missing: &missing))
+                               range: range, earlyLabel: earlyLabel,
+                               minDays: trendMinDays, missing: &missing))
         items.append(trendItem(title: "HRV SDNN", unit: "毫秒",
                                values: window(inputs.hrvSDNN),
-                               missing: &missing))
+                               range: range, earlyLabel: earlyLabel,
+                               minDays: trendMinDays, missing: &missing))
 
         // 把脉次数与常见倾向、倾向变化。
         let sessions = inputs.pulseSessions
@@ -130,9 +148,9 @@ public enum WeeklyHealthSummary {
         if sessions.isEmpty {
             missing.append("把脉记录")
             items.append(Item(title: "把脉",
-                              detail: "近7天还没有把脉记录，测一次后这里会汇总常见倾向。"))
+                              detail: range + "还没有把脉记录，测一次后这里会汇总常见倾向。"))
         } else {
-            var detail = "近7天把脉 " + String(sessions.count) + " 次"
+            var detail = range + "把脉 " + String(sessions.count) + " 次"
             let primaries = sessions.compactMap { session -> String? in
                 guard let primary = session.primary, !primary.isEmpty else { return nil }
                 return primary
@@ -149,36 +167,39 @@ public enum WeeklyHealthSummary {
                 }
                 if let first = primaries.first, let last = primaries.last {
                     detail += first == last
-                        ? "，本周倾向没有变。"
-                        : "，倾向由周初的" + first + "变为最近的" + last
-                            + "；单周变化先看连续记录，不急着下结论。"
+                        ? (days == 7 ? "，本周倾向没有变。" : "，本月倾向没有变。")
+                        : "，倾向由" + earlyLabel + "的" + first + "变为最近的" + last
+                            + (days == 7 ? "；单周变化先看连续记录，不急着下结论。"
+                               : "；单月变化先看连续记录，不急着下结论。")
                 }
             }
             items.append(Item(title: "把脉", detail: detail))
         }
 
-        return Result(items: items, missingItems: missing)
+        return Result(periodDays: days, items: items, missingItems: missing)
     }
 
     /// 前半段与后半段日值中位数对比方向；记录不足 4 天不下方向。
     private static func trendItem(title: String, unit: String,
-                                  values: [DayValue],
+                                  values: [DayValue], range: String,
+                                  earlyLabel: String, minDays: Int,
                                   missing: inout [String]) -> Item {
-        guard values.count >= 4 else {
+        guard values.count >= minDays else {
             missing.append(title)
             if values.isEmpty {
-                return Item(title: title, detail: "近7天暂无记录。")
+                return Item(title: title, detail: range + "暂无记录。")
             }
             return Item(title: title,
-                        detail: "近7天只有 " + String(values.count)
-                            + " 天记录，趋势方向还看不出来（需至少 4 天）。")
+                        detail: range + "只有 " + String(values.count)
+                            + " 天记录，趋势方向还看不出来（需至少 "
+                            + String(minDays) + " 天）。")
         }
         let half = values.count / 2
         let early = median(values.prefix(half).map(\.value))
         let late = median(values.suffix(values.count - half).map(\.value))
         guard let early, let late, early > 0 else {
             missing.append(title)
-            return Item(title: title, detail: "近7天记录不可用，暂不判断方向。")
+            return Item(title: title, detail: range + "记录不可用，暂不判断方向。")
         }
         let percent = (late - early) / early * 100
         let direction: String
@@ -191,7 +212,7 @@ public enum WeeklyHealthSummary {
         }
         let signed = (percent > 0 ? "+" : "") + fmt(percent, 1) + "%"
         return Item(title: title,
-                    detail: "周初约 " + fmt(early) + " " + unit + "，最近约 "
+                    detail: earlyLabel + "约 " + fmt(early) + " " + unit + "，最近约 "
                         + fmt(late) + " " + unit + "（" + signed + "），" + direction
                         + "；只提示变化，不判断好坏。")
     }
