@@ -41,7 +41,9 @@ final class PersonalBaselineBandTests: XCTestCase {
         XCTAssertEqual(result.currentAgeDays, 0)
         let line = PersonalBaselineBand.line(name: "HRV SDNN", result: result, unit: "毫秒")
         XCTAssertTrue(line.contains("最近一天 38 毫秒"))
-        XCTAssertTrue(line.contains("自己平常范围 47–60 毫秒"))
+        // line() renders the range as render(low)–render(high) and render
+        // appends the unit each time: "47 毫秒–60 毫秒" (46.5/59.5, halfUp).
+        XCTAssertTrue(line.contains("自己平常范围 47 毫秒–60 毫秒"))
         XCTAssertTrue(line.contains("此前 14 天每日值的中间一半，中位数 53 毫秒"))
         XCTAssertTrue(line.contains("低于平常范围，高于此前 0% 的日子"))
     }
