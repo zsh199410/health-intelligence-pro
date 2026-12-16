@@ -31,6 +31,8 @@ final class HealthViewModel: ObservableObject {
     @Published private(set) var sleepHistoryFailed = false
     /// Seven-day sleep timing regularity, same evaluation as the detail page.
     @Published private(set) var sleepRegularity: SleepTimingVariation?
+    /// Build 73：近 30 个完整日的典型作息时刻与周末时差（与 7 日变动同源一次查询）。
+    @Published private(set) var sleepRegularity30: SleepActivityInsights.SleepRegularity30?
     @Published private(set) var sleepRegularityFailed = false
     @Published private(set) var sleepReadFailed = false
     @Published private(set) var failedNightMetricIDs: Set<String> = []
@@ -260,14 +262,16 @@ final class HealthViewModel: ObservableObject {
     func loadSleepRegularity() async {
         let calendar = Calendar.current
         let now = Date()
-        let start = SleepTimingVariation.reportStart(endingAt: now, calendar: calendar)
-        let from = calendar.date(byAdding: .day, value: -2, to: start)!
+        // Build 73：查询窗扩到 32 天，一次喂 7 日变动与 30 日规律性。
+        let from = calendar.date(byAdding: .day, value: -32, to: calendar.startOfDay(for: now))!
         do {
             let intervals = try await repository.sleepIntervals(from: from, through: now)
             sleepRegularity = SleepTimingVariation.evaluate(intervals, endingAt: now, calendar: calendar)
+            sleepRegularity30 = SleepActivityInsights.sleepRegularity30(intervals, endingAt: now, calendar: calendar)
             sleepRegularityFailed = false
         } catch {
             sleepRegularity = nil
+            sleepRegularity30 = nil
             sleepRegularityFailed = true
         }
     }
