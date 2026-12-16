@@ -21,6 +21,11 @@ public enum PulseCarePlan {
         public var oxygenSaturation: Double?
         public var sleepHours: Double?
         public var steps: Double?
+        /// Signal-quality inputs for graded presentation. Nil/0 means
+        /// not supplied (older callers); never treated as good quality.
+        public var coverage: Double?
+        public var roundSpread: Double?
+        public var roundCount: Int
 
         public init(primaryTendency: String? = nil, secondaryTendency: String? = nil,
                     confidenceText: String? = nil, reasonCount: Int = 0,
@@ -28,7 +33,9 @@ public enum PulseCarePlan {
                     rate: Double? = nil, intervalCV: Double? = nil,
                     restingHeartRate: Double? = nil, hrvSDNN: Double? = nil,
                     respiratoryRate: Double? = nil, oxygenSaturation: Double? = nil,
-                    sleepHours: Double? = nil, steps: Double? = nil) {
+                    sleepHours: Double? = nil, steps: Double? = nil,
+                    coverage: Double? = nil, roundSpread: Double? = nil,
+                    roundCount: Int = 0) {
             self.primaryTendency = primaryTendency
             self.secondaryTendency = secondaryTendency
             self.confidenceText = confidenceText
@@ -43,6 +50,9 @@ public enum PulseCarePlan {
             self.oxygenSaturation = oxygenSaturation
             self.sleepHours = sleepHours
             self.steps = steps
+            self.coverage = coverage
+            self.roundSpread = roundSpread
+            self.roundCount = roundCount
         }
     }
 
@@ -62,8 +72,11 @@ public enum PulseCarePlan {
         public let retestItems: [String]
         public let redFlagItems: [String]
         public let accuracyItems: [String]
+        /// Signal-quality tier + how to read the plan at that tier.
+        public let qualityLines: [String]
         public var textLines: [String] {
             var lines = ["详细结果与保养方案（养生参考，非诊断非治疗，不含用药建议）"]
+            lines += qualityLines.map { "· " + $0 }
             lines.append("身体状态逐项：")
             lines += stateItems.map { "· " + $0 }
             for section in careSections {
@@ -92,11 +105,20 @@ public enum PulseCarePlan {
     }
 
     public static func generate(_ inputs: Inputs) -> Result {
-        Result(stateItems: stateItems(inputs),
+        // Older callers do not supply roundCount; a present rate then
+        // counts as one round, never as repeatability evidence.
+        let effectiveRounds = inputs.roundCount > 0 ? inputs.roundCount
+            : (inputs.rate == nil ? 0 : 1)
+        let tier = PulseReportQuality.tier(
+            roundCount: effectiveRounds, spread: inputs.roundSpread,
+            intervalCV: inputs.intervalCV, coverage: inputs.coverage)
+        return Result(stateItems: stateItems(inputs),
                careSections: careSections(primary: inputs.primaryTendency, inputs: inputs),
-               retestItems: retestItems(inputs),
+               retestItems: retestItems(inputs, tier: tier),
                redFlagItems: redFlags,
-               accuracyItems: accuracyItems(inputs))
+               accuracyItems: accuracyItems(inputs, tier: tier),
+               qualityLines: [tier.rawValue + "。",
+                              PulseReportQuality.carePresentationLine(tier)])
     }
 
     private static func stateItems(_ inputs: Inputs) -> [String] {
@@ -266,7 +288,7 @@ public enum PulseCarePlan {
         return sections
     }
 
-    private static func retestItems(_ inputs: Inputs) -> [String] {
+    private static func retestItems(_ inputs: Inputs, tier: PulseReportQuality.Tier) -> [String] {
         var items = [
             "固定在晨起或睡前安静时测，同一只手、同一姿势，结果才可比。",
             "每次测前休息 5 分钟，不刚运动完、不刚喝咖啡时测。",
@@ -278,10 +300,15 @@ public enum PulseCarePlan {
         if let cv = inputs.intervalCV, cv > 0.09 {
             items.append("本次节律波动较大，建议今天安静状态下再测一次确认。")
         }
+        if tier == .low {
+            items.insert("本次信号质量偏低，优先今天安静状态下复测一次，两次对照后再看倾向性保养。", at: 0)
+        } else if tier == .high {
+            items.append("本次三轮一致，不用马上重测；保持固定时段、每周 2–3 次看趋势。")
+        }
         return items
     }
 
-    private static func accuracyItems(_ inputs: Inputs) -> [String] {
+    private static func accuracyItems(_ inputs: Inputs, tier: PulseReportQuality.Tier) -> [String] {
         var items: [String] = []
         let lowConfidence = inputs.confidenceText?.contains("可信度：低") == true
             || inputs.confidenceText?.contains("中低") == true
@@ -293,6 +320,12 @@ public enum PulseCarePlan {
         }
         if inputs.historyCount < 3 {
             items.append("多测几次：3 次以上取常见倾向，偶然一次的偏差会被平均掉。")
+        }
+        if tier == .low {
+            items.append("信号质量偏低多半是漏光、手指移动或没盖严：暗处、两指盖严、测时不说话不动，再测一次。")
+        }
+        if inputs.roundCount == 1 {
+            items.append("本次是单轮测量，没有重复性对照；精准三轮能给出轮间一致性，结果更可信。")
         }
         if inputs.hrvSDNN == nil || inputs.sleepHours == nil {
             items.append("手表 HRV 或睡眠数据缺失，戴表睡觉并同步后补齐。")
