@@ -122,6 +122,19 @@ struct PulseAssessmentReportView: View {
                         Text(historyLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-watch-difference-history")
                     }
+                    if let consistency = PulseReportQuality.consistency(
+                        roundRates: input.rounds.map(\.rate)) {
+                        ForEach(Array(consistency.textLines.enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.subheadline)
+                        }
+                        .accessibilityIdentifier("pulse-round-consistency")
+                    }
+                    if let trend = watchTrend {
+                        ForEach(Array(trend.textLines.enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.subheadline)
+                        }
+                        .accessibilityIdentifier("pulse-watch-difference-trend")
+                    }
                     if let weekLine = sevenDayLine {
                         Text(weekLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-seven-day-tendency")
@@ -549,7 +562,10 @@ struct PulseAssessmentReportView: View {
             respiratoryRate: numericRow("呼吸频率"),
             oxygenSaturation: numericRow("血氧"),
             sleepHours: numericRow("最近睡眠会话").map { $0 / 60 },
-            steps: numericRow("当日步数")))
+            steps: numericRow("当日步数"),
+            coverage: medianCoverage,
+            roundSpread: input.spread,
+            roundCount: input.rounds.count))
     }
 
     @ViewBuilder private var carePlanPanel: some View {
@@ -564,6 +580,15 @@ struct PulseAssessmentReportView: View {
                     .foregroundStyle(.orange)
                     .accessibilityIdentifier("pulse-priority-retest")
             }
+            ForEach(Array(carePlan.qualityLines.enumerated()), id: \.offset) { _, line in
+                Text(line).font(.subheadline.weight(.semibold))
+            }
+            .accessibilityIdentifier("pulse-care-quality-tier")
+            Text(PulseReportQuality.retestReminder(
+                tier: qualityTier, historyCount: archiveHistory.count,
+                daysSincePrevious: daysSincePrevious))
+                .font(.subheadline)
+                .accessibilityIdentifier("pulse-retest-reminder")
             carePlanCare
             DisclosureGroup("身体状态逐项说明") {
                 VStack(alignment: .leading, spacing: 8) {
@@ -792,6 +817,13 @@ struct PulseAssessmentReportView: View {
         if let spread = input.spread { lines.append("轮间最大差：\(format(spread)) 次/分") }
         if let tendency { lines += tendency.textLines }
         lines += interpretation.textLines
+        if let consistency = PulseReportQuality.consistency(roundRates: input.rounds.map(\.rate)) {
+            lines += consistency.textLines
+        }
+        if let trend = watchTrend { lines += trend.textLines }
+        lines.append(PulseReportQuality.retestReminder(
+            tier: qualityTier, historyCount: archiveHistory.count,
+            daysSincePrevious: daysSincePrevious))
         lines += carePlan.textLines
         lines.append("手机与手表心率对照 · 独立数值")
         if rateMatches.isEmpty { lines.append("无可匹配的 Apple Watch 心率或 ECG 参考。") }
@@ -1107,6 +1139,41 @@ struct PulseAssessmentReportView: View {
                 return (entry.optical.rate, watchRate)
             }
         return BodyPanorama.watchDifferenceHistoryLine(samples: samples)
+    }
+
+    private var watchTrend: PulseReportQuality.WatchTrend? {
+        let samples = archiveHistory
+            .sorted { $0.optical.end < $1.optical.end }
+            .compactMap { entry -> (pulseRate: Double, watchRate: Double)? in
+                guard let watchRate = entry.watchRate else { return nil }
+                return (entry.optical.rate, watchRate)
+            }
+        return PulseReportQuality.watchTrend(samples: samples)
+    }
+
+    private var medianCoverage: Double? {
+        guard !input.rounds.isEmpty else { return nil }
+        let values = input.rounds.map(\.coverage).sorted()
+        return values[values.count / 2]
+    }
+
+    private var qualityTier: PulseReportQuality.Tier {
+        let cv = input.rounds.isEmpty ? nil
+            : input.rounds.map(\.coefficientOfVariation).sorted()[input.rounds.count / 2]
+        return PulseReportQuality.tier(
+            roundCount: input.rounds.count, spread: input.spread,
+            intervalCV: cv, coverage: medianCoverage)
+    }
+
+    private var daysSincePrevious: Int? {
+        let start = input.rounds.map(\.start).min() ?? input.date
+        guard let previous = archiveHistory
+            .filter({ $0.optical.end < start })
+            .max(by: { $0.optical.end < $1.optical.end }) else { return nil }
+        let calendar = Calendar.current
+        return calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: previous.optical.end),
+            to: calendar.startOfDay(for: start)).day
     }
 
     private func rateReference(_ sample: HKSample, kind: PulseRateReferenceReview.Kind, rate: Double) -> PulseRateReferenceReview.Reference {

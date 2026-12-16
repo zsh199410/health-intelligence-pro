@@ -89,6 +89,9 @@ struct SleepView: View {
                     }
                     sleepHistorySection
                     sleepRegularitySection
+                    sleepRegularity30Section
+                    activityWeeklySection
+                    vitalsTrendSection
                     sleepCalendarSection
                     sleepGoalSection
                     NavigationLink("近七日睡眠时间规律") {
@@ -102,7 +105,7 @@ struct SleepView: View {
             .background(HealthTheme.canvas.ignoresSafeArea())
             .navigationTitle("睡眠健康")
             .task {
-                for id in ["heartRate", "oxygenSaturation", "respiratoryRate", "sleepingWristTemperature"] {
+                for id in ["heartRate", "oxygenSaturation", "respiratoryRate", "sleepingWristTemperature", "stepCount"] {
                     if let metric = HealthCatalog.byID[id], health.trends[id] == nil {
                         await health.loadTrend(for: metric)
                     }
@@ -622,6 +625,76 @@ struct SleepView: View {
                 }
             }
         }
+    }
+
+    // MARK: Build 73 线B：30 日规律性 / 活动周趋势 / 体征趋势
+
+    @ViewBuilder private var sleepRegularity30Section: some View {
+        SectionHeadline(title: "作息规律（近 30 天）", subtitle: "典型入睡醒来时刻与周末时差 · 只和自己比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if health.sleepRegularityFailed {
+                    Text("读取作息规律失败，请解锁设备后下拉刷新。")
+                        .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                } else if let result = health.sleepRegularity30 {
+                    if let onset = result.typicalOnset, let wake = result.typicalWake {
+                        LabeledContent("典型入睡", value: SleepActivityInsights.clockText(onset))
+                        LabeledContent("典型醒来", value: SleepActivityInsights.clockText(wake))
+                        if let onsetSpread = result.onsetSpread, let wakeSpread = result.wakeSpread {
+                            LabeledContent("入睡时刻散布（中间一半）", value: "约 \(Int(onsetSpread.rounded())) 分钟")
+                            LabeledContent("醒来时刻散布（中间一半）", value: "约 \(Int(wakeSpread.rounded())) 分钟")
+                        }
+                    }
+                    Text(result.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("以主睡眠分期首末样本估计时刻；午睡不计，缺失夜不补。散布越小作息越齐整，这里不打分。")
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                } else {
+                    ProgressView("读取作息规律")
+                }
+            }
+        }
+        .accessibilityIdentifier("sleep-regularity-30")
+    }
+
+    @ViewBuilder private var activityWeeklySection: some View {
+        SectionHeadline(title: "活动量周趋势", subtitle: "步数完整日口径 · 今天未走完不计")
+        HealthCard {
+            let result = SleepActivityInsights.activityWeekly(
+                steps: health.trends["stepCount"] ?? [], endingAt: Date(), calendar: .current)
+            VStack(alignment: .leading, spacing: 9) {
+                if let median = result.recentMedianSteps {
+                    LabeledContent("最近一周日步数中位", value: "\(Int(median.rounded())) 步")
+                    LabeledContent("达到 8000 步", value: "\(result.goalDays) / \(result.recentDays) 个有记录日")
+                }
+                Text(result.summaryLine)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("步数来自 Apple 健康每日累计；无记录日不按 0 步算，目标 8000 步为参考线不是医嘱。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-activity-weekly")
+    }
+
+    @ViewBuilder private var vitalsTrendSection: some View {
+        SectionHeadline(title: "夜间体征趋势", subtitle: "最近一周与再前一周的日值中位对比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach([("respiratoryRate", "呼吸频率", "次/分", 1),
+                         ("oxygenSaturation", "血氧", "%", 0)], id: \.0) { id, name, unit, decimals in
+                    Text(SleepActivityInsights.vitalsTrend(
+                        points: health.trends[id] ?? [], endingAt: Date(), calendar: .current)
+                        .summaryLine(name: name, unit: unit, decimals: decimals))
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text("日值口径（每日平均），不是整夜逐时值；只报方向幅度，不作正常或异常判定。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-vitals-trend")
     }
 }
 
