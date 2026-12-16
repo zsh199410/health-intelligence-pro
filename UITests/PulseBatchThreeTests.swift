@@ -2,31 +2,119 @@ import XCTest
 
 /// Real empty-state navigation. No fake patient waveforms or successful
 /// measurements are injected into the app or screenshot artifacts.
+///
+/// Build 72 hardening: this test intermittently lost its second
+/// screenshot (`evidence-unavailable-light`) on the pull_request CI
+/// group while the identical commit passed on push, i.e. a timing race,
+/// not a missing screen. The old flow (a) tapped the screen centre to
+/// trigger the permission interruption monitor — the centre of the
+/// capture page is the placement-guide button, so the tap could open
+/// the guide sheet and strand the flow; (b) started blind swipe
+/// scrolling for the result button immediately, racing the simulator's
+/// camera-configure retry backoff (0.8 + 1.6 + 3.2 s before the honest
+/// failure lands) plus the permission prompt; and (c) tapped back
+/// buttons by title with no existence/hittable wait. The helpers below
+/// wait for real terminal states, trigger the monitor on the navigation
+/// bar instead of page content, and scroll in small settled steps.
+/// Assertions and screenshot names are unchanged; the gate is not
+/// weakened.
 final class PulseBatchThreeTests: XCTestCase {
     private let app = XCUIApplication()
+
+    // MARK: - Settled scrolling / tapping helpers
+
+    /// One gentle drag. Full `swipeUp()`/`swipeDown()` gestures overshoot
+    /// small targets and leave the scroll view decelerating while the
+    /// next hittable check runs, which is how the old helper lost
+    /// elements that were on screen.
+    private func drag(up: Bool) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.72 : 0.38))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.42 : 0.68))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    private func waitHittable(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND hittable == true"),
+            object: element)
+        return XCTWaiter.wait(for: [ready], timeout: timeout) == .completed
+    }
+
+    /// Scroll until `element` is hittable. Direction is chosen from the
+    /// element's real position when it exists; `preferDown` only breaks
+    /// the tie while the element is not yet in the hierarchy (e.g. the
+    /// quick entry sits above the retained scroll offset when returning
+    /// from the history stack). Returns false after a bounded number of
+    /// settled steps instead of swiping blindly.
+    @discardableResult
+    private func scrollToHittable(_ element: XCUIElement, preferDown: Bool = false,
+                                  maxSteps: Int = 18) -> Bool {
+        for _ in 0..<maxSteps {
+            if element.exists && element.isHittable { return true }
+            if element.exists {
+                let window = app.windows.firstMatch.frame
+                let midY = element.frame.midY
+                if midY > window.maxY * 0.88 {
+                    drag(up: true)
+                } else if midY < window.maxY * 0.14 {
+                    drag(up: false)
+                } else if waitHittable(element, timeout: 1.5) {
+                    return true
+                } else {
+                    // On screen but covered (bottom bar / tab bar) or
+                    // still settling: nudge content up once.
+                    drag(up: true)
+                }
+            } else {
+                drag(up: !preferDown)
+            }
+            _ = waitHittable(element, timeout: 1.0)
+        }
+        return element.exists && element.isHittable
+    }
+
     private func tap(_ id: String, down: Bool = false) {
         let target = app.buttons[id]
-        // Scroll toward the element based on its actual position; blind
-        // repeated swipes can overshoot a small button past the viewport
-        // (Build 67 added cards above these entries) and never recover.
-        for _ in 0..<12 {
-            if target.exists && target.isHittable { break }
-            if target.exists {
-                let midY = target.frame.midY
-                let windowMidY = app.windows.firstMatch.frame.midY
-                if midY > windowMidY { app.swipeUp() } else { app.swipeDown() }
-            } else if down { app.swipeDown() } else { app.swipeUp() }
-        }
-        XCTAssertTrue(target.waitForExistence(timeout: 10), id)
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: target)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, id)
+        XCTAssertTrue(scrollToHittable(target, preferDown: down),
+                      "\(id) never became hittable")
+        XCTAssertTrue(waitHittable(target, timeout: 10), id)
         XCTAssertTrue(target.isEnabled, id)
-        XCTAssertTrue(target.isHittable, id); target.tap()
+        target.tap()
     }
+
+    /// Back navigation: prefer the titled back button, but never tap it
+    /// before it exists and is hittable, and fall back to the first
+    /// navigation-bar button if the system renders a generic label.
+    private func tapBack(_ title: String) {
+        let titled = app.navigationBars.buttons[title]
+        if titled.waitForExistence(timeout: 5), scrollToHittable(titled, maxSteps: 2) {
+            titled.tap()
+            return
+        }
+        let first = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "back button for \(title)")
+        XCTAssertTrue(waitHittable(first, timeout: 10), "back button for \(title)")
+        first.tap()
+    }
+
+    /// Interruption monitors only fire while the test interacts with the
+    /// app. Tap the navigation-bar centre (title area, no controls)
+    /// instead of the screen centre, which on the capture page is the
+    /// placement-guide button and could open its sheet mid-flow.
+    private func triggerInterruptionMonitor() {
+        let navBar = app.navigationBars.firstMatch
+        if navBar.exists {
+            navBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        }
+    }
+
     private func shot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = "pulse-batch3-" + name; attachment.lifetime = .keepAlways; add(attachment)
     }
+
     func testComparisonEmptyStateAndRejectedEvidenceReview() {
         continueAfterFailure = false
         app.launchArguments = ["-AppleInterfaceStyle", "Light", "-resetOnboardingForScreenshots"]
@@ -55,53 +143,71 @@ final class PulseBatchThreeTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["较新报告"].exists)
         XCTAssertTrue(app.staticTexts["较早报告"].exists)
         shot("comparison-empty-light")
-        app.navigationBars.buttons["身体报告历史"].tap()
-        app.navigationBars.buttons["把脉中心"].tap()
+
+        tapBack("身体报告历史")
+        XCTAssertTrue(app.navigationBars["身体报告历史"].waitForExistence(timeout: 10))
+        tapBack("把脉中心")
+        XCTAssertTrue(app.buttons["ppg-center-quick-entry"].waitForExistence(timeout: 10),
+                      "quick entry must exist after returning to 把脉中心")
         tap("ppg-center-quick-entry", down: true)
         addUIInterruptionMonitor(withDescription: "相机权限") { alert in
             for name in ["Allow", "允许", "OK", "好"] where alert.buttons[name].exists { alert.buttons[name].tap(); return true }
             return false
         }
         tap("ppg-start")
-        // Trigger the interruption monitor so a camera-permission alert
-        // is dismissed, then wait for the start button to leave idle.
+
         // In the simulator there is no camera: start must fail honestly
-        // into the rejected-evidence report, not hang in idle.
-        app.tap()
-        let began = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["ppg-start"])
-        if XCTWaiter.wait(for: [began], timeout: 15) != .completed {
-            // Permission alert may have swallowed the first tap; clear
-            // it and tap start once more before failing.
-            app.tap()
-            if app.buttons["ppg-start"].exists && app.buttons["ppg-start"].isHittable {
-                app.buttons["ppg-start"].tap()
-                app.tap()
+        // into the rejected-evidence report, not hang in idle. That path
+        // is not instant — permission prompt first, then the configure
+        // retry backoff (0.8 + 1.6 + 3.2 s) before the failure state —
+        // so wait for a real terminal state (result entry or retry
+        // button) instead of racing it with blind swipes. Periodically
+        // interact so the permission interruption monitor can fire.
+        let result = app.buttons["pulse-assessment-result"]
+        let retry = app.buttons["ppg-retry"]
+        let start = app.buttons["ppg-start"]
+        let terminalDeadline = Date().addingTimeInterval(60)
+        var retriedStart = false
+        var lastMonitorTrigger = Date.distantPast
+        while !result.exists && Date() < terminalDeadline {
+            if Date().timeIntervalSince(lastMonitorTrigger) > 2 {
+                triggerInterruptionMonitor()
+                lastMonitorTrigger = Date()
             }
-            XCTAssertEqual(XCTWaiter.wait(for: [began], timeout: 15), .completed, "Single start tap must leave idle before seeking a report")
+            if retry.exists {
+                // Terminal failure reached; the result entry is published
+                // with the same state change, give it a bounded wait.
+                _ = result.waitForExistence(timeout: 10)
+                break
+            }
+            if !retriedStart, start.exists, start.isHittable, start.isEnabled,
+               Date() > terminalDeadline.addingTimeInterval(-45) {
+                // The permission alert swallowed the first tap and the
+                // page is still idle after 15 s: tap start once more.
+                start.tap()
+                retriedStart = true
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
+        XCTAssertTrue(result.waitForExistence(timeout: 15),
+                      "rejected-evidence result entry never appeared after start")
         tap("pulse-assessment-result")
-        XCTAssertTrue(app.navigationBars["身体状态报告"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["本次无有效脉率"].waitForExistence(timeout: 10))
+
+        XCTAssertTrue(app.navigationBars["身体状态报告"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["本次无有效脉率"].waitForExistence(timeout: 15))
         // Detail panels fold under 详细依据; expand before asserting.
         let detail = app.buttons["详细依据"]
-        for _ in 0..<5 {
-            if detail.exists && detail.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(detail.waitForExistence(timeout: 10)); detail.tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 15), "详细依据 disclosure")
+        XCTAssertTrue(scrollToHittable(detail), "详细依据 never became hittable")
+        detail.tap()
         // The measured-state panel exists independently of survey completion.
         let measured = app.staticTexts["pulse-measured-state-first"]
-        for _ in 0..<5 {
-            if measured.exists && measured.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(measured.exists && measured.isHittable, "Measured-state report must not require questionnaire completion")
+        XCTAssertTrue(measured.waitForExistence(timeout: 15),
+                      "Measured-state report must not require questionnaire completion")
+        XCTAssertTrue(scrollToHittable(measured), "measured-state panel never became hittable")
         let explanation = app.staticTexts["本次未形成有效光学证据；可继续查看独立健康记录与问卷。"]
-        for _ in 0..<8 {
-            if explanation.exists && explanation.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(explanation.exists); XCTAssertTrue(explanation.isHittable)
+        XCTAssertTrue(explanation.waitForExistence(timeout: 15), "evidence-unavailable explanation")
+        XCTAssertTrue(scrollToHittable(explanation), "explanation never became hittable")
         shot("evidence-unavailable-light")
     }
 }
