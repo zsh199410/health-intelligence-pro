@@ -59,13 +59,18 @@ public enum TodayDeepening {
     }
 
     /// 今日三环（与既有习惯环同一组参考目标，避免两处口径漂移）。
+    /// Build 84：目标可由设置页自定义（本地），默认仍为 480/8000/400，
+    /// 旧调用不传参行为不变。
     public static func todayGoals(sleepMinutes: Int?, steps: Double?,
-                                  activeEnergy: Double?) -> [GoalProgress] {
+                                  activeEnergy: Double?,
+                                  goals: CustomGoals = CustomGoals()) -> [GoalProgress] {
         [
             goalProgress(title: "睡眠", value: sleepMinutes.map(Double.init),
-                         goal: 480, unit: "分钟"),
-            goalProgress(title: "步数", value: steps, goal: 8000, unit: "步"),
-            goalProgress(title: "活动能量", value: activeEnergy, goal: 400, unit: "千卡"),
+                         goal: Double(goals.sleepMinutes), unit: "分钟"),
+            goalProgress(title: "步数", value: steps,
+                         goal: Double(goals.steps), unit: "步"),
+            goalProgress(title: "活动能量", value: activeEnergy,
+                         goal: Double(goals.activeEnergyKcal), unit: "千卡"),
         ]
     }
 
