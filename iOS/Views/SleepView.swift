@@ -93,6 +93,8 @@ struct SleepView: View {
                     sleepRegularitySection
                     sleepRegularity30Section
                     regularityTrendSection
+                    stageStabilitySection
+                    weekendCatchUpSection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -749,6 +751,55 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-regularity-trend")
+    }
+
+    // MARK: Build 82 睡眠深化二期：阶段稳定性 / 周末补觉
+
+    @ViewBuilder private var stageStabilitySection: some View {
+        SectionHeadline(title: "阶段稳定性", subtitle: "近 32 天多夜占比波动 · 只和自己比")
+        HealthCard {
+            let report = SleepDeepeningPhase2.stageStability(
+                nights: health.sleepStageNights, calendar: .current)
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(report.rows) { row in
+                    LabeledContent(row.stage.displayName,
+                                   value: row.medianShare.map {
+                                       "中位 \(Int(($0 * 100).rounded()))% · \(row.level.rawValue)"
+                                   } ?? row.level.rawValue)
+                        .accessibilityElement(children: .combine)
+                }
+                Text(report.summaryLine)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("按醒来日聚合分期（午睡同日并入），总睡眠不足 3 小时的夜不计；占比波动受佩戴与分期算法影响。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-stage-stability")
+    }
+
+    @ViewBuilder private var weekendCatchUpSection: some View {
+        SectionHeadline(title: "周末补觉", subtitle: "近 8 周醒来日口径 · 周六周日醒来算周末")
+        HealthCard {
+            let result = SleepDeepeningPhase2.weekendCatchUp(
+                days: health.sleepCalendarHistory, endingAt: Date(),
+                targetMinutes: hasSleepTarget ? Int(sleepTargetMinutes) : nil,
+                calendar: .current)
+            VStack(alignment: .leading, spacing: 9) {
+                if let weekday = result.weekdayAverage, let weekend = result.weekendAverage {
+                    LabeledContent("工作日醒来日均",
+                                   value: "\(weekday / 60) 小时 \(weekday % 60) 分 · \(result.weekdayDays) 天")
+                    LabeledContent("周末醒来日均",
+                                   value: "\(weekend / 60) 小时 \(weekend % 60) 分 · \(result.weekendDays) 天")
+                }
+                Text(result.summaryLine)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("异常日与无记录日不进平均；补觉只描述时长差，不代表恢复程度。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-weekend-catchup")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {

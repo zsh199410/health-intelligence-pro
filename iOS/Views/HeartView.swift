@@ -120,6 +120,7 @@ struct HeartView: View {
                     .accessibilityIdentifier("hypertension-baseline-card")
                     heartRateBandsCard
                     heartDeepeningCard
+                    heartDeepeningPhase2Card
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -163,7 +164,10 @@ struct HeartView: View {
                 for id in ["heartRate", "heartRateRecoveryOneMinute", "restingHeartRate",
                            "oxygenSaturation", "respiratoryRate"] {
                     if let metric = HealthCatalog.byID[id] {
-                        await health.loadTrend(for: metric, days: 30)
+                        // 恢复心率趋势与静息周历需 90 天窗，其余卡片仍按 30 天口径过滤。
+                        let days = (id == "heartRateRecoveryOneMinute"
+                                    || id == "restingHeartRate") ? 90 : 30
+                        await health.loadTrend(for: metric, days: days)
                     }
                 }
             }
@@ -237,7 +241,48 @@ struct HeartView: View {
         .accessibilityIdentifier("heart-deepening-card")
     }
 
-    /// 日均心率分布带 + 恢复心率：只用已加载的 30 天日值趋势，
+    /// Build 82：恢复心率 90 天趋势 + 静息心率 8 周周历。
+    /// 基于扩载的 90 天日值趋势，无记录明说，不填零、不套外部阈值。
+    private var heartDeepeningPhase2Card: some View {
+        let recoveryTrend = RecoveryHeartRateTrend.summarize(
+            points: health.trends["heartRateRecoveryOneMinute"] ?? [])
+        let restingCalendar = RestingHeartRateWeeklyCalendar.summarize(
+            points: health.trends["restingHeartRate"] ?? [])
+        let trendFailed = health.trendFailedMetricIDs.contains("heartRateRecoveryOneMinute")
+            || health.trendFailedMetricIDs.contains("restingHeartRate")
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("恢复心率趋势与静息周历", systemImage: "heart.text.square")
+                    .font(.headline).foregroundStyle(HealthTheme.ink)
+                Text("恢复心率趋势（近 90 天）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(recoveryTrend.lineText)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Divider()
+                Text("静息心率周历（最近 8 周）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(restingCalendar.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if restingCalendar.weeksWithData > 0 {
+                    ForEach(restingCalendar.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.caption)
+                            .foregroundStyle(week.recordedDays > 0
+                                             ? HealthTheme.ink : HealthTheme.muted)
+                    }
+                }
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-deepening-phase2-card")
+    }
+
+    /// 日均心率分布带（30 天）+ 恢复心率小结（随扩载为 90 天记录）：只用已加载的日值趋势，
     /// 无记录明说，不填零、不套外部阈值。
     private var heartRateBandsCard: some View {
         let bands = DailyHeartRateBands.summarize(points: health.trends["heartRate"] ?? [])
