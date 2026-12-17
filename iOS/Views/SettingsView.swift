@@ -1,11 +1,25 @@
 import SwiftUI
+import UIKit
+import AVFoundation
+import HealthCore
 
+/// 设置与隐私。Build 75 线B 深化：
+/// - 授权状态自检：健康四态 + 相机权限逐项陈述并给处理入口
+///   （此前只有两个布尔量，相机被拒在设置页完全看不见）；
+/// - 数据覆盖一览：35 项指标有记录/暂无/读取失败计数与逐项清单；
+/// - 存储占用与清理：已知数据目录大小 + 临时文件清理
+///   （只删导出/下载的临时产物，用户数据永不触碰）。
 struct SettingsView: View {
     @EnvironmentObject private var health: HealthViewModel
     @EnvironmentObject private var journal: JournalStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("themePreference") private var themePreference: AppThemePreference = .system
     @State private var showDeleteConfirmation = false
+    @State private var cameraStatus: CameraAccessStatus = .notDetermined
+    @State private var storageSummary: StorageSummary?
+    @State private var showCleanConfirmation = false
+    @State private var cleanupMessage: String?
 
     private var versionText: String {
         guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
@@ -13,6 +27,14 @@ struct SettingsView: View {
             return "版本信息不可用"
         }
         return "\(version)（Build \(build)）"
+    }
+
+    private var coverage: MetricCoverageSummary {
+        MetricCoverage.summarize(
+            catalog: HealthCatalog.all.map { (id: $0.id, name: $0.name) },
+            recordedAtByID: health.readings.mapValues { $0.recordedAt },
+            failedIDs: Set(health.failedMetricIDs),
+            now: Date())
     }
 
     var body: some View {
@@ -43,19 +65,12 @@ struct SettingsView: View {
                     Text("跟随系统会随 iPhone 的浅色/深色设置自动切换；切换主题不会重新加载数据或丢失当前页面。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
-                Section("Apple 健康") {
-                    LabeledContent("当前设备支持", value: health.isHealthAvailable ? "是" : "否")
-                    LabeledContent("已发起授权流程", value: health.hasRequestedAccess ? "是" : "否")
-                    Button("授权或调整健康访问") { Task { await health.connectAndRefresh() } }
-                        .disabled(health.isLoading || !health.isHealthAvailable)
-                    Button("重新读取健康记录") { Task { await health.refresh() } }
-                        .disabled(health.isLoading)
-                    Text("出于隐私保护，HealthKit 不允许第三方 App 精确判断读取权限是否被拒绝；没有记录不等于测量正常。")
-                        .font(.footnote).foregroundStyle(HealthTheme.muted)
-                }
+                authorizationSection
+                coverageSection
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
+                storageSection
                 Section("我的健康档案") {
                     LabeledContent("健康日志", value: "\(journal.entries.count) 条")
                     Button("清空 App 内全部健康日志", role: .destructive) { showDeleteConfirmation = true }
@@ -98,6 +113,218 @@ struct SettingsView: View {
             } message: {
                 Text("此操作不可撤销，不影响 Apple 健康的数据。")
             }
+            .confirmationDialog("清理临时文件？", isPresented: $showCleanConfirmation, titleVisibility: .visible) {
+                Button("清理临时文件", role: .destructive) { cleanTemporaryFiles() }
+            } message: {
+                Text("只删除导出的报告、备份文件与下载的安装包等临时产物，需要时可重新生成或下载；健康日志、把脉档案等你的数据不会被删除。")
+            }
+            .task { refreshLocalState() }
+            .onChange(of: scenePhase) { _, phase in
+                // 从系统设置改完权限回来，立即刷新自检结论。
+                if phase == .active { refreshLocalState() }
+            }
+        }
+    }
+
+    // MARK: - 授权自检
+
+    @ViewBuilder
+    private var authorizationSection: some View {
+        Section("授权状态自检") {
+            ForEach(
+                Array(AuthorizationSelfCheck.rows(
+                    healthState: health.accessState,
+                    cameraStatus: cameraStatus).enumerated()),
+                id: \.offset
+            ) { _, row in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Image(systemName: row.needsAttention
+                              ? "exclamationmark.triangle.fill"
+                              : "checkmark.circle.fill")
+                            .foregroundStyle(row.needsAttention
+                                             ? HealthTheme.amber : HealthTheme.teal)
+                            .accessibilityHidden(true)
+                        Text(row.title).font(.body)
+                        Spacer()
+                        Text(row.statusText)
+                            .font(.subheadline)
+                            .foregroundStyle(HealthTheme.muted)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    Text(row.detail)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                    authorizationActionButton(row.action)
+                }
+                .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
+            }
+            Button("重新读取健康记录") { Task { await health.refresh() } }
+                .disabled(health.isLoading)
+                .accessibilityIdentifier("settings-refresh-health")
+            Text("出于隐私保护，HealthKit 不允许第三方 App 精确判断读取权限是否被拒绝；没有记录不等于测量正常。")
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+        }
+    }
+
+    @ViewBuilder
+    private func authorizationActionButton(
+        _ action: AuthorizationCheckRow.Action
+    ) -> some View {
+        switch action {
+        case .requestHealthAccess:
+            Button("授权或调整健康访问") { Task { await health.connectAndRefresh() } }
+                .disabled(health.isLoading || !health.isHealthAvailable)
+                .accessibilityIdentifier("settings-request-health-access")
+        case .openSystemSettings:
+            Button("打开系统设置") { openSystemSettings() }
+                .accessibilityIdentifier("settings-open-system-settings")
+        case .none:
+            EmptyView()
+        }
+    }
+
+    // MARK: - 数据覆盖一览
+
+    @ViewBuilder
+    private var coverageSection: some View {
+        Section("数据覆盖一览") {
+            Text(coverage.summaryText)
+                .font(.body)
+                .accessibilityIdentifier("settings-coverage-summary")
+            if let freshest = coverage.freshestRecordedAt {
+                LabeledContent("最近一条记录", value: ChineseDateTime.full(freshest))
+            } else {
+                LabeledContent("最近一条记录", value: "暂无")
+            }
+            if let refreshed = health.lastRefreshedAt {
+                LabeledContent("上次成功刷新", value: ChineseDateTime.full(refreshed))
+            } else {
+                LabeledContent("上次成功刷新", value: "尚未刷新")
+            }
+            NavigationLink {
+                MetricCoverageListView(summary: coverage)
+            } label: {
+                Label("逐项查看覆盖情况", systemImage: "list.bullet.rectangle")
+            }
+            .accessibilityIdentifier("settings-coverage-detail-entry")
+            Text("「暂无记录」可能是手表未产生该项数据，也可能是未授权读取，系统不允许 App 区分；「读取失败」是本轮查询出错，与无记录不是一回事。")
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+        }
+    }
+
+    // MARK: - 存储占用与清理
+
+    @ViewBuilder
+    private var storageSection: some View {
+        Section("本机存储") {
+            if let summary = storageSummary {
+                ForEach(summary.entries, id: \.name) { entry in
+                    LabeledContent(entry.name, value: entry.sizeText)
+                }
+                LabeledContent("合计", value: summary.totalText)
+                    .font(.body.weight(.semibold))
+                Button("清理临时文件（\(summary.cleanableText)）", role: .destructive) {
+                    showCleanConfirmation = true
+                }
+                .disabled(summary.cleanableBytes == 0)
+                .accessibilityIdentifier("settings-clean-temporary")
+            } else {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("正在盘点本机存储…")
+                        .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                }
+            }
+            if let cleanupMessage {
+                Text(cleanupMessage)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                    .accessibilityIdentifier("settings-cleanup-result")
+            }
+            Text("清理只删除导出的报告、备份与下载安装包等临时产物；健康日志、把脉档案等数据不在清理范围内。")
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+        }
+    }
+
+    // MARK: - 本地状态
+
+    private func refreshLocalState() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: cameraStatus = .authorized
+        case .denied: cameraStatus = .denied
+        case .restricted: cameraStatus = .restricted
+        case .notDetermined: cameraStatus = .notDetermined
+        @unknown default: cameraStatus = .notDetermined
+        }
+        Task.detached(priority: .utility) {
+            let summary = AppStorageInspector.scan()
+            await MainActor.run { storageSummary = summary }
+        }
+    }
+
+    private func cleanTemporaryFiles() {
+        Task.detached(priority: .utility) {
+            let result = AppStorageInspector.cleanTemporaryArtifacts()
+            let summary = AppStorageInspector.scan()
+            await MainActor.run {
+                storageSummary = summary
+                if result.failedCount > 0 {
+                    cleanupMessage = "已清理 \(result.removedCount) 个临时文件，释放 \(StorageSizeText.format(result.freedBytes))；\(result.failedCount) 个未能删除，可稍后再试。"
+                } else if result.removedCount > 0 {
+                    cleanupMessage = "已清理 \(result.removedCount) 个临时文件，释放 \(StorageSizeText.format(result.freedBytes))。"
+                } else {
+                    cleanupMessage = "没有可清理的临时文件。"
+                }
+            }
+        }
+    }
+
+    private func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
+}
+
+/// 逐项覆盖清单：每项指标的状态与最近记录时间，不显示数值，
+/// 避免设置页变成第二个数据页；数值仍在各指标页看。
+private struct MetricCoverageListView: View {
+    let summary: MetricCoverageSummary
+
+    var body: some View {
+        List {
+            Section {
+                Text(summary.summaryText)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+            }
+            Section("逐项状态") {
+                ForEach(summary.entries, id: \.metricID) { entry in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack {
+                            Text(entry.name)
+                            Spacer()
+                            Text(entry.status.title)
+                                .font(.subheadline)
+                                .foregroundStyle(color(for: entry.status))
+                        }
+                        if let recordedAt = entry.recordedAt {
+                            Text("最近记录：\(ChineseDateTime.full(recordedAt))")
+                                .font(.caption).foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(HealthTheme.canvas.ignoresSafeArea())
+        .navigationTitle("数据覆盖")
+    }
+
+    private func color(for status: MetricCoverageStatus) -> Color {
+        switch status {
+        case .readFailed: return HealthTheme.coral
+        case .noRecord: return HealthTheme.muted
+        case .recorded: return HealthTheme.teal
         }
     }
 }

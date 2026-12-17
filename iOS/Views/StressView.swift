@@ -166,6 +166,7 @@ struct StressView: View {
                 await health.loadTrend(for: metric, days: 30)
             }
         }
+        await health.loadSleepHistory(days: 30)
         if health.hasRequestedAccess {
             await loader.load()
         }
@@ -215,6 +216,7 @@ struct StressView: View {
                 constituentsSection
                 baselineSection
                 analysisSection
+                stressRecoverySection
                 activityNoteCard
                 disclaimerCard
             }
@@ -734,6 +736,92 @@ struct StressView: View {
             Text("颜色越深，该时段心率中位数相对越高；活动时段心率升高由活动可解释，不等于压力大。")
                 .font(HealthTheme.v3AuxFont)
                 .foregroundStyle(HealthTheme.v3Muted)
+        }
+    }
+
+    // MARK: - 日夜分布 · HRV 周趋势与睡眠 · 恢复依据历史（Build 75）
+
+    private var sleepTrendPoints: [TrendPoint] {
+        health.sleepHistory
+            .filter { $0.hasRecord && !$0.isAnomalous }
+            .map { TrendPoint(recordedAt: $0.date, value: Double($0.asleepMinutes)) }
+    }
+
+    private var stressRecoverySection: some View {
+        let dayNight = DayNightDistribution.evaluate(hours: stressHours)
+        let weekly = HRVWeeklyTrend.evaluate(
+            hrv: health.trends["hrv"] ?? [], sleepMinutes: sleepTrendPoints, now: Date())
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "日夜与恢复回顾",
+                              subtitle: "只整理已有记录的分布与构成 · 不生成压力或恢复分数")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("压力日夜分布（最近 24 小时）", systemImage: "moon.stars")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(dayNight.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-day-night")
+                    Divider()
+                    Label("HRV 周趋势与睡眠", systemImage: "waveform.path.ecg")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(weekly.trendLine)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-hrv-weekly-trend")
+                    Text(weekly.sleepLine)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-sleep-hrv")
+                    Divider()
+                    Label("恢复依据历史", systemImage: "calendar.badge.clock")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(history.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-recovery-history")
+                    recoveryHistoryDots(history)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// 最近 14 天逐日一致性打点：颜色只区分构成结论，图例文字说明，
+    /// 不把颜色读成分数；无记录日为空心。
+    private func recoveryHistoryDots(_ history: RecoveryHistory.Result) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach(Array(history.days.enumerated()), id: \.offset) { _, day in
+                    Circle()
+                        .fill(recoveryDotColor(day.verdict))
+                        .overlay(Circle().stroke(HealthTheme.v3Muted.opacity(0.5), lineWidth: 1))
+                        .frame(width: 12, height: 12)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("最近14天恢复依据逐日结论")
+            .accessibilityValue(history.line)
+            Text("圆点从左到右为最近 14 天：橙色信号一致偏负荷，绿色一致偏轻松，灰色不一致或都在平常范围，空心无记录或依据不足。")
+                .font(HealthTheme.v3AuxFont)
+                .foregroundStyle(HealthTheme.v3Muted)
+        }
+    }
+
+    private func recoveryDotColor(_ verdict: RecoveryComposition.Verdict?) -> Color {
+        switch verdict {
+        case .consistentStrain: return HealthTheme.v3EnergyText
+        case .consistentEase: return HealthTheme.v3RecoveryText
+        case .mixed, .allTypical: return HealthTheme.v3Muted
+        case .insufficient, nil: return Color.clear
         }
     }
 
