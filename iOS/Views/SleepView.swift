@@ -11,6 +11,8 @@ struct SleepView: View {
     @ScaledMetric(relativeTo: .body) private var calendarCellHeight = 36.0
     @State private var sleepTargetMinutes: Double = 480
     @State private var hasSleepTarget = false
+    /// Build 76：月历月份偏移，0=本月，最多往回 5 个月。
+    @State private var calendarMonthOffset = 0
     private let dayStyle = Date.FormatStyle.dateTime.month().day().weekday(.abbreviated).locale(Locale(identifier: "zh_CN"))
     private let stages: [SleepStage] = [.awake, .rem, .core, .deep, .unspecified]
     private let dateStyle = Date.FormatStyle.dateTime.month().day().hour().minute().locale(Locale(identifier: "zh_CN"))
@@ -90,6 +92,7 @@ struct SleepView: View {
                     sleepHistorySection
                     sleepRegularitySection
                     sleepRegularity30Section
+                    regularityTrendSection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -112,6 +115,7 @@ struct SleepView: View {
                 }
                 await health.loadSleepHistory()
                 await health.loadSleepRegularity()
+                await health.loadSleepCalendarHistory()
                 syncTargetFromStore()
                 await health.loadRecovery()
             }
@@ -119,6 +123,7 @@ struct SleepView: View {
                 await health.refresh()
                 await health.loadSleepHistory()
                 await health.loadSleepRegularity()
+                await health.loadSleepCalendarHistory()
                 await health.loadRecovery()
                 syncTargetFromStore()
             }
@@ -192,10 +197,23 @@ struct SleepView: View {
         if hasSleepTarget {
             let debt = SleepInsights.sleepDebt(days: health.sleepHistory,
                                                targetMinutes: Int(sleepTargetMinutes))
+            let plan = SleepDeepening.debtRecoveryPlan(
+                debt: debt, targetMinutes: Int(sleepTargetMinutes),
+                typicalOnset: health.sleepRegularity30?.typicalOnset)
             HealthCard {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("睡眠债与今晚建议").font(.headline)
                     Text(debt.summaryLine).font(.subheadline)
+                    Divider()
+                    Text(plan.summaryLine).font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(plan.lines, id: \.self) { line in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("·").foregroundStyle(HealthTheme.muted)
+                            Text(line).font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     Text("只按有记录且数据正常的日子算；无记录不算欠债，睡过头也不抵债。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
@@ -287,10 +305,40 @@ struct SleepView: View {
     }
 
     @ViewBuilder private var sleepCalendarSection: some View {
-        SectionHeadline(title: "睡眠月历", subtitle: "本月每天睡了多久；空白是无记录，不代表没睡")
+        SectionHeadline(title: "睡眠月历", subtitle: "每天睡了多久，可往回翻 5 个月；空白是无记录，不代表没睡")
         HealthCard {
-            let cells = SleepInsights.monthCells(monthContaining: Date(), days: health.sleepHistory)
+            let month = SleepDeepening.monthDate(offset: calendarMonthOffset,
+                                                 from: Date(), calendar: .current) ?? Date()
+            let cells = SleepInsights.monthCells(monthContaining: month,
+                                                 days: health.sleepCalendarHistory)
+            let summary = SleepDeepening.monthSummary(
+                cells: cells,
+                targetMinutes: hasSleepTarget ? Int(sleepTargetMinutes) : nil)
             VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Button {
+                        calendarMonthOffset -= 1
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .disabled(!SleepDeepening.canGoBack(offset: calendarMonthOffset))
+                    .accessibilityLabel("上一个月")
+                    .accessibilityIdentifier("sleep-calendar-prev")
+                    Spacer()
+                    Text(month.formatted(.dateTime.year().month(.wide).locale(Locale(identifier: "zh_CN"))))
+                        .font(.headline).monospacedDigit()
+                    Spacer()
+                    Button {
+                        calendarMonthOffset += 1
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .disabled(!SleepDeepening.canGoForward(offset: calendarMonthOffset))
+                    .accessibilityLabel("下一个月")
+                    .accessibilityIdentifier("sleep-calendar-next")
+                }
                 HStack {
                     ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { name in
                         Text(name).font(.caption).foregroundStyle(HealthTheme.muted)
@@ -303,6 +351,15 @@ struct SleepView: View {
                         calendarCellView(cell)
                     }
                 }
+                if health.sleepCalendarFailed {
+                    Text("月历数据读取失败，请解锁设备后下拉刷新。")
+                        .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                } else {
+                    Text(summary.summaryLine).font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text("按醒来日期归组；月汇总只算非异常的已记录日，未来日期不计。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
         }
         .accessibilityIdentifier("sleep-calendar")
@@ -656,6 +713,42 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-regularity-30")
+    }
+
+    @ViewBuilder private var regularityTrendSection: some View {
+        SectionHeadline(title: "作息规律趋势（近 4 周）", subtitle: "逐周典型入睡醒来时刻 · 近两周与前两周对比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if health.sleepRegularityFailed {
+                    Text("读取作息趋势失败，请解锁设备后下拉刷新。")
+                        .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                } else if let trend = health.sleepRegularityTrend {
+                    ForEach(trend.weeks, id: \.weekIndex) { week in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(["三周前", "两周前", "上一周", "最近一周"][week.weekIndex])
+                                .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            Spacer()
+                            if let onset = week.typicalOnset, let wake = week.typicalWake {
+                                Text("\(SleepActivityInsights.clockText(onset)) 睡 · \(SleepActivityInsights.clockText(wake)) 醒 · \(week.nights) 夜")
+                                    .font(.subheadline.weight(.semibold)).monospacedDigit()
+                            } else {
+                                Text("记录 \(week.nights) 夜，不足 4 夜不给典型时刻")
+                                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    Text(trend.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("以主睡眠分期首末样本估计时刻；午睡不计，缺失夜不补，只和自己比，不打分。")
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                } else {
+                    ProgressView("读取作息趋势")
+                }
+            }
+        }
+        .accessibilityIdentifier("sleep-regularity-trend")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {

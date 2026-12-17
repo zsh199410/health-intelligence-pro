@@ -135,6 +135,7 @@ struct PulseAssessmentReportView: View {
                         }
                         .accessibilityIdentifier("pulse-watch-difference-trend")
                     }
+                    deepeningSection
                     if let weekLine = sevenDayLine {
                         Text(weekLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-seven-day-tendency")
@@ -821,6 +822,7 @@ struct PulseAssessmentReportView: View {
             lines += consistency.textLines
         }
         if let trend = watchTrend { lines += trend.textLines }
+        lines += deepeningLines
         lines.append(PulseReportQuality.retestReminder(
             tier: qualityTier, historyCount: archiveHistory.count,
             daysSincePrevious: daysSincePrevious))
@@ -1163,6 +1165,103 @@ struct PulseAssessmentReportView: View {
         return PulseReportQuality.tier(
             roundCount: input.rounds.count, spread: input.spread,
             intervalCV: cv, coverage: medianCoverage)
+    }
+
+    // MARK: - Build 76 report deepening
+
+    private var medianIntervalCV: Double? {
+        guard !input.rounds.isEmpty else { return nil }
+        return input.rounds.map(\.coefficientOfVariation)
+            .sorted()[input.rounds.count / 2]
+    }
+
+    private var priorEntries: [PulseArchive.Entry] {
+        let start = input.rounds.map(\.start).min() ?? input.date
+        return archiveHistory.filter { $0.optical.end < start }
+            .sorted { $0.optical.end < $1.optical.end }
+    }
+
+    /// Prior sessions grouped by entries within three hours of each
+    /// other, so a three-round session counts once.
+    private var priorSessionCount: Int {
+        var count = 0
+        var lastEnd: Date?
+        for entry in priorEntries {
+            if let lastEnd,
+               entry.optical.end.timeIntervalSince(lastEnd) <= 3 * 3600 {
+                // Same session as the previous entry.
+            } else {
+                count += 1
+            }
+            lastEnd = entry.optical.end
+        }
+        return count
+    }
+
+    private var baselineBand: PulseReportDeepening.BaselineBand? {
+        PulseReportDeepening.baselineBand(
+            prior: priorEntries.map { (date: $0.optical.end,
+                                       rate: $0.optical.rate) },
+            currentRate: input.rate, now: input.date)
+    }
+
+    private var previousSessionQuality:
+        PulseReportDeepening.SessionQuality? {
+        guard let latest = priorEntries.last else { return nil }
+        let session = priorEntries.filter {
+            latest.optical.end.timeIntervalSince($0.optical.end) <= 3 * 3600
+        }
+        let rates = session.map(\.optical.rate)
+        let spread = rates.count >= 2
+            ? (rates.max() ?? 0) - (rates.min() ?? 0) : nil
+        let cvs = session.map(\.optical.coefficientOfVariation).sorted()
+        let cv = cvs.isEmpty ? nil : cvs[cvs.count / 2]
+        return .init(
+            tier: PulseReportQuality.tier(
+                roundCount: session.count, spread: spread,
+                intervalCV: cv, coverage: nil),
+            spread: spread, coverage: nil, intervalCV: cv)
+    }
+
+    private var deepeningLines: [String] {
+        let watchDifference: Double? = {
+            guard let rate = input.rate,
+                  let watchRate = numericRow("心率") else { return nil }
+            return rate - watchRate
+        }()
+        var lines = PulseReportDeepening.evidence(
+            roundCount: input.rounds.count, spread: input.spread,
+            coverage: medianCoverage, intervalCV: medianIntervalCV,
+            watchDifference: watchDifference,
+            priorSessionCount: priorSessionCount,
+            questionnaireDone: questionnairePrimary != nil).textLines
+        if let band = baselineBand {
+            lines += band.textLines
+        } else if let shortfall = PulseReportDeepening
+            .baselineShortfallLine(
+                prior: priorEntries.map { (date: $0.optical.end,
+                                           rate: $0.optical.rate) },
+                now: input.date) {
+            lines.append(shortfall)
+        }
+        lines += PulseReportDeepening.contradictionLines(
+            spread: input.spread, watchDifference: watchDifference,
+            deviationFromBaselineMedian: baselineBand?.deviationFromMedian,
+            tendencyPrimary: tendency?.primary.name,
+            questionnairePrimary: questionnairePrimary)
+        lines += PulseReportDeepening.qualityComparisonLines(
+            current: .init(tier: qualityTier, spread: input.spread,
+                           coverage: medianCoverage,
+                           intervalCV: medianIntervalCV),
+            previous: previousSessionQuality)
+        return lines
+    }
+
+    @ViewBuilder private var deepeningSection: some View {
+        ForEach(Array(deepeningLines.enumerated()), id: \.offset) { _, line in
+            Text(line).font(.subheadline)
+        }
+        .accessibilityIdentifier("pulse-report-deepening")
     }
 
     private var daysSincePrevious: Int? {
