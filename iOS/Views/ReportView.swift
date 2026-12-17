@@ -11,6 +11,9 @@ struct ReportView: View {
     @State private var retry = 0
     @State private var pulseSessions: [WeeklyHealthSummary.PulseSession] = []
     @State private var exportInfo: String?
+    /// Build 78：月报趋势对比自有 61 天趋势，不覆盖其他页共用的 30 天 trends。
+    @State private var monthlyTrends: [String: [TrendPoint]] = [:]
+    @State private var monthlyTrendFailed = false
 
     private struct LoadKey: Equatable {
         let period: ReportPeriod
@@ -66,6 +69,24 @@ struct ReportView: View {
                     summaryCard(monthlySummary, shareTitle: "分享月报小结",
                                 identifier: "report-monthly-summary",
                                 shareIdentifier: "report-monthly-share")
+                    SectionHeadline(title: "月报趋势对比", subtitle: "近30个完整日 vs 前30个完整日 · 只提示变化")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(monthlyComparisons) { comparison in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(comparison.title).font(.headline)
+                                    Text(comparison.detailLine).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text(monthlyTrendFailed
+                                 ? "61 天趋势读取失败，上面按已有记录整理；读取失败不等于没有记录。"
+                                 : ReportDeepening.monthlyTrendNote)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-monthly-trend")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -86,21 +107,27 @@ struct ReportView: View {
                         Text("读取时间：\(ChineseDateTime.full(refreshed))")
                             .font(.caption).foregroundStyle(HealthTheme.muted)
                     }
-                    SectionHeadline(title: "导出完整性", subtitle: "生成 PDF 前先核对纳入与缺失")
+                    SectionHeadline(title: "报告完整度清单", subtitle: "生成 PDF 前先核对纳入与缺失")
                     HealthCard {
                         VStack(alignment: .leading, spacing: 6) {
-                            if let report = periodReport, report.period == period {
-                                let withData = report.rows.filter {
-                                    $0.result != "暂无可读取记录" && $0.result != "读取失败"
-                                }.count
-                                Text("时段报告：\(report.rows.count) 项中 \(withData) 项有记录")
-                            } else {
-                                Text("时段报告：读取中，读完才能导出")
+                            Text(ReportDeepening.completenessSummary(completenessItems))
+                                .font(.headline)
+                            ForEach(completenessItems) { item in
+                                Text(item.line)
                             }
-                            Text("周报小结（近7天）与月报小结（近30天）：均纳入 PDF，缺失项目逐项列明")
-                            Text("最近记录快照：\(HealthCatalog.all.count) 项指标中 \(health.readings.count) 项有记录，\(health.failedMetricIDs.count) 项读取失败")
-                            Text("本地规则解读：\(health.insights.count) 条。缺失不等于正常，读取失败不等于没有记录。")
+                            Text("周报、月报与月报趋势对比均纳入页面整理；PDF 纳入时段报告、周报与月报小结，缺失逐项列明。")
                                 .foregroundStyle(HealthTheme.muted)
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-checklist")
+                    SectionHeadline(title: "导出前检查", subtitle: "阻塞项解决后才能生成 PDF，提醒项不阻塞")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(preExportCheck.lines.enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                            }
                         }
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,7 +157,7 @@ struct ReportView: View {
                             exportState = .failure
                         }
                     }
-                    .disabled(periodReport?.period != period)
+                    .disabled(!preExportCheck.canExport)
                     if let exportInfo {
                         Text(exportInfo).font(.footnote).foregroundStyle(HealthTheme.muted)
                             .accessibilityIdentifier("report-export-info")
@@ -162,6 +189,7 @@ struct ReportView: View {
                     periodReport = report
                 } catch { /* A new selection or navigation cancels the old report. */ }
             }
+            .task(id: health.lastRefreshedAt) { await loadMonthlyTrendData() }
             .onAppear { loadPulseSessions() }
             .background(HealthTheme.canvas.ignoresSafeArea())
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
@@ -200,6 +228,83 @@ struct ReportView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - Build 78 报告深化
+
+    private var monthlyComparisons: [ReportDeepening.TrendComparison] {
+        ReportDeepening.monthlyComparisons(monthlyTrendInputs, now: Date())
+    }
+
+    /// 睡眠优先用 186 天月历窗（覆盖 60 天对比），趋势优先用自有 61 天窗，
+    /// 未加载到时退回共用 trends，口径仍由 Core 按完整日切窗。
+    private var monthlyTrendInputs: WeeklyHealthSummary.Inputs {
+        let sleepDays = health.sleepCalendarHistory.isEmpty
+            ? health.sleepHistory : health.sleepCalendarHistory
+        func points(_ id: String) -> [WeeklyHealthSummary.DayValue] {
+            (monthlyTrends[id] ?? health.trends[id] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) }
+        }
+        return .init(
+            sleepHours: sleepDays
+                .filter { $0.hasRecord && !$0.isAnomalous }
+                .map { .init(date: $0.date, value: Double($0.asleepMinutes) / 60) },
+            steps: points("stepCount"),
+            restingHeartRate: points("restingHeartRate"),
+            hrvSDNN: points("hrv"),
+            pulseSessions: pulseSessions)
+    }
+
+    private var completenessItems: [ReportDeepening.CompletenessItem] {
+        let report = (periodReport?.period == period) ? periodReport : nil
+        let withData = report?.rows.filter {
+            $0.result != "暂无可读取记录" && $0.result != "读取失败"
+        }.count ?? 0
+        let comparisons = monthlyComparisons
+        let monthStart = Calendar.current.date(
+            byAdding: .day, value: -30, to: Date()) ?? Date()
+        return ReportDeepening.completeness(.init(
+            periodReady: report != nil,
+            periodRowsTotal: report?.rows.count ?? 0,
+            periodRowsWithData: withData,
+            weeklyMissing: weeklySummary.missingItems,
+            monthlyMissing: monthlySummary.missingItems,
+            trendSufficient: comparisons.filter(\.sufficient).count,
+            trendTotal: comparisons.count,
+            snapshotWithData: health.readings.count,
+            snapshotTotal: HealthCatalog.all.count,
+            failedMetricCount: health.failedMetricIDs.count,
+            insightCount: health.insights.count,
+            pulseSessions30: pulseSessions.filter { $0.date > monthStart }.count))
+    }
+
+    private var preExportCheck: ReportDeepening.PreExportCheck {
+        ReportDeepening.preExportCheck(.init(
+            periodReady: periodReport != nil,
+            periodMatchesSelection: periodReport?.period == period,
+            failedMetricCount: health.failedMetricIDs.count,
+            missingItemCount: Set(weeklySummary.missingItems
+                + monthlySummary.missingItems).count,
+            lastRefreshedAt: health.lastRefreshedAt,
+            now: Date()))
+    }
+
+    private func loadMonthlyTrendData() async {
+        guard !ProcessInfo.processInfo.arguments
+            .contains("-resetOnboardingForScreenshots") else { return }
+        await health.loadSleepCalendarHistory()
+        var loaded: [String: [TrendPoint]] = [:]
+        var failed = false
+        for id in ["stepCount", "restingHeartRate", "hrv"] {
+            guard let metric = HealthCatalog.byID[id] else { continue }
+            do {
+                loaded[id] = try await HealthKitRepository().trend(metric, days: 61)
+            } catch {
+                failed = true
+            }
+        }
+        if !loaded.isEmpty { monthlyTrends = loaded }
+        monthlyTrendFailed = failed
     }
 
     private var weeklySummary: WeeklyHealthSummary.Result { summary(periodDays: 7) }

@@ -31,6 +31,20 @@ struct RecordsView: View {
         }
     }
 
+    private var monthStats: RecordsDeepening.MonthStats {
+        RecordsDeepening.monthStats(entries: journal.entries, now: Date())
+    }
+
+    private var tagTrends: [RecordsDeepening.TagTrend] {
+        RecordsDeepening.tagTrends(entries: journal.entries, now: Date())
+    }
+
+    private var completeness: RecordsDeepening.Completeness {
+        RecordsDeepening.completeness(
+            metricRecordedAts: HealthCatalog.all.map { health.readings[$0.id]?.recordedAt },
+            entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -86,6 +100,29 @@ struct RecordsView: View {
                             searchText = ""; freshnessFilter = nil; journalCategory = nil
                         }
                     }
+                }
+                Section("记录深化") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(monthStats.detailLine)
+                        Text(monthStats.categoryCounts
+                            .map { "\($0.category.rawValue) \($0.count) 条" }
+                            .joined(separator: " · "))
+                            .foregroundStyle(HealthTheme.muted)
+                        if tagTrends.isEmpty {
+                            Text("还没有标签：在日志标题或详情里写 #头痛、#睡眠 这样的标签，这里会统计近 30 天趋势。")
+                                .foregroundStyle(HealthTheme.muted)
+                        } else {
+                            ForEach(tagTrends, id: \.tag) { trend in
+                                Text(trend.detailLine)
+                            }
+                        }
+                        Text(completeness.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
