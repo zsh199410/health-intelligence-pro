@@ -119,6 +119,7 @@ struct HeartView: View {
                     }
                     .accessibilityIdentifier("hypertension-baseline-card")
                     heartRateBandsCard
+                    heartDeepeningCard
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -159,13 +160,81 @@ struct HeartView: View {
             .navigationTitle("心脏")
             .refreshable { await health.refresh() }
             .task {
-                for id in ["heartRate", "heartRateRecoveryOneMinute"] {
+                for id in ["heartRate", "heartRateRecoveryOneMinute", "restingHeartRate",
+                           "oxygenSaturation", "respiratoryRate"] {
                     if let metric = HealthCatalog.byID[id] {
                         await health.loadTrend(for: metric, days: 30)
                     }
                 }
             }
         }
+    }
+
+    /// Build 77：落区停留 + 静息心率趋势 + 血氧呼吸趋势。
+    /// 全部基于已加载的 30 天日值趋势与最近一夜睡眠窗样本，
+    /// 无记录明说，不填零、不套外部阈值。
+    private var heartDeepeningCard: some View {
+        let dwell = HeartRateZoneDwell.summarize(points: health.trends["heartRate"] ?? [])
+        let resting = RestingHeartRateTrend.summarize(
+            points: health.trends["restingHeartRate"] ?? [])
+        let night = NightVitalsTrend.summarize(
+            oxygenPoints: health.trends["oxygenSaturation"] ?? [],
+            respiratoryPoints: health.trends["respiratoryRate"] ?? [],
+            latestNightOxygen: health.nightReadings["oxygenSaturation"]?.value,
+            latestNightRespiratory: health.nightReadings["respiratoryRate"]?.value)
+        let trendFailed = ["heartRate", "restingHeartRate", "oxygenSaturation", "respiratoryRate"]
+            .contains { health.trendFailedMetricIDs.contains($0) }
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("心率停留与夜间体征趋势", systemImage: "waveform.path.ecg.rectangle")
+                    .font(.headline).foregroundStyle(HealthTheme.ink)
+                Text("日均心率落区停留（近 30 天）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(dwell.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if dwell.recordedDays > 0 {
+                    ForEach(dwell.zones) { zone in
+                        HStack(spacing: 10) {
+                            Text(zone.label)
+                                .font(.caption).foregroundStyle(HealthTheme.muted)
+                                .frame(width: 76, alignment: .leading)
+                            GeometryReader { proxy in
+                                Capsule()
+                                    .fill(HealthTheme.teal.opacity(zone.dayCount > 0 ? 0.75 : 0.15))
+                                    .frame(width: max(4, proxy.size.width * zone.share), height: 8)
+                            }
+                            .frame(height: 8)
+                            Text(zone.lineText)
+                                .font(.caption).foregroundStyle(HealthTheme.ink)
+                                .frame(width: 150, alignment: .trailing)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("日均心率\(zone.label)次每分，\(zone.lineText)")
+                    }
+                }
+                Divider()
+                Text("静息心率趋势")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(resting.lineText)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Divider()
+                Text("血氧与呼吸（日均 + 最近一夜）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(night.oxygen.lineText)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(night.respiratory.lineText)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-deepening-card")
     }
 
     /// 日均心率分布带 + 恢复心率：只用已加载的 30 天日值趋势，

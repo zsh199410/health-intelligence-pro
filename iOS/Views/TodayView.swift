@@ -50,7 +50,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings }
+                    if !hasNoData { hero; habitRings; todayDeepening }
                     stateContent
                     footer
                 }
@@ -102,7 +102,7 @@ struct TodayView: View {
                     await health.refresh()
                 }
                 for id in ["restingHeartRate", "hrv", "oxygenSaturation",
-                           "respiratoryRate", "sleepingWristTemperature", "stepCount"] {
+                           "respiratoryRate", "sleepingWristTemperature", "stepCount", "activeEnergy"] {
                     if let metric = HealthCatalog.byID[id], health.trends[id] == nil {
                         await health.loadTrend(for: metric, days: 30)
                     }
@@ -290,17 +290,21 @@ struct TodayView: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12),
                                  count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 12) {
             habitRing(title: "睡眠", text: sleepDurationText == "—" ? "暂无" : sleepDurationText,
-                      fraction: health.sleep.map { min(Double($0.totalAsleepMinutes) / 480, 1) }, color: HealthTheme.v3SleepText)
+                      fraction: todayGoals[0].fraction, detail: todayGoals[0].detailLine,
+                      color: HealthTheme.v3SleepText)
             habitRing(title: "步数", text: health.readings["stepCount"].map { "\(Int($0.value))" } ?? "暂无",
-                      fraction: health.readings["stepCount"].map { min($0.value / 8000, 1) }, color: HealthTheme.recovery)
+                      fraction: todayGoals[1].fraction, detail: todayGoals[1].detailLine,
+                      color: HealthTheme.recovery)
             habitRing(title: "活动能量", text: health.readings["activeEnergy"].map { "\(Int($0.value))" } ?? "暂无",
-                      fraction: health.readings["activeEnergy"].map { min($0.value / 400, 1) }, color: HealthTheme.coral)
-            habitRing(title: "日光/呼吸", text: "暂无", fraction: nil, color: HealthTheme.stress)
+                      fraction: todayGoals[2].fraction, detail: todayGoals[2].detailLine,
+                      color: HealthTheme.coral)
+            habitRing(title: "日光/呼吸", text: "暂无", fraction: nil, detail: nil,
+                      color: HealthTheme.stress)
         }
         .accessibilityIdentifier("today-habit-rings")
     }
 
-    private func habitRing(title: String, text: String, fraction: Double?, color: Color) -> some View {
+    private func habitRing(title: String, text: String, fraction: Double?, detail: String?, color: Color) -> some View {
         VStack(spacing: 6) {
             ZStack {
                 Circle().stroke(color.opacity(0.18), lineWidth: 7)
@@ -318,11 +322,73 @@ struct TodayView: View {
             Text(title).font(.caption).foregroundStyle(HealthTheme.v3Muted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if let detail {
+                Text(detail).font(.caption2).foregroundStyle(HealthTheme.v3Muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(fraction.map { "\(text)，约为参考目标的百分之\(Int((min(max($0, 0), 1) * 100).rounded()))" } ?? text)
+    }
+
+
+    private var todayGoals: [TodayDeepening.GoalProgress] {
+        TodayDeepening.todayGoals(sleepMinutes: health.sleep?.totalAsleepMinutes,
+                                  steps: health.readings["stepCount"]?.value,
+                                  activeEnergy: health.readings["activeEnergy"]?.value)
+    }
+
+    /// Build 77 今日深化：周活动对比 + 体征新鲜度总览（目标环在上方习惯环）。
+    private var todayDeepening: some View {
+        let stepsWeek = TodayDeepening.weeklyComparison(
+            points: health.trends["stepCount"] ?? [], unit: "步",
+            now: Date(), calendar: .current)
+        let energyWeek = TodayDeepening.weeklyComparison(
+            points: health.trends["activeEnergy"] ?? [], unit: "千卡",
+            now: Date(), calendar: .current)
+        let freshness = TodayDeepening.freshnessOverview(entries: [
+            (title: "静息心率", recordedAt: health.readings["restingHeartRate"]?.recordedAt),
+            (title: "HRV", recordedAt: health.readings["hrv"]?.recordedAt),
+            (title: "血氧", recordedAt: health.readings["oxygenSaturation"]?.recordedAt),
+            (title: "呼吸频率", recordedAt: health.readings["respiratoryRate"]?.recordedAt),
+            (title: "步数", recordedAt: health.readings["stepCount"]?.recordedAt),
+            (title: "活动能量", recordedAt: health.readings["activeEnergy"]?.recordedAt),
+            (title: "睡眠", recordedAt: health.sleepWindow?.upperBound),
+        ], now: Date())
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("今日目标与本周活动").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text(TodayDeepening.goalNote).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Label("步数周对比", systemImage: "figure.walk")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+            Text(stepsWeek.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Label("活动能量周对比", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+            Text(energyWeek.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            Label("体征新鲜度", systemImage: "clock.arrow.circlepath")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+            Text(freshness.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(freshness.items, id: \.title) { item in
+                HStack {
+                    Text(item.title).font(.footnote).foregroundStyle(HealthTheme.v3Ink)
+                    Spacer()
+                    Text("\(item.bucket.rawValue) · \(item.ageLine)")
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                }
+                .frame(minHeight: 28)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-deepening")
     }
 
     private var sampleDateStyle: Date.FormatStyle {
