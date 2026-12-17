@@ -66,6 +66,34 @@ struct ECGCenterView: View {
                     Text("节奏只描述测量行为；心率是每次测量当下的平均，不代表全天水平，也不作诊断。")
                 }
                 .accessibilityIdentifier("ecg-cadence-history")
+                Section {
+                    let weekly = ECGWeeklyCalendar.summarize(records: health.ecgs)
+                    Text(weekly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekly.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(week.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量节奏周历 · 最近 8 周")
+                } footer: {
+                    Text("按自然周数条数；本周还没过完，单独标「本周至今」，不与整周比多少。没测的周只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-weekly-calendar")
+                Section {
+                    let monthly = ECGMonthlyComparison.compare(records: health.ecgs)
+                    Text(monthly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(monthly.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("分类构成月对比 · 本月至今对照上月")
+                } footer: {
+                    Text("本月还没过完，条数不能直接比多少；只比苹果系统分类的占比构成，不解释分类含义、不作诊断。")
+                }
+                .accessibilityIdentifier("ecg-monthly-comparison")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {

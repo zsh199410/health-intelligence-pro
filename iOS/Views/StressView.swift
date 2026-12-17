@@ -217,6 +217,7 @@ struct StressView: View {
                 baselineSection
                 analysisSection
                 stressRecoverySection
+                stressPhase2Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -822,6 +823,41 @@ struct StressView: View {
         case .consistentEase: return HealthTheme.v3RecoveryText
         case .mixed, .allTypical: return HealthTheme.v3Muted
         case .insufficient, nil: return Color.clear
+        }
+    }
+
+    // MARK: - 恢复债务 · 昼夜节律提示（Build 81）
+
+    private var stressPhase2Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date())
+        let debt = RecoveryDebt.evaluate(history: history)
+        let circadian = CircadianRhythmHint.evaluate(hours: stressHours)
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "恢复债务与昼夜节律",
+                              subtitle: "只数天数、只看方向 · 不是恢复分，也不是节律诊断")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("恢复债务（最近 14 天）", systemImage: "battery.50percent")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(debt.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-recovery-debt")
+                    Divider()
+                    Label("昼夜节律提示（最近 24 小时）", systemImage: "sun.and.horizon")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(circadian.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-circadian-hint")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
