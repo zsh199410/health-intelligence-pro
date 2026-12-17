@@ -34,6 +34,12 @@ final class HealthViewModel: ObservableObject {
     /// Build 73：近 30 个完整日的典型作息时刻与周末时差（与 7 日变动同源一次查询）。
     @Published private(set) var sleepRegularity30: SleepActivityInsights.SleepRegularity30?
     @Published private(set) var sleepRegularityFailed = false
+    /// Build 76：作息规律 4 周趋势（与 30 日规律性同源一次查询）。
+    @Published private(set) var sleepRegularityTrend: SleepDeepening.RegularityTrend?
+    /// Build 76：月历多月数据（近 186 天按醒来日归组），与 7 日
+    /// sleepHistory 分开存，翻月不影响近 7 日图与睡眠债口径。
+    @Published private(set) var sleepCalendarHistory: [SleepHistoryDay] = []
+    @Published private(set) var sleepCalendarFailed = false
     @Published private(set) var sleepReadFailed = false
     @Published private(set) var failedNightMetricIDs: Set<String> = []
     /// Latest sleep session window, derived from the same intervals that
@@ -268,11 +274,31 @@ final class HealthViewModel: ObservableObject {
             let intervals = try await repository.sleepIntervals(from: from, through: now)
             sleepRegularity = SleepTimingVariation.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepRegularity30 = SleepActivityInsights.sleepRegularity30(intervals, endingAt: now, calendar: calendar)
+            sleepRegularityTrend = SleepDeepening.regularityTrend(intervals, endingAt: now, calendar: calendar)
             sleepRegularityFailed = false
         } catch {
             sleepRegularity = nil
             sleepRegularity30 = nil
+            sleepRegularityTrend = nil
             sleepRegularityFailed = true
+        }
+    }
+
+    /// Build 76：月历往回翻 5 个月需要约 186 天日汇总；单独查询，
+    /// 失败只标月历失败，不清 7 日历史。
+    func loadSleepCalendarHistory() async {
+        if isScreenshotTestLaunch { return }
+        let calendar = Calendar.current
+        let now = Date()
+        let days = 186
+        let from = calendar.date(byAdding: .day, value: -(days + 1), to: calendar.startOfDay(for: now))!
+        do {
+            let intervals = try await repository.sleepIntervals(from: from, through: now)
+            sleepCalendarHistory = SleepHistory.days(from: intervals, days: days, endingAt: now, calendar: calendar)
+            sleepCalendarFailed = false
+        } catch {
+            sleepCalendarHistory = []
+            sleepCalendarFailed = true
         }
     }
 
