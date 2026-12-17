@@ -50,7 +50,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2 }
                     stateContent
                     footer
                 }
@@ -389,6 +389,44 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-deepening")
+    }
+
+    /// Build 83 今日二期：周目标达成率 + 连续记录天数。
+    /// 数据复用既有 30 天趋势与睡眠历史，不新增查询；无记录不等于没活动。
+    private var todayPhase2: some View {
+        let now = Date()
+        let weekly = TodayDeepeningPhase2.weeklyGoals(
+            sleepPoints: sleepTrendPoints,
+            stepPoints: health.trends["stepCount"] ?? [],
+            energyPoints: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        let streaks = TodayDeepeningPhase2.recordingStreaks(entries: [
+            (title: "睡眠", points: sleepTrendPoints),
+            (title: "步数", points: health.trends["stepCount"] ?? []),
+            (title: "活动能量", points: health.trends["activeEnergy"] ?? []),
+        ], now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("本周达成与连续记录").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("周目标达成率", systemImage: "target")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-weekly-goals")
+            ForEach(weekly, id: \.title) { item in
+                Text(item.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("连续记录天数", systemImage: "calendar.badge.checkmark")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-recording-streaks")
+            ForEach(streaks, id: \.title) { item in
+                Text(item.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase2")
     }
 
     private var sampleDateStyle: Date.FormatStyle {

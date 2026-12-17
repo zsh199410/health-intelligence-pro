@@ -45,6 +45,14 @@ struct RecordsView: View {
             entries: journal.entries, now: Date())
     }
 
+    private var symptomCalendar: RecordsDeepeningPhase2.SymptomMonthCalendar {
+        RecordsDeepeningPhase2.symptomMonthCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var journalStreak: RecordsDeepeningPhase2.JournalStreak {
+        RecordsDeepeningPhase2.journalStreak(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -58,6 +66,42 @@ struct RecordsView: View {
         case .mobility: return HealthTheme.amber
         case .environment: return HealthTheme.sky
         }
+    }
+
+    /// 症状频次月历网格：周一为第一列，格内为日期与当天症状条数；
+    /// 未来日期只占位。颜色深浅只表示条数多少，不表示严重程度。
+    private var symptomCalendarGrid: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+        return VStack(spacing: 4) {
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { weekday in
+                    Text(weekday).font(.caption2).foregroundStyle(HealthTheme.muted)
+                }
+            }
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(0..<symptomCalendar.leadingBlankCount, id: \.self) { _ in
+                    Color.clear.frame(height: 34)
+                }
+                ForEach(symptomCalendar.days, id: \.day) { day in
+                    VStack(spacing: 1) {
+                        Text("\(day.day)")
+                            .font(.caption)
+                            .foregroundStyle(day.isFuture ? HealthTheme.muted : .primary)
+                        Text(day.count > 0 ? "\(day.count) 条" : " ")
+                            .font(.caption2)
+                            .foregroundStyle(HealthTheme.heart)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(HealthTheme.heart.opacity(
+                                day.count == 0 ? 0.04
+                                    : min(0.12 + Double(day.count) * 0.12, 0.6)))
+                    )
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     var body: some View {
@@ -123,6 +167,19 @@ struct RecordsView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening")
+                }
+                Section("记录二期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状频次月历").font(.headline)
+                        Text(symptomCalendar.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        symptomCalendarGrid
+                        Text(journalStreak.detailLine)
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase2")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
