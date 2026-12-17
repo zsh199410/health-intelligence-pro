@@ -136,6 +136,7 @@ struct PulseAssessmentReportView: View {
                         .accessibilityIdentifier("pulse-watch-difference-trend")
                     }
                     deepeningSection
+                    pulsePhase3Section
                     if let weekLine = sevenDayLine {
                         Text(weekLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-seven-day-tendency")
@@ -1255,6 +1256,57 @@ struct PulseAssessmentReportView: View {
                            intervalCV: medianIntervalCV),
             previous: previousSessionQuality)
         return lines
+    }
+
+    // MARK: - Build 85 pulse deepening phase 3
+
+    /// Archive entries grouped into sessions (rounds within three
+    /// hours count once). Historical entries store no coverage, so
+    /// their tier tops out at medium; the section says so plainly.
+    private var phase3Sessions: [PulseDeepeningPhase3.Session] {
+        let sorted = archiveHistory.sorted { $0.optical.end < $1.optical.end }
+        var groups: [[PulseArchive.Entry]] = []
+        for entry in sorted {
+            if let last = groups.last?.last,
+               entry.optical.end.timeIntervalSince(last.optical.end) <= 3 * 3600 {
+                groups[groups.count - 1].append(entry)
+            } else {
+                groups.append([entry])
+            }
+        }
+        return groups.map { group in
+            let rates = group.map(\.optical.rate).sorted()
+            let cvs = group.map(\.optical.coefficientOfVariation).sorted()
+            let tier = PulseReportQuality.tier(
+                roundCount: group.count,
+                spread: rates.count > 1 ? (rates.last ?? 0) - (rates.first ?? 0) : nil,
+                intervalCV: cvs.isEmpty ? nil : cvs[cvs.count / 2],
+                coverage: nil)
+            return PulseDeepeningPhase3.Session(
+                date: group.last?.optical.end ?? Date(), tier: tier,
+                rate: rates.isEmpty ? nil : rates[rates.count / 2])
+        }
+    }
+
+    private var phase3Lines: [String] {
+        let sessions = phase3Sessions
+        var lines = PulseDeepeningPhase3.timeOfDay(
+            sessions: sessions, now: Date()).textLines
+        if let line = PulseDeepeningPhase3.morningEveningLine(
+            sessions: sessions, now: Date()) {
+            lines.append(line)
+        }
+        lines += PulseDeepeningPhase3.qualityTrend(
+            sessions: sessions, now: Date()).textLines
+        lines.append("历史记录未保存指尖覆盖率，质量等级最高只到中；可用占比只看手法稳定性，不证明医学准确性。")
+        return lines
+    }
+
+    @ViewBuilder private var pulsePhase3Section: some View {
+        ForEach(Array(phase3Lines.enumerated()), id: \.offset) { _, line in
+            Text(line).font(.subheadline)
+        }
+        .accessibilityIdentifier("pulse-deepening-phase3")
     }
 
     @ViewBuilder private var deepeningSection: some View {

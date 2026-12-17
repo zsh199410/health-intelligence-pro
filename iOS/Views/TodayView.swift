@@ -111,8 +111,17 @@ struct TodayView: View {
                         await health.loadTrend(for: metric, days: 30)
                     }
                 }
-                if health.sleepHistory.count < 30 {
-                    await health.loadSleepHistory(days: 30)
+                // Build 85 全景三期：五类体征扩载 186 天供相关性与季节对比；
+                // 既有基线/周对比/覆盖均按各自窗口切窗，不受扩载影响。
+                for id in ["restingHeartRate", "hrv", "oxygenSaturation",
+                           "respiratoryRate", "sleepingWristTemperature"] {
+                    if let metric = HealthCatalog.byID[id],
+                       (health.trendWindowDays[id] ?? 0) < 186 {
+                        await health.loadTrend(for: metric, days: 186)
+                    }
+                }
+                if health.sleepHistory.count < 186 {
+                    await health.loadSleepHistory(days: 186)
                 }
                 if health.sleepRegularity == nil {
                     await health.loadSleepRegularity()
@@ -616,6 +625,25 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-fluctuation")
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(panoramaCorrelationHints, id: \.self) { hint in
+                        Label(hint, systemImage: "arrow.left.arrow.right")
+                            .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-correlation")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("季节对比").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(panoramaSeasonalRows, id: \.name) { row in
+                        Text(row.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-seasonal")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -664,6 +692,17 @@ struct TodayView: View {
     private var panoramaFluctuationHints: [String] {
         PanoramaDeepening.fluctuationHints(categories: panoramaCategories,
                                            now: .now)
+    }
+
+    /// Build 85 全景三期：相关性同步提示（不谈因果）与季节对比。
+    private var panoramaCorrelationHints: [String] {
+        PanoramaPhase3.correlationHints(categories: panoramaCategories,
+                                        now: .now)
+    }
+
+    private var panoramaSeasonalRows: [PanoramaPhase3.SeasonalRow] {
+        PanoramaPhase3.seasonalComparison(categories: panoramaCategories,
+                                          now: .now)
     }
 
     private var sleepTrendPoints: [TrendPoint] {
