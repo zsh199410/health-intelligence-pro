@@ -15,6 +15,12 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("themePreference") private var themePreference: AppThemePreference = .system
+    // Build 79：通知偏好只存本机，不申请系统通知权限、不承诺送达。
+    @AppStorage("notifyPulseReminder") private var notifyPulseReminder = false
+    @AppStorage("notifyWeeklyReport") private var notifyWeeklyReport = false
+    @AppStorage("notifyUpdate") private var notifyUpdate = true
+    @AppStorage("notifyQuietStartHour") private var notifyQuietStartHour = 23
+    @AppStorage("notifyQuietEndHour") private var notifyQuietEndHour = 7
     @State private var showDeleteConfirmation = false
     @State private var cameraStatus: CameraAccessStatus = .notDetermined
     @State private var storageSummary: StorageSummary?
@@ -27,6 +33,20 @@ struct SettingsView: View {
             return "版本信息不可用"
         }
         return "\(version)（Build \(build)）"
+    }
+
+    private var currentBuildNumber: Int? {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String)
+            .flatMap(Int.init)
+    }
+
+    private var notificationPreferences: NotificationPreferences {
+        NotificationPreferences(
+            pulseReminder: notifyPulseReminder,
+            weeklyReportReminder: notifyWeeklyReport,
+            updateReminder: notifyUpdate,
+            quietStartHour: notifyQuietStartHour,
+            quietEndHour: notifyQuietEndHour)
     }
 
     private var coverage: MetricCoverageSummary {
@@ -67,6 +87,8 @@ struct SettingsView: View {
                 }
                 authorizationSection
                 coverageSection
+                notificationSection
+                retentionSection
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -98,6 +120,12 @@ struct SettingsView: View {
                         Label("检查更新", systemImage: "arrow.down.circle")
                     }
                     .accessibilityIdentifier("update-center-entry")
+                    NavigationLink {
+                        VersionHistoryView(currentBuild: currentBuildNumber)
+                    } label: {
+                        Label("版本历史", systemImage: "clock.arrow.circlepath")
+                    }
+                    .accessibilityIdentifier("settings-version-history-entry")
                     LabeledContent("健康数据", value: "HealthKit")
                     Text("非医疗器械，不用于疾病诊断或急救监护。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
@@ -122,6 +150,50 @@ struct SettingsView: View {
             .onChange(of: scenePhase) { _, phase in
                 // 从系统设置改完权限回来，立即刷新自检结论。
                 if phase == .active { refreshLocalState() }
+            }
+        }
+    }
+
+    // MARK: - 通知偏好（本地）
+
+    @ViewBuilder
+    private var notificationSection: some View {
+        Section("通知偏好") {
+            Toggle("把脉复测提醒", isOn: $notifyPulseReminder)
+            Toggle("周报提醒", isOn: $notifyWeeklyReport)
+            Toggle("版本更新提醒", isOn: $notifyUpdate)
+            Stepper("安静时段开始：\(notifyQuietStartHour):00",
+                    value: $notifyQuietStartHour, in: 0...23)
+            Stepper("安静时段结束：\(notifyQuietEndHour):00",
+                    value: $notifyQuietEndHour, in: 0...23)
+            Text(notificationPreferences.summaryText)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-notification-summary")
+        }
+    }
+
+    // MARK: - 数据保留策略
+
+    @ViewBuilder
+    private var retentionSection: some View {
+        Section("数据保留策略") {
+            Text(DataRetentionPolicy.summaryText)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-retention-summary")
+            ForEach(DataRetentionPolicy.rows, id: \.title) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(row.title)
+                        Spacer()
+                        Text(row.retention)
+                            .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    Text(row.detail)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                }
+                .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -326,5 +398,41 @@ private struct MetricCoverageListView: View {
         case .noRecord: return HealthTheme.muted
         case .recorded: return HealthTheme.teal
         }
+    }
+}
+
+/// 关于页版本历史：只记已交付构建，当前构建标记；更新的构建如实说明。
+private struct VersionHistoryView: View {
+    let currentBuild: Int?
+
+    var body: some View {
+        List {
+            Section {
+                Text(VersionHistory.currentText(build: currentBuild))
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .accessibilityIdentifier("settings-version-history-current")
+            }
+            Section("已交付版本") {
+                ForEach(VersionHistory.entries, id: \.build) { entry in
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 8) {
+                            Text("Build \(entry.build)").font(.body.weight(.semibold))
+                            if entry.build == currentBuild {
+                                Text("当前")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(HealthTheme.teal)
+                            }
+                        }
+                        Text(entry.highlights)
+                            .font(.footnote).foregroundStyle(HealthTheme.muted)
+                    }
+                    .padding(.vertical, 2)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(HealthTheme.canvas.ignoresSafeArea())
+        .navigationTitle("版本历史")
     }
 }
