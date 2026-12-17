@@ -9,6 +9,10 @@ struct TodayView: View {
     @ScaledMetric(relativeTo: .body) private var sparklineHeight = 44.0
     @EnvironmentObject private var health: HealthViewModel
     @AppStorage("themePreference") private var themePreference: AppThemePreference = .system
+    // Build 84：与设置页同一组键，习惯环按自定义目标计算。
+    @AppStorage("goalSleepMinutes") private var goalSleepMinutes = CustomGoals.defaultSleepMinutes
+    @AppStorage("goalSteps") private var goalSteps = CustomGoals.defaultSteps
+    @AppStorage("goalActiveEnergyKcal") private var goalActiveEnergyKcal = CustomGoals.defaultActiveEnergyKcal
     @State private var showSettings = false
     /// Set by RootView so the Sleep module card can switch to the Sleep tab.
     var onOpenSleepTab: () -> Void = {}
@@ -336,9 +340,13 @@ struct TodayView: View {
 
 
     private var todayGoals: [TodayDeepening.GoalProgress] {
-        TodayDeepening.todayGoals(sleepMinutes: health.sleep?.totalAsleepMinutes,
-                                  steps: health.readings["stepCount"]?.value,
-                                  activeEnergy: health.readings["activeEnergy"]?.value)
+        TodayDeepening.todayGoals(
+            sleepMinutes: health.sleep?.totalAsleepMinutes,
+            steps: health.readings["stepCount"]?.value,
+            activeEnergy: health.readings["activeEnergy"]?.value,
+            goals: CustomGoals(sleepMinutes: goalSleepMinutes,
+                               steps: goalSteps,
+                               activeEnergyKcal: goalActiveEnergyKcal))
     }
 
     /// Build 77 今日深化：周活动对比 + 体征新鲜度总览（目标环在上方习惯环）。

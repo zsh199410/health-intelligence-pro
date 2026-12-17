@@ -11,7 +11,7 @@ struct ReportView: View {
     @State private var retry = 0
     @State private var pulseSessions: [WeeklyHealthSummary.PulseSession] = []
     @State private var exportInfo: String?
-    /// Build 78：月报趋势对比自有 61 天趋势，不覆盖其他页共用的 30 天 trends。
+    /// Build 78/84：报告趋势自有长窗趋势（731 天，覆盖季度与年度同期），不覆盖其他页共用的 30 天 trends。
     @State private var monthlyTrends: [String: [TrendPoint]] = [:]
     @State private var monthlyTrendFailed = false
 
@@ -80,13 +80,49 @@ struct ReportView: View {
                                 }
                             }
                             Text(monthlyTrendFailed
-                                 ? "61 天趋势读取失败，上面按已有记录整理；读取失败不等于没有记录。"
+                                 ? "长窗趋势读取失败，上面按已有记录整理；读取失败不等于没有记录。"
                                  : ReportDeepening.monthlyTrendNote)
                                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-monthly-trend")
+                    SectionHeadline(title: "季度趋势", subtitle: "近90个完整日 vs 前90个完整日 · 只提示变化")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(quarterlyComparisons) { comparison in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(comparison.title).font(.headline)
+                                    Text(comparison.detailLine).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text(monthlyTrendFailed
+                                 ? "长窗趋势读取失败，上面按已有记录整理；读取失败不等于没有记录。"
+                                 : ReportDeepeningPhase2.quarterlyTrendNote)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-quarterly-trend")
+                    SectionHeadline(title: "年度回顾", subtitle: "本年至今 vs 去年同期 · 骨架整理，只提示变化")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(annualReview.summaryLine).font(.headline)
+                            ForEach(annualReview.sections) { section in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(section.title).font(.headline)
+                                    Text(section.line).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，覆盖不到的时段只标部分、不当没有记录。\n"
+                                 + annualReview.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-annual-review")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -236,7 +272,7 @@ struct ReportView: View {
         ReportDeepening.monthlyComparisons(monthlyTrendInputs, now: Date())
     }
 
-    /// 睡眠优先用 186 天月历窗（覆盖 60 天对比），趋势优先用自有 61 天窗，
+    /// 睡眠优先用 186 天月历窗（覆盖 60 天对比），趋势优先用自有长窗，
     /// 未加载到时退回共用 trends，口径仍由 Core 按完整日切窗。
     private var monthlyTrendInputs: WeeklyHealthSummary.Inputs {
         let sleepDays = health.sleepCalendarHistory.isEmpty
@@ -253,6 +289,16 @@ struct ReportView: View {
             restingHeartRate: points("restingHeartRate"),
             hrvSDNN: points("hrv"),
             pulseSessions: pulseSessions)
+    }
+
+    // MARK: - Build 84 报告二期
+
+    private var quarterlyComparisons: [ReportDeepeningPhase2.QuarterlyComparison] {
+        ReportDeepeningPhase2.quarterlyComparisons(monthlyTrendInputs, now: Date())
+    }
+
+    private var annualReview: ReportDeepeningPhase2.AnnualReview {
+        ReportDeepeningPhase2.annualReview(monthlyTrendInputs, now: Date())
     }
 
     private var completenessItems: [ReportDeepening.CompletenessItem] {
@@ -298,7 +344,7 @@ struct ReportView: View {
         for id in ["stepCount", "restingHeartRate", "hrv"] {
             guard let metric = HealthCatalog.byID[id] else { continue }
             do {
-                loaded[id] = try await HealthKitRepository().trend(metric, days: 61)
+                loaded[id] = try await HealthKitRepository().trend(metric, days: 731)
             } catch {
                 failed = true
             }

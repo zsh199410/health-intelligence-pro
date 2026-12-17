@@ -21,6 +21,13 @@ struct SettingsView: View {
     @AppStorage("notifyUpdate") private var notifyUpdate = true
     @AppStorage("notifyQuietStartHour") private var notifyQuietStartHour = 23
     @AppStorage("notifyQuietEndHour") private var notifyQuietEndHour = 7
+    // Build 84 设置二期：目标自定义与单位偏好，只存本机。
+    @AppStorage("goalSleepMinutes") private var goalSleepMinutes = CustomGoals.defaultSleepMinutes
+    @AppStorage("goalSteps") private var goalSteps = CustomGoals.defaultSteps
+    @AppStorage("goalActiveEnergyKcal") private var goalActiveEnergyKcal = CustomGoals.defaultActiveEnergyKcal
+    @AppStorage("unitDistance") private var unitDistance: DistanceUnit = .kilometer
+    @AppStorage("unitWeight") private var unitWeight: WeightUnit = .kilogram
+    @AppStorage("unitTemperature") private var unitTemperature: TemperatureUnit = .celsius
     @State private var showDeleteConfirmation = false
     @State private var cameraStatus: CameraAccessStatus = .notDetermined
     @State private var storageSummary: StorageSummary?
@@ -47,6 +54,16 @@ struct SettingsView: View {
             updateReminder: notifyUpdate,
             quietStartHour: notifyQuietStartHour,
             quietEndHour: notifyQuietEndHour)
+    }
+
+    private var customGoals: CustomGoals {
+        CustomGoals(sleepMinutes: goalSleepMinutes, steps: goalSteps,
+                    activeEnergyKcal: goalActiveEnergyKcal)
+    }
+
+    private var unitPreferences: UnitPreferences {
+        UnitPreferences(distance: unitDistance, weight: unitWeight,
+                        temperature: unitTemperature)
     }
 
     private var coverage: MetricCoverageSummary {
@@ -88,6 +105,8 @@ struct SettingsView: View {
                 authorizationSection
                 coverageSection
                 notificationSection
+                goalsSection
+                unitsSection
                 retentionSection
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
@@ -169,6 +188,63 @@ struct SettingsView: View {
             Text(notificationPreferences.summaryText)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-notification-summary")
+        }
+    }
+
+    // MARK: - 目标自定义（本地）
+
+    @ViewBuilder
+    private var goalsSection: some View {
+        Section("每日目标") {
+            Stepper("睡眠目标：\(customGoals.sleepText)",
+                    value: $goalSleepMinutes,
+                    in: CustomGoals.sleepRange, step: 15)
+            Stepper("步数目标：\(goalSteps) 步",
+                    value: $goalSteps,
+                    in: CustomGoals.stepsRange, step: 500)
+            Stepper("活动能量目标：\(goalActiveEnergyKcal) 千卡",
+                    value: $goalActiveEnergyKcal,
+                    in: CustomGoals.energyRange, step: 50)
+            if !customGoals.isDefault {
+                Button("恢复默认目标") {
+                    goalSleepMinutes = CustomGoals.defaultSleepMinutes
+                    goalSteps = CustomGoals.defaultSteps
+                    goalActiveEnergyKcal = CustomGoals.defaultActiveEnergyKcal
+                }
+                .accessibilityIdentifier("settings-goals-reset")
+            }
+            Text(customGoals.summaryText)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-goals-summary")
+        }
+    }
+
+    // MARK: - 单位偏好（本地）
+
+    @ViewBuilder
+    private var unitsSection: some View {
+        Section("单位偏好") {
+            Picker("距离", selection: $unitDistance) {
+                ForEach(DistanceUnit.allCases, id: \.self) { unit in
+                    Text(unit.title).tag(unit)
+                }
+            }
+            Picker("体重", selection: $unitWeight) {
+                ForEach(WeightUnit.allCases, id: \.self) { unit in
+                    Text(unit.title).tag(unit)
+                }
+            }
+            Picker("温度", selection: $unitTemperature) {
+                ForEach(TemperatureUnit.allCases, id: \.self) { unit in
+                    Text(unit.title).tag(unit)
+                }
+            }
+            Text(unitPreferences.previewText)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-units-preview")
+            Text(unitPreferences.summaryText)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-units-summary")
         }
     }
 
