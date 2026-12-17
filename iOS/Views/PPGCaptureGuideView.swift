@@ -1,4 +1,5 @@
 import SwiftUI
+import HealthCore
 
 /// A functional close-up rather than a claim about the physical lens layout.
 /// Distinct numbered finger pads make the verified two-finger method explicit.
@@ -172,12 +173,61 @@ struct PPGCaptureGuideView: View {
                 Text("日常选择舒适且容易覆盖的一侧。连续趋势尽量固定同一侧、同样姿势；精准三轮中不要换手。想对照双手时分别测量并标记，不能由差值诊断脏腑或血管病。")
                 Text("测量的是覆盖主镜头的食指脉搏信号，不是手腕寸关尺切诊。").font(.footnote).foregroundStyle(.secondary)
             }
+            Section("定位引导分级") {
+                ForEach(PulsePlacementTier.allCases, id: \.rawValue) { tier in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("\(tier.rawValue + 1). \(tier.title)",
+                              systemImage: tier == .ready ? "checkmark.circle.fill" : "circle.dashed")
+                            .font(.headline)
+                            .foregroundStyle(tier == .ready ? .green : .primary)
+                        Text(tier.instruction).font(.subheadline)
+                        Text(tier.nextStepText).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                }
+                Text("采集时页面会按当前信号提示所处级别；级别只说明放置状态，不代表脉象强弱。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("ppg-guide-tier-list")
+            Section("失败自助排查") {
+                ForEach(PulseFailureCategory.allCases, id: \.rawValue) { category in
+                    troubleshootGroup(category)
+                }
+                Text("连续同类失败 3 次以上，先按清单逐项确认或休息片刻，不要原样反复重测；原因未明不等于身体异常。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("ppg-guide-troubleshoot")
             Section("何时停止") {
                 Label("手指发热、疼痛或明显不适，立即停止并移开手指。", systemImage: "exclamationmark.triangle")
                 Text("定位超时、相机中断或质量不通过时，本次不生成有效脉率。")
             }
         }
         .listStyle(.insetGrouped)
+    }
+
+    /// 每类取一个代表拒测码展示其排查清单，与失败后提示同源。
+    private func troubleshootGroup(_ category: PulseFailureCategory) -> some View {
+        let code: String
+        switch category {
+        case .placement: code = "C-COVERAGE"
+        case .light: code = "E-CHANNEL-CONFLICT"
+        case .stability: code = "E-PEAKS"
+        case .duration: code = "P-DURATION"
+        case .device: code = "S-NO-FRAMES"
+        case .unknown: code = ""
+        }
+        let checklist = PulseTroubleshooting.checklist(forRejectCode: code)
+        return VStack(alignment: .leading, spacing: 6) {
+            Label(category.rawValue, systemImage: "checklist").font(.headline)
+            Text(checklist.headline).font(.subheadline).foregroundStyle(.secondary)
+            ForEach(Array(checklist.items.enumerated()), id: \.offset) { index, item in
+                Text("\(index + 1). \(item.title)：\(item.detail)")
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(checklist.retryAdvice).font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
     }
 
     private func wrong(_ placement: PPGFingertipPlacement, _ title: String, _ correction: String) -> some View {

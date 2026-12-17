@@ -553,6 +553,23 @@ struct TodayView: View {
                 Text(panoramaAssociationLine)
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
                     .accessibilityIdentifier("today-panorama-association")
+                Divider()
+                Text(PanoramaDeepening.coverageSummary(rows: panoramaCoverageRows,
+                                                       range: panoramaRange))
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .accessibilityIdentifier("today-panorama-coverage")
+                ForEach(panoramaCoverageRows, id: \.name) { row in
+                    Text(row.line)
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(panoramaFluctuationHints, id: \.self) { hint in
+                        Label(hint, systemImage: "waveform.path.ecg")
+                            .font(.footnote)
+                            .foregroundStyle(HealthTheme.v3EnergyText)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-fluctuation")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -574,6 +591,33 @@ struct TodayView: View {
         categories.append(.init(name: "主睡眠", points: sleepTrendPoints,
                                 formatValue: { hoursText($0) }))
         return BodyPanorama.sustainedDeviationAlert(categories: categories, now: .now)
+    }
+
+    /// Build 80 全景深化输入：五类指标 + 主睡眠，读取失败单独标记。
+    private var panoramaCategories: [PanoramaDeepening.CategoryInput] {
+        var categories: [PanoramaDeepening.CategoryInput] = []
+        for id in ["restingHeartRate", "hrv", "oxygenSaturation",
+                   "respiratoryRate", "sleepingWristTemperature"] {
+            guard let metric = HealthCatalog.byID[id] else { continue }
+            categories.append(.init(
+                name: metric.name, points: health.trends[id] ?? [],
+                readFailed: health.trendFailedMetricIDs.contains(id)
+                    || health.failedMetricIDs.contains(id),
+                formatValue: { metric.display($0) + " " + metric.unitText }))
+        }
+        categories.append(.init(name: "主睡眠", points: sleepTrendPoints,
+                                formatValue: { hoursText($0) }))
+        return categories
+    }
+
+    private var panoramaCoverageRows: [PanoramaDeepening.CoverageRow] {
+        PanoramaDeepening.coverageMatrix(categories: panoramaCategories,
+                                         range: panoramaRange, now: .now)
+    }
+
+    private var panoramaFluctuationHints: [String] {
+        PanoramaDeepening.fluctuationHints(categories: panoramaCategories,
+                                           now: .now)
     }
 
     private var sleepTrendPoints: [TrendPoint] {
