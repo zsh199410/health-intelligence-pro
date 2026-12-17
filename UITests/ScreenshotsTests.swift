@@ -42,7 +42,9 @@ final class ScreenshotsTests: XCTestCase {
         settings.tap()
         XCTAssertTrue(app.navigationBars["设置与隐私"].waitForExistence(timeout: 10))
         let ppg = app.buttons["指尖脉搏信号采集"]
-        for _ in 0..<5 {
+        // Build 75: settings gained authorization/coverage/storage
+        // sections above this entry; allow more swipes to reach it.
+        for _ in 0..<12 {
             if ppg.exists && ppg.isHittable { break }
             app.swipeUp()
         }
@@ -106,7 +108,8 @@ final class ScreenshotsTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["设置与隐私"].waitForExistence(timeout: 10))
         // The About section sits below the fold in the settings Form.
         let entry = app.buttons["update-center-entry"]
-        for _ in 0..<5 {
+        // Build 75: longer settings Form (see above); swipe further.
+        for _ in 0..<12 {
             if entry.exists && entry.isHittable { break }
             app.swipeUp()
         }
