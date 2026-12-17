@@ -39,6 +39,8 @@ final class HealthViewModel: ObservableObject {
     /// Build 76：月历多月数据（近 186 天按醒来日归组），与 7 日
     /// sleepHistory 分开存，翻月不影响近 7 日图与睡眠债口径。
     @Published private(set) var sleepCalendarHistory: [SleepHistoryDay] = []
+    /// Build 82：近 32 天多夜分期分钟（醒来日归属），供阶段稳定性。
+    @Published private(set) var sleepStageNights: [SleepDeepeningPhase2.NightStages] = []
     @Published private(set) var sleepCalendarFailed = false
     @Published private(set) var sleepReadFailed = false
     @Published private(set) var failedNightMetricIDs: Set<String> = []
@@ -275,11 +277,24 @@ final class HealthViewModel: ObservableObject {
             sleepRegularity = SleepTimingVariation.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepRegularity30 = SleepActivityInsights.sleepRegularity30(intervals, endingAt: now, calendar: calendar)
             sleepRegularityTrend = SleepDeepening.regularityTrend(intervals, endingAt: now, calendar: calendar)
+            // Build 82：segments 去重后按醒来日聚合分期分钟；午睡同日并入，
+            // Core 侧同日取最长夜且 <180 分钟不完整夜不进稳定性。
+            var byWakeDay: [Date: [SleepStage: Int]] = [:]
+            for segment in SleepCalculator.segments(intervals) {
+                let minutes = Int(segment.end.timeIntervalSince(segment.start) / 60)
+                guard minutes > 0 else { continue }
+                let wakeDay = calendar.startOfDay(for: segment.end)
+                byWakeDay[wakeDay, default: [:]][segment.stage, default: 0] += minutes
+            }
+            sleepStageNights = byWakeDay.map {
+                SleepDeepeningPhase2.NightStages(date: $0.key, minutesByStage: $0.value)
+            }.sorted { $0.date < $1.date }
             sleepRegularityFailed = false
         } catch {
             sleepRegularity = nil
             sleepRegularity30 = nil
             sleepRegularityTrend = nil
+            sleepStageNights = []
             sleepRegularityFailed = true
         }
     }
