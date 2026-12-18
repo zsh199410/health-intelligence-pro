@@ -54,7 +54,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4 }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5 }
                     stateContent
                     footer
                 }
@@ -120,18 +120,15 @@ struct TodayView: View {
                         await health.loadTrend(for: metric, days: 186)
                     }
                 }
-                // Build 88 今日三期：步数扩载 90 天供 8 周步数周历；
-                // 既有周对比/达成率/连续记录均按各自窗口切窗，不受扩载影响。
-                if let metric = HealthCatalog.byID["stepCount"],
-                   (health.trendWindowDays["stepCount"] ?? 0) < 90 {
-                    await health.loadTrend(for: metric, days: 90)
-                }
-                // Build 93 今日四期：活动能量扩载 90 天供 8 周能量周历
-                // 与 56 天活动日规律；既有周对比/达成率/连续记录均按
-                // 各自窗口切窗，不受扩载影响。
-                if let metric = HealthCatalog.byID["activeEnergy"],
-                   (health.trendWindowDays["activeEnergy"] ?? 0) < 90 {
-                    await health.loadTrend(for: metric, days: 90)
+                // Build 98 今日五期：步数与活动能量扩载 400 天供
+                // 五季步数趋势与能量年龄分布（90 天及以上档）；
+                // 既有周对比/达成率/连续记录/周历均按各自窗口
+                // 切窗，不受扩载影响。
+                for id in ["stepCount", "activeEnergy"] {
+                    if let metric = HealthCatalog.byID[id],
+                       (health.trendWindowDays[id] ?? 0) < 400 {
+                        await health.loadTrend(for: metric, days: 400)
+                    }
                 }
                 if health.sleepHistory.count < 186 {
                     await health.loadSleepHistory(days: 186)
@@ -528,6 +525,47 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-phase4")
+    }
+
+    /// Build 98 今日五期：步数季节趋势 + 能量年龄分布。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；季节差不代表
+    /// 活动够不够，年龄档只说明记录新不新，没记录不等于没活动。
+    private var todayPhase5: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase5.stepsSeasonalTrend(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energyAge = TodayDeepeningPhase5.energyAgeDistribution(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数季节趋势与能量年龄分布").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数季节趋势", systemImage: "figure.walk")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-seasonal-trend")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.seasons.reversed()) { season in
+                Text(season.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量年龄分布", systemImage: "clock.arrow.circlepath")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-age-distribution")
+            Text(energyAge.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energyAge.bands) { band in
+                Text(band.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase5")
     }
 
     private var sampleDateStyle: Date.FormatStyle {

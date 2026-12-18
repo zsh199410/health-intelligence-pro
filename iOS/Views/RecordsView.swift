@@ -69,6 +69,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase4.journalLengthCalendar(entries: journal.entries, now: Date())
     }
 
+    private var medicationSeasonalTrend: RecordsDeepeningPhase5.MedicationSeasonalTrend {
+        RecordsDeepeningPhase5.medicationSeasonalTrend(entries: journal.entries, now: Date())
+    }
+
+    private var tagAgeDistribution: RecordsDeepeningPhase5.TagAgeDistribution {
+        RecordsDeepeningPhase5.tagAgeDistribution(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -236,6 +244,28 @@ struct RecordsView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase4")
+                }
+                Section("记录五期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("用药季节趋势").font(.headline)
+                        Text(medicationSeasonalTrend.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(medicationSeasonalTrend.seasons.reversed(), id: \.label) { season in
+                            Text(season.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("标签年龄分布").font(.headline)
+                        Text(tagAgeDistribution.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(Array(tagAgeDistribution.rows.prefix(8)), id: \.tag) { row in
+                            Text(row.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase5")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
