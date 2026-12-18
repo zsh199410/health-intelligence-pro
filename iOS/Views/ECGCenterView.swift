@@ -179,6 +179,35 @@ struct ECGCenterView: View {
                     Text("每个苹果系统分类最近一条距今多久、记录按年龄如何分布，只计数、不解释分类含义、不作诊断。年龄只说明记录新不新，某类久没出现不代表心脏正常。")
                 }
                 .accessibilityIdentifier("ecg-classification-age-distribution")
+                Section {
+                    let weekly = ECGClassificationWeeklyCalendar.summarize(records: health.ecgs)
+                    Text(weekly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekly.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(week.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类周历 · 8 个完整周与本周至今")
+                } footer: {
+                    Text("按自然周数苹果系统分类的构成：条数、出现几类、最多的一类占多少，只计数、不解释分类含义、不作诊断。本周还没过完，单独标「本周至今」，不与整周比；某类一周没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-weekly-calendar")
+                Section {
+                    let age = ECGMeasurementAgeDistribution.summarize(records: health.ecgs)
+                    Text(age.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(age.buckets) { bucket in
+                        LabeledContent(bucket.label, value: bucket.lineText)
+                            .foregroundStyle(bucket.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量年龄分布 · 近 90 天")
+                } footer: {
+                    Text("全部记录按距今多久分档，只说明记录新不新，不代表身体好坏。本页只读近 90 天，90 天及以上档通常只有临界的少数记录；没有记录不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-age-distribution")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
