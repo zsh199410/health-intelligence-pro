@@ -894,6 +894,38 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-seasonal")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度周历（完整日）").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessWeekly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompletenessWeekly.weeks
+                        .reversed()), id: \.weekStart) { week in
+                        Text(week.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-weekly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖周历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageWeekly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCoverageWeekly.weeks
+                        .reversed()), id: \.weekStart) { week in
+                        Text(week.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("周历只算完整日，今天不进分母；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-weekly")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -990,6 +1022,20 @@ struct TodayView: View {
     private var panoramaCoverageSeasonal:
         PanoramaPhase6.CoverageSeasonalTrend {
         PanoramaPhase6.coverageSeasonalTrend(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 105 全景七期：完整度周历（8 个完整周 + 本周完整日，
+    /// 拆工作日/周末）与覆盖周历（逐周覆盖到几类），只描述记录齐不齐。
+    private var panoramaCompletenessWeekly:
+        PanoramaPhase7.CompletenessWeeklyCalendar {
+        PanoramaPhase7.completenessWeeklyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageWeekly:
+        PanoramaPhase7.CoverageWeeklyCalendar {
+        PanoramaPhase7.coverageWeeklyCalendar(
             categories: panoramaCategories, now: .now)
     }
 
