@@ -43,6 +43,8 @@ final class HealthViewModel: ObservableObject {
     @Published private(set) var sleepStageNights: [SleepDeepeningPhase2.NightStages] = []
     /// Build 86：入睡规律与睡眠效率趋势（与规律性同源一次查询）。
     @Published private(set) var sleepPhase3: SleepDeepeningPhase3.Report?
+    /// Build 91：醒来规律与午睡规律（与规律性同源一次查询）。
+    @Published private(set) var sleepPhase4: SleepDeepeningPhase4.Report?
     @Published private(set) var sleepCalendarFailed = false
     @Published private(set) var sleepReadFailed = false
     @Published private(set) var failedNightMetricIDs: Set<String> = []
@@ -280,6 +282,7 @@ final class HealthViewModel: ObservableObject {
             sleepRegularity30 = SleepActivityInsights.sleepRegularity30(intervals, endingAt: now, calendar: calendar)
             sleepRegularityTrend = SleepDeepening.regularityTrend(intervals, endingAt: now, calendar: calendar)
             sleepPhase3 = SleepDeepeningPhase3.evaluate(intervals, endingAt: now, calendar: calendar)
+            sleepPhase4 = SleepDeepeningPhase4.evaluate(intervals, endingAt: now, calendar: calendar)
             // Build 82：segments 去重后按醒来日聚合分期分钟；午睡同日并入，
             // Core 侧同日取最长夜且 <180 分钟不完整夜不进稳定性。
             var byWakeDay: [Date: [SleepStage: Int]] = [:]
@@ -298,6 +301,7 @@ final class HealthViewModel: ObservableObject {
             sleepRegularity30 = nil
             sleepRegularityTrend = nil
             sleepPhase3 = nil
+            sleepPhase4 = nil
             sleepStageNights = []
             sleepRegularityFailed = true
         }
