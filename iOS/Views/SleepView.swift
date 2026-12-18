@@ -97,6 +97,8 @@ struct SleepView: View {
                     weekendCatchUpSection
                     bedtimeRegularitySection
                     sleepEfficiencySection
+                    wakeRegularitySection
+                    napPatternSection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -846,6 +848,50 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-efficiency-trend")
+    }
+
+    // MARK: Build 91 睡眠深化四期：醒来规律 / 午睡规律
+
+    @ViewBuilder private var wakeRegularitySection: some View {
+        SectionHeadline(title: "醒来时刻规律", subtitle: "近 28 个完整日主睡眠 · 只和自己比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase4 {
+                    Text(report.wakeLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepRegularityFailed {
+                    Text("作息数据读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取醒来规律")
+                }
+                Text("以主睡眠末个分期样本估计醒来时刻，午睡不计、缺失夜不补；规律只描述时刻散布，不打分。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-wake-regularity")
+    }
+
+    @ViewBuilder private var napPatternSection: some View {
+        SectionHeadline(title: "午睡规律", subtitle: "近 28 个完整日 · 白天 15–179 分钟记录")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase4 {
+                    Text(report.napLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepRegularityFailed {
+                    Text("作息数据读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取午睡规律")
+                }
+                Text("午睡只数手表记录到的白天短睡；没记到不等于没午睡，也不评价该不该午睡。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-nap-pattern")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {

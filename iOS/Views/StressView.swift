@@ -167,6 +167,16 @@ struct StressView: View {
             }
         }
         await health.loadSleepHistory(days: 30)
+        // Build 91：负荷周历与轻松日占比要 63 天逐日结论，每日基线
+        // 再往前 30 天，HRV/静息心率与睡眠扩载 120 天；既有 14 天
+        // 历史、债务、速度与分析页均按各自窗口切窗，口径不变。
+        for id in ["hrv", "restingHeartRate"] {
+            if (health.trendWindowDays[id] ?? 0) < 120,
+               let metric = HealthCatalog.byID[id] {
+                await health.loadTrend(for: metric, days: 120)
+            }
+        }
+        await health.loadSleepHistory(days: 120)
         if health.hasRequestedAccess {
             await loader.load()
         }
@@ -219,6 +229,7 @@ struct StressView: View {
                 stressRecoverySection
                 stressPhase2Section
                 stressPhase3Section
+                stressPhase4Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -895,6 +906,54 @@ struct StressView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    // MARK: - 负荷周历 · 轻松日占比趋势（Build 91）
+
+    private var stressPhase4Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 63)
+        let calendar = StrainWeeklyCalendar.evaluate(days: history.days, now: Date())
+        let easeTrend = EaseShareTrend.evaluate(days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "负荷周历与轻松日占比",
+                              subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷周历（最近 8 个自然周）", systemImage: "calendar")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(calendar.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-strain-weekly-calendar")
+                    ForEach(Array(calendar.weeks.reversed().enumerated()), id: \.offset) { _, week in
+                        Text(week.isCurrentWeek
+                             ? "本周至今：偏负荷 \(week.strainDays) 天、偏轻松 \(week.easeDays) 天（可判断 \(week.judgedDays)/\(week.elapsedDays) 天）"
+                             : "\(Self.weekStartText(week.weekStart)) 起一周：偏负荷 \(week.strainDays) 天、偏轻松 \(week.easeDays) 天（可判断 \(week.judgedDays)/7 天）")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    Divider()
+                    Label("轻松日占比趋势", systemImage: "leaf")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(easeTrend.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-ease-share-trend")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private static func weekStartText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "M月d日"
+        return formatter.string(from: date)
     }
 
     private var activityNoteCard: some View {
