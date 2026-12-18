@@ -34,7 +34,7 @@ final class ECGPhase5Tests: XCTestCase {
             record(month: 12, day: 2),
             record(month: 12, day: 7), record(month: 12, day: 8),
             record(month: 12, day: 9), record(month: 12, day: 10),
-            record(month: 12, day: 14), record(month: 12, day: 18),
+            record(month: 12, day: 14), record(month: 12, day: 18, hour: 8),
             record(month: 12, day: 25)
         ]
         let result = ECGMeasurementWeeklyCalendar.summarize(
@@ -64,7 +64,7 @@ final class ECGPhase5Tests: XCTestCase {
         XCTAssertTrue(empty.summaryLine.contains("没有记录不代表心脏正常"))
 
         let single = ECGMeasurementWeeklyCalendar.summarize(
-            records: [record(month: 12, day: 18)],
+            records: [record(month: 12, day: 18, hour: 8)],
             now: now, calendar: calendar)
         XCTAssertEqual(single.totalCount, 1)
         XCTAssertNil(single.longestGapDays)
@@ -76,7 +76,7 @@ final class ECGPhase5Tests: XCTestCase {
     func testAgeDistributionBucketsAndOrder() {
         // 窦性：今天、6 天前、30 天前、90 天前；房颤：7 天前、29 天前；未来排除
         let records = [
-            record(month: 12, day: 18), record(month: 12, day: 12),
+            record(month: 12, day: 18, hour: 8), record(month: 12, day: 12),
             record(month: 11, day: 18), record(month: 9, day: 19),
             record(month: 12, day: 11, classification: "房颤"),
             record(month: 11, day: 19, classification: "房颤"),
