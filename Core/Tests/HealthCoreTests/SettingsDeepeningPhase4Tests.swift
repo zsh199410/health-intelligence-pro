@@ -36,14 +36,14 @@ final class SettingsDeepeningPhase4Tests: XCTestCase {
     }
 
     func testBackupFreshnessStaleAndFutureExcluded() {
-        // 10/1、10/11 两次 + 1 条未来：上次 78 天前，间隔 10 天，
+        // 10/1、10/11 两次 + 1 条未来：上次 68 天前，间隔 10 天，
         // 只有 2 次不给间隔中位数，超 30 天提示。
         let dates = [date(10, 1), date(10, 11), date(12, 25)]
         let result = SettingsDeepeningPhase4.backupFreshnessTrend(
             exportDates: dates, now: date(12, 18), calendar: calendar)
         XCTAssertEqual(result.totalCount, 2)
         XCTAssertEqual(result.futureExcluded, 1)
-        XCTAssertEqual(result.daysSinceLastExport, 78)
+        XCTAssertEqual(result.daysSinceLastExport, 68)
         XCTAssertNil(result.medianIntervalDays)
         XCTAssertEqual(result.longestGapDays, 10)
         XCTAssertTrue(result.needsAttention)
