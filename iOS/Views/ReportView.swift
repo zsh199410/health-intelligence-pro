@@ -148,6 +148,38 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-checklist")
+                    SectionHeadline(title: "年度归档清单", subtitle: "本年完整月与去年全年逐月核对 · 本月单列")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(yearlyArchive.years) { year in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(year.title).font(.headline)
+                                    Text(year.summaryLine).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text(yearlyArchive.currentMonth.line)
+                                .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            Text(yearlyArchive.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-yearly-archive")
+                    SectionHeadline(title: "导出完整度趋势", subtitle: "最近 6 个完整月覆盖完整度与本机导出次数")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(exportCompleteness.summaryLine).font(.headline)
+                            ForEach(exportCompleteness.months) { month in
+                                Text(month.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(exportCompleteness.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-export-completeness-trend")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -368,6 +400,17 @@ struct ReportView: View {
 
     private var exportHistory: ReportDeepeningPhase3.ExportHistory {
         ReportDeepeningPhase3.exportHistory(exportHistoryRecords, now: Date())
+    }
+
+    // MARK: - Build 94 报告四期
+
+    private var yearlyArchive: ReportDeepeningPhase4.YearlyArchiveChecklist {
+        ReportDeepeningPhase4.yearlyArchiveChecklist(monthlyTrendInputs, now: Date())
+    }
+
+    private var exportCompleteness: ReportDeepeningPhase4.ExportCompletenessTrend {
+        ReportDeepeningPhase4.exportCompletenessTrend(
+            monthlyTrendInputs, exportRecords: exportHistoryRecords, now: Date())
     }
 
     private var periodLabel: String {

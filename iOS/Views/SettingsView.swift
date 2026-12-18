@@ -28,6 +28,8 @@ struct SettingsView: View {
     @AppStorage("unitDistance") private var unitDistance: DistanceUnit = .kilometer
     @AppStorage("unitWeight") private var unitWeight: WeightUnit = .kilogram
     @AppStorage("unitTemperature") private var unitTemperature: TemperatureUnit = .celsius
+    // Build 94 设置四期：读报告页同一份本机导出历史，只看时间不含健康数值。
+    @AppStorage("reportExportHistory") private var exportHistoryJSON = ""
     @State private var showDeleteConfirmation = false
     @State private var cameraStatus: CameraAccessStatus = .notDetermined
     @State private var storageSummary: StorageSummary?
@@ -94,6 +96,21 @@ struct SettingsView: View {
             now: Date())
     }
 
+    // Build 94 设置四期：备份新鲜度趋势与授权覆盖趋势，只陈述不自动改动。
+    private var backupFreshnessTrend: SettingsDeepeningPhase4.BackupFreshnessTrend {
+        SettingsDeepeningPhase4.backupFreshnessTrend(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var authorizationCoverageTrend: SettingsDeepeningPhase4.AuthorizationCoverageTrend {
+        SettingsDeepeningPhase4.authorizationCoverageTrend(
+            coverage: coverage,
+            lastRefreshedAt: health.lastRefreshedAt,
+            now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -129,6 +146,7 @@ struct SettingsView: View {
                 unitsSection
                 retentionSection
                 phase3Section
+                phase4Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -330,6 +348,27 @@ struct SettingsView: View {
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .combine)
             }
+        }
+    }
+
+    // MARK: - 备份新鲜度与授权覆盖趋势（设置四期）
+
+    @ViewBuilder
+    private var phase4Section: some View {
+        Section("备份新鲜度趋势") {
+            Text(backupFreshnessTrend.detailLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-backup-freshness-trend")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("授权覆盖趋势") {
+            Text(authorizationCoverageTrend.detailLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-authorization-coverage-trend")
         }
     }
 
