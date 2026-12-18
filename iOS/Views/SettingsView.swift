@@ -74,6 +74,26 @@ struct SettingsView: View {
             now: Date())
     }
 
+    // Build 89 设置三期：提醒时段建议与数据保留自检，只陈述不自动改动。
+    private var reminderSuggestion: SettingsDeepeningPhase3.ReminderSuggestion {
+        SettingsDeepeningPhase3.reminderSuggestion(
+            entries: journal.entries,
+            preferences: notificationPreferences,
+            now: Date())
+    }
+
+    private var retentionSelfCheck: SettingsDeepeningPhase3.RetentionSelfCheck {
+        SettingsDeepeningPhase3.retentionSelfCheck(
+            journalCount: journal.entries.count,
+            oldestJournalAt: journal.entries.map(\.timestamp).min(),
+            newestJournalAt: journal.entries.map(\.timestamp).max(),
+            recordedMetricCount: coverage.recordedCount,
+            readFailedMetricCount: coverage.readFailedCount,
+            cleanableBytes: storageSummary.map { Int64($0.cleanableBytes) },
+            lastRefreshedAt: health.lastRefreshedAt,
+            now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -108,6 +128,7 @@ struct SettingsView: View {
                 goalsSection
                 unitsSection
                 retentionSection
+                phase3Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -263,6 +284,44 @@ struct SettingsView: View {
                         Spacer()
                         Text(row.retention)
                             .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    Text(row.detail)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                }
+                .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    // MARK: - 提醒建议与保留自检（设置三期）
+
+    @ViewBuilder
+    private var phase3Section: some View {
+        Section("提醒时段建议") {
+            Text(reminderSuggestion.detailLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-reminder-suggestion")
+        }
+        Section("数据保留自检") {
+            Text(retentionSelfCheck.summaryText)
+                .font(.body)
+                .accessibilityIdentifier("settings-retention-self-check-summary")
+            ForEach(retentionSelfCheck.rows, id: \.title) { row in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Image(systemName: row.needsAttention
+                              ? "exclamationmark.triangle.fill"
+                              : "checkmark.circle.fill")
+                            .foregroundStyle(row.needsAttention
+                                             ? HealthTheme.amber : HealthTheme.teal)
+                            .accessibilityHidden(true)
+                        Text(row.title).font(.body)
+                        Spacer()
+                        Text(row.statusText)
+                            .font(.subheadline)
+                            .foregroundStyle(HealthTheme.muted)
                             .multilineTextAlignment(.trailing)
                     }
                     Text(row.detail)

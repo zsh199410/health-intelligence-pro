@@ -14,6 +14,8 @@ struct ReportView: View {
     /// Build 78/84：报告趋势自有长窗趋势（731 天，覆盖季度与年度同期），不覆盖其他页共用的 30 天 trends。
     @State private var monthlyTrends: [String: [TrendPoint]] = [:]
     @State private var monthlyTrendFailed = false
+    /// Build 89：导出历史只存本机（时间/时段/大小，不含健康数值）。
+    @AppStorage("reportExportHistory") private var exportHistoryJSON = ""
 
     private struct LoadKey: Equatable {
         let period: ReportPeriod
@@ -123,6 +125,29 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-annual-review")
+                    SectionHeadline(title: "月报归档清单", subtitle: "最近 6 个完整月逐月核对覆盖 · 本月单列")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveChecklist.summaryLine).font(.headline)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(archiveChecklist.currentMonth.title).font(.headline)
+                                Text(archiveChecklist.currentMonth.detailLine)
+                                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            }
+                            ForEach(archiveChecklist.months) { month in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(month.title)：\(month.status.label)").font(.headline)
+                                    Text(month.detailLine).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，覆盖不到的月份睡眠天数会偏少，只标部分、不当没有记录。\n"
+                                 + archiveChecklist.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-checklist")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -188,6 +213,12 @@ struct ReportView: View {
                                 + (bytes.map { " · \(max(1, $0 / 1024)) KB" } ?? "")
                                 + " · \(ChineseDateTime.full(Date()))"
                             exportState = .success
+                            exportHistoryJSON = ReportDeepeningPhase3.encodeExportRecords(
+                                ReportDeepeningPhase3.appendingExportRecord(
+                                    .init(date: Date(), periodLabel: periodLabel,
+                                          fileName: url.lastPathComponent,
+                                          byteCount: bytes),
+                                    to: exportHistoryRecords))
                         } catch {
                             exportError = error.localizedDescription
                             exportState = .failure
@@ -204,6 +235,30 @@ struct ReportView: View {
                                 .frame(maxWidth: .infinity)
                         }.buttonStyle(.bordered).controlSize(.large)
                     }
+                    SectionHeadline(title: "导出历史", subtitle: "只记时间、时段与大小 · 只存本机")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(exportHistory.summaryLine).font(.headline)
+                            ForEach(Array(exportHistory.lines.enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                            }
+                            if !exportHistoryJSON.isEmpty && exportHistoryRecords.isEmpty {
+                                Text("导出记录读不出来，已按暂无记录整理；读不出来不等于没导出过。")
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(exportHistory.note)
+                                .foregroundStyle(HealthTheme.muted)
+                            if !exportHistoryRecords.isEmpty {
+                                Button("清空导出历史", role: .destructive) {
+                                    exportHistoryJSON = ""
+                                }
+                                .accessibilityIdentifier("report-export-history-clear")
+                            }
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-export-history")
                     HealthCard {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("分析可信度说明", systemImage: "info.circle.fill")
@@ -299,6 +354,29 @@ struct ReportView: View {
 
     private var annualReview: ReportDeepeningPhase2.AnnualReview {
         ReportDeepeningPhase2.annualReview(monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 89 报告三期
+
+    private var archiveChecklist: ReportDeepeningPhase3.ArchiveChecklist {
+        ReportDeepeningPhase3.monthlyArchiveChecklist(monthlyTrendInputs, now: Date())
+    }
+
+    private var exportHistoryRecords: [ReportDeepeningPhase3.ExportRecord] {
+        ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON)
+    }
+
+    private var exportHistory: ReportDeepeningPhase3.ExportHistory {
+        ReportDeepeningPhase3.exportHistory(exportHistoryRecords, now: Date())
+    }
+
+    private var periodLabel: String {
+        switch period {
+        case .day: return "今日"
+        case .week: return "近 7 天"
+        case .month: return "近 30 天"
+        default: return "时段报告"
+        }
     }
 
     private var completenessItems: [ReportDeepening.CompletenessItem] {
