@@ -138,6 +138,7 @@ struct PulseAssessmentReportView: View {
                     deepeningSection
                     pulsePhase3Section
                     pulsePhase4Section
+                    pulsePhase5Section
                     if let weekLine = sevenDayLine {
                         Text(weekLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-seven-day-tendency")
@@ -1326,6 +1327,45 @@ struct PulseAssessmentReportView: View {
             Text(line).font(.subheadline)
         }
         .accessibilityIdentifier("pulse-deepening-phase4")
+    }
+
+    // MARK: - Build 95 pulse deepening phase 5
+
+    /// Same three-hour grouping as phase 3, keeping each round's
+    /// rate so round-to-round spread can be shown per week.
+    private var phase5RoundSessions: [PulseDeepeningPhase5.RoundSession] {
+        let sorted = archiveHistory.sorted { $0.optical.end < $1.optical.end }
+        var groups: [[PulseArchive.Entry]] = []
+        for entry in sorted {
+            if let last = groups.last?.last,
+               entry.optical.end.timeIntervalSince(last.optical.end) <= 3 * 3600 {
+                groups[groups.count - 1].append(entry)
+            } else {
+                groups.append([entry])
+            }
+        }
+        return groups.map { group in
+            PulseDeepeningPhase5.RoundSession(
+                date: group.last?.optical.end ?? Date(),
+                roundRates: group.map(\.optical.rate))
+        }
+    }
+
+    private var phase5Lines: [String] {
+        var lines = PulseDeepeningPhase5.seasonalQualityTrend(
+            sessions: phase3Sessions, now: Date()).textLines
+        lines += PulseDeepeningPhase5.consistencyCalendar(
+            sessions: phase5RoundSessions, now: Date()).textLines
+        lines.append("历史记录未保存指尖覆盖率，质量等级最高只到中；"
+            + "质量季节趋势只看手法稳定性。")
+        return lines
+    }
+
+    @ViewBuilder private var pulsePhase5Section: some View {
+        ForEach(Array(phase5Lines.enumerated()), id: \.offset) { _, line in
+            Text(line).font(.subheadline)
+        }
+        .accessibilityIdentifier("pulse-deepening-phase5")
     }
 
     @ViewBuilder private var deepeningSection: some View {

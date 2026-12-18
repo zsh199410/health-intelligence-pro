@@ -753,6 +753,33 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-coverage-trend")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖完整度周历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompleteness.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompleteness.weeks.reversed()),
+                            id: \.weekStart) { week in
+                        Text(week.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-completeness-calendar")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("指标年龄分布").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaAgeDistribution.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaAgeDistribution.bands, id: \.label) { band in
+                        Text(band.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-age-distribution")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -824,6 +851,18 @@ struct TodayView: View {
     private var panoramaCoverageTrendRows: [PanoramaPhase4.CoverageTrendRow] {
         PanoramaPhase4.coverageTrend(categories: panoramaCategories,
                                      now: .now)
+    }
+
+    /// Build 95 全景五期：覆盖完整度周历（逐周类·天占比）与
+    /// 指标年龄分布（最近记录距今分档），只描述记录齐不齐、新不新。
+    private var panoramaCompleteness: PanoramaPhase5.CompletenessCalendar {
+        PanoramaPhase5.completenessCalendar(categories: panoramaCategories,
+                                            now: .now)
+    }
+
+    private var panoramaAgeDistribution: PanoramaPhase5.AgeDistribution {
+        PanoramaPhase5.ageDistribution(categories: panoramaCategories,
+                                       now: .now)
     }
 
     private var sleepTrendPoints: [TrendPoint] {
