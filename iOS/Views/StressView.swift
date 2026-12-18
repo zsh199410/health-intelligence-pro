@@ -167,16 +167,16 @@ struct StressView: View {
             }
         }
         await health.loadSleepHistory(days: 30)
-        // Build 91：负荷周历与轻松日占比要 63 天逐日结论，每日基线
-        // 再往前 30 天，HRV/静息心率与睡眠扩载 120 天；既有 14 天
-        // 历史、债务、速度与分析页均按各自窗口切窗，口径不变。
+        // Build 96：负荷季节趋势要近 370 天逐日结论，每日基线再往前
+        // 30 天，HRV/静息心率与睡眠扩载 400 天；既有 14 天历史、债务、
+        // 速度、周历与分析页均按各自窗口切窗，口径不变。
         for id in ["hrv", "restingHeartRate"] {
-            if (health.trendWindowDays[id] ?? 0) < 120,
+            if (health.trendWindowDays[id] ?? 0) < 400,
                let metric = HealthCatalog.byID[id] {
-                await health.loadTrend(for: metric, days: 120)
+                await health.loadTrend(for: metric, days: 400)
             }
         }
-        await health.loadSleepHistory(days: 120)
+        await health.loadSleepHistory(days: 400)
         if health.hasRequestedAccess {
             await loader.load()
         }
@@ -230,6 +230,7 @@ struct StressView: View {
                 stressPhase2Section
                 stressPhase3Section
                 stressPhase4Section
+                stressPhase5Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -954,6 +955,55 @@ struct StressView: View {
         let formatter = DateFormatter()
         formatter.dateFormat = "M月d日"
         return formatter.string(from: date)
+    }
+
+    // MARK: - 负荷季节趋势 · 恢复周历（Build 96）
+
+    private var stressPhase5Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let seasonal = StrainSeasonalTrend.evaluate(days: history.days, now: Date())
+        let recovery = RecoveryWeeklyCalendar.evaluate(days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "负荷季节趋势与恢复周历",
+                              subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷季节趋势（最近五个自然季）", systemImage: "leaf.arrow.triangle.circlepath")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(seasonal.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-strain-seasonal")
+                    ForEach(Array(seasonal.seasons.reversed().enumerated()), id: \.offset) { _, season in
+                        Text(season.judgedDays > 0
+                             ? "\(season.isCurrentSeason ? "本季 " : "")\(season.label)：偏负荷 \(season.strainDays) 天、偏轻松 \(season.easeDays) 天（可判断 \(season.judgedDays) 天）"
+                             : "\(season.isCurrentSeason ? "本季 " : "")\(season.label)：暂无可判断记录（没有记录不等于没有负荷）")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    Divider()
+                    Label("恢复周历（8 个完整周）", systemImage: "calendar.badge.checkmark")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(recovery.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-recovery-calendar")
+                    ForEach(Array(recovery.weeks.reversed().enumerated()), id: \.offset) { _, week in
+                        Text(week.isCurrentWeek
+                             ? "本周至今：恢复 \(week.easeDays) 天、偏负荷 \(week.strainDays) 天（可判断 \(week.judgedDays)/\(week.elapsedDays) 天）"
+                             : "\(Self.weekStartText(week.weekStart)) 起一周：恢复 \(week.easeDays) 天、偏负荷 \(week.strainDays) 天（可判断 \(week.judgedDays)/7 天）")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 
     private var activityNoteCard: some View {
