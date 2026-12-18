@@ -87,7 +87,7 @@ final class PulseDeepeningPhase6Tests: XCTestCase {
     }
 
     func testQualityAgeDistribution() {
-        // Buckets [4, 2, 2, 3] of 11 → shares 36/18/18/27%;
+        // Buckets [4, 2, 2, 3] of 11 → shares 36.4/18.2/18.2/27.3%;
         // usable 3/4=75%, 1/2=50%, 0/2=0%, 3/3=100%;
         // recent vs old low 25 个百分点.
         let result = PulseDeepeningPhase6.qualityAgeDistribution(
@@ -104,7 +104,7 @@ final class PulseDeepeningPhase6Tests: XCTestCase {
         XCTAssertEqual(result.buckets.last?.usableShare ?? 0, 1,
                        accuracy: 0.001)
         XCTAssertTrue(result.textLines.contains {
-            $0.contains("近 7 天 4 次") && $0.contains("占 36%")
+            $0.contains("近 7 天 4 次") && $0.contains("占 36.4%")
                 && $0.contains("可用占 75%")
         })
         XCTAssertTrue(result.textLines.contains {
