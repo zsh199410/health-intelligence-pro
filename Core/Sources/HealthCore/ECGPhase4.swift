@@ -82,7 +82,13 @@ public struct ECGClassificationSeasonalTrend: Sendable {
                 .first { $0.classification == name }?.share ?? 0
             return (name, (currentShare - otherShare) * 100)
         }.sorted {
-            if abs($0.diff) != abs($1.diff) { return abs($0.diff) > abs($1.diff) }
+            // Compare at 0.01 percentage-point precision so mathematically tied
+            // proportions do not reorder because of binary Double representation.
+            let lhsMagnitude = Int((abs($0.diff) * 100).rounded())
+            let rhsMagnitude = Int((abs($1.diff) * 100).rounded())
+            if lhsMagnitude != rhsMagnitude {
+                return lhsMagnitude > rhsMagnitude
+            }
             return $0.name < $1.name
         }
         guard let biggest = changes.first else {
