@@ -231,6 +231,7 @@ struct StressView: View {
                 stressPhase3Section
                 stressPhase4Section
                 stressPhase5Section
+                stressPhase6Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -997,6 +998,55 @@ struct StressView: View {
                         Text(week.isCurrentWeek
                              ? "本周至今：恢复 \(week.easeDays) 天、偏负荷 \(week.strainDays) 天（可判断 \(week.judgedDays)/\(week.elapsedDays) 天）"
                              : "\(Self.weekStartText(week.weekStart)) 起一周：恢复 \(week.easeDays) 天、偏负荷 \(week.strainDays) 天（可判断 \(week.judgedDays)/7 天）")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 负荷年龄分布 · 恢复季节趋势（Build 101）
+
+    private var stressPhase6Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let age = StrainAgeDistribution.evaluate(days: history.days, now: Date())
+        let seasonal = RecoverySeasonalTrend.evaluate(days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "负荷年龄分布与恢复季节趋势",
+                              subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷年龄分布（记录距今天数）", systemImage: "clock.arrow.circlepath")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(age.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-strain-age-distribution")
+                    ForEach(Array(age.buckets.enumerated()), id: \.offset) { _, bucket in
+                        Text(bucket.judgedDays > 0
+                             ? "\(bucket.name)：偏负荷 \(bucket.strainDays) 天、偏轻松 \(bucket.easeDays) 天（可判断 \(bucket.judgedDays) 天）"
+                             : "\(bucket.name)：暂无可判断记录（没有记录不等于没有负荷）")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    Divider()
+                    Label("恢复季节趋势（最近五个自然季）", systemImage: "leaf.arrow.triangle.circlepath")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(seasonal.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-recovery-seasonal")
+                    ForEach(Array(seasonal.seasons.reversed().enumerated()), id: \.offset) { _, season in
+                        Text(season.judgedDays > 0
+                             ? "\(season.isCurrentSeason ? "本季 " : "")\(season.label)：恢复 \(season.easeDays) 天、偏负荷 \(season.strainDays) 天（可判断 \(season.judgedDays) 天）"
+                             : "\(season.isCurrentSeason ? "本季 " : "")\(season.label)：暂无可判断记录（没有记录不等于没有恢复）")
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
                     }

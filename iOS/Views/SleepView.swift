@@ -101,6 +101,8 @@ struct SleepView: View {
                     napPatternSection
                     seasonalDurationSection
                     efficiencyCalendarSection
+                    durationAgeSection
+                    seasonalEfficiencySection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -948,6 +950,60 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-efficiency-calendar")
+    }
+
+    // MARK: Build 101 睡眠深化六期：时长年龄分布 / 效率季节趋势
+
+    @ViewBuilder private var durationAgeSection: some View {
+        SectionHeadline(title: "时长年龄分布", subtitle: "按醒来距今分四档 · 只和自己比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase6 {
+                    ForEach(report.durationAge.bands, id: \.label) { band in
+                        Text(band.lineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.durationAge.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取年龄分布")
+                }
+                Text("数据来自近约 186 天记录，更早的记录不在分布内；年龄只说明记录新不新，没有记录不等于没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-duration-age-distribution")
+    }
+
+    @ViewBuilder private var seasonalEfficiencySection: some View {
+        SectionHeadline(title: "效率季节趋势", subtitle: "最近五个季节主睡眠 · 时段内睡着占比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase6 {
+                    ForEach(report.seasonalEfficiency.seasons.reversed(), id: \.label) { season in
+                        Text(season.lineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.seasonalEfficiency.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取季节趋势")
+                }
+                Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；数据来自近约 186 天记录，更早季节可能只有部分记录，没有记录不等于当时没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-efficiency-seasonal")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {
