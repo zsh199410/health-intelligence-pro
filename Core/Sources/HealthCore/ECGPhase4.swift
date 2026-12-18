@@ -68,6 +68,10 @@ public struct ECGClassificationSeasonalTrend: Sendable {
     }
 
     /// 两季各满 5 条才比构成；报告占比变化最大的分类（百分点）。
+    /// 并列口径：变化量先四舍五入到千分之一个百分点再比（占比是
+    /// 条数相除的浮点数，不取整会出现 30 与 30.000…004 这类假分高下）；
+    /// 变化量并列时优先报告对比季已有的分类（构成此消彼长时以原有
+    /// 分类表述，新出现的分类次之），仍并列按名称升序，保证结果确定。
     private func comparisonText(current: Season, other: Season,
                                 otherName: String) -> String {
         guard current.count >= 5, other.count >= 5 else {
@@ -75,14 +79,20 @@ public struct ECGClassificationSeasonalTrend: Sendable {
         }
         let names = Set(current.rows.map(\.classification))
             .union(other.rows.map(\.classification))
-        let changes = names.map { name -> (name: String, diff: Double) in
+        let changes = names.map {
+            name -> (name: String, diff: Double, presentInOther: Bool) in
             let currentShare = current.rows
                 .first { $0.classification == name }?.share ?? 0
-            let otherShare = other.rows
-                .first { $0.classification == name }?.share ?? 0
-            return (name, (currentShare - otherShare) * 100)
+            let otherRow = other.rows
+                .first { $0.classification == name }
+            let rawDiff = (currentShare - (otherRow?.share ?? 0)) * 100
+            return (name, (rawDiff * 1000).rounded() / 1000,
+                    otherRow != nil)
         }.sorted {
             if abs($0.diff) != abs($1.diff) { return abs($0.diff) > abs($1.diff) }
+            if $0.presentInOther != $1.presentInOther {
+                return $0.presentInOther
+            }
             return $0.name < $1.name
         }
         guard let biggest = changes.first else {
