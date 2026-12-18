@@ -68,9 +68,9 @@ final class ECGPhase4Tests: XCTestCase {
         // 并列取名称升序在前的「房颤」
         XCTAssertTrue(result.summaryLine.contains(
             "本季与上一季比：房颤占比变化最大，升约 30 个百分点"))
-        // 本季 vs 去年同季：窦性 100%→50%，降 50 个百分点
+        // 本季 vs 去年同季：两类绝对变化均为 50pp；按名称升序并列取「房颤」
         XCTAssertTrue(result.summaryLine.contains(
-            "本季与去年同季比：窦性心律占比变化最大，降约 50 个百分点"))
+            "本季与去年同季比：房颤占比变化最大，升约 50 个百分点"))
         XCTAssertTrue(result.summaryLine.contains("只数构成"))
         XCTAssertTrue(result.summaryLine.contains("不作诊断"))
         XCTAssertTrue(result.summaryLine.contains("1 条记录时间在未来"))
