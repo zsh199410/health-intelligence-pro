@@ -151,6 +151,34 @@ struct ECGCenterView: View {
                     Text("凌晨 0–6 时、上午 6–12 时、下午 12–18 时、晚上 18–24 时。时段只描述测量习惯，不评价该不该测；有不适请及时就医，不要等时段。")
                 }
                 .accessibilityIdentifier("ecg-time-of-day")
+                Section {
+                    let weekly = ECGMeasurementWeeklyCalendar.summarize(records: health.ecgs)
+                    Text(weekly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekly.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(week.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量周历 · 8 个完整周与本周至今")
+                } footer: {
+                    Text("按自然周数条数、有测天数与工作日/周末分布；本周还没过完，单独标「本周至今」，不与整周比。没测的周只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-weekly-calendar")
+                Section {
+                    let age = ECGClassificationAgeDistribution.summarize(records: health.ecgs)
+                    Text(age.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(age.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("分类年龄分布 · 近 90 天")
+                } footer: {
+                    Text("每个苹果系统分类最近一条距今多久、记录按年龄如何分布，只计数、不解释分类含义、不作诊断。年龄只说明记录新不新，某类久没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-age-distribution")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
