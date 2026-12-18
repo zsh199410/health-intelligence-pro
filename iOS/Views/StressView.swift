@@ -218,6 +218,7 @@ struct StressView: View {
                 analysisSection
                 stressRecoverySection
                 stressPhase2Section
+                stressPhase3Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -855,6 +856,41 @@ struct StressView: View {
                         .font(HealthTheme.v3BodyFont)
                         .foregroundStyle(HealthTheme.v3Muted)
                         .accessibilityIdentifier("stress-circadian-hint")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 时段分布 · 恢复速度（Build 86）
+
+    private var stressPhase3Section: some View {
+        let periods = StressPeriodDistribution.evaluate(hours: stressHours)
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date())
+        let speed = RecoverySpeed.evaluate(history: history)
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "时段分布与恢复速度",
+                              subtitle: "只看信号出现的时间与缓过来的天数 · 不等于压力来源")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷信号时段（最近 24 小时）", systemImage: "clock.badge")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(periods.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-period-distribution")
+                    Divider()
+                    Label("恢复速度（最近 14 天）", systemImage: "arrow.uturn.backward.circle")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(speed.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-recovery-speed")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

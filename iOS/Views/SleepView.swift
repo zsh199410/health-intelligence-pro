@@ -95,6 +95,8 @@ struct SleepView: View {
                     regularityTrendSection
                     stageStabilitySection
                     weekendCatchUpSection
+                    bedtimeRegularitySection
+                    sleepEfficiencySection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -800,6 +802,50 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-weekend-catchup")
+    }
+
+    // MARK: Build 86 睡眠深化三期：入睡规律 / 睡眠效率
+
+    @ViewBuilder private var bedtimeRegularitySection: some View {
+        SectionHeadline(title: "入睡时刻规律", subtitle: "近 28 个完整日主睡眠 · 只和自己比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase3 {
+                    Text(report.regularityLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepRegularityFailed {
+                    Text("作息数据读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取入睡规律")
+                }
+                Text("以主睡眠首个分期样本估计入睡时刻，午睡不计、缺失夜不补；规律只描述时刻散布，不打分。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-bedtime-regularity")
+    }
+
+    @ViewBuilder private var sleepEfficiencySection: some View {
+        SectionHeadline(title: "睡眠效率趋势", subtitle: "近两周与再前两周 · 时段内睡着占比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase3 {
+                    Text(report.efficiencyLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepRegularityFailed {
+                    Text("作息数据读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取睡眠效率")
+                }
+                Text("效率为主睡眠时段内实际睡着占比（睡着 ÷ 首末样本跨度），不是卧床效率；受分期算法影响，只看自己的变化。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-efficiency-trend")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {
