@@ -45,6 +45,8 @@ final class HealthViewModel: ObservableObject {
     @Published private(set) var sleepPhase3: SleepDeepeningPhase3.Report?
     /// Build 91：醒来规律与午睡规律（与规律性同源一次查询）。
     @Published private(set) var sleepPhase4: SleepDeepeningPhase4.Report?
+    /// Build 96：时长季节趋势与效率周历（与月历同源 186 天查询）。
+    @Published private(set) var sleepPhase5: SleepDeepeningPhase5.Report?
     @Published private(set) var sleepCalendarFailed = false
     @Published private(set) var sleepReadFailed = false
     @Published private(set) var failedNightMetricIDs: Set<String> = []
@@ -318,9 +320,11 @@ final class HealthViewModel: ObservableObject {
         do {
             let intervals = try await repository.sleepIntervals(from: from, through: now)
             sleepCalendarHistory = SleepHistory.days(from: intervals, days: days, endingAt: now, calendar: calendar)
+            sleepPhase5 = SleepDeepeningPhase5.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepCalendarFailed = false
         } catch {
             sleepCalendarHistory = []
+            sleepPhase5 = nil
             sleepCalendarFailed = true
         }
     }
