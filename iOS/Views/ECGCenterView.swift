@@ -122,6 +122,35 @@ struct ECGCenterView: View {
                     Text("相邻两次测量的间隔按整天归档（1–3 天指满 1 天、不足 4 天，余类推）。间隔只描述测量节奏，不评价该不该测；有不适请及时就医，不要等测量节奏。")
                 }
                 .accessibilityIdentifier("ecg-interval-regularity")
+                Section {
+                    let seasonal = ECGClassificationSeasonalTrend.summarize(records: health.ecgs)
+                    Text(seasonal.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(seasonal.seasons.reversed()) { season in
+                        Text(season.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(season.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类季节趋势 · 最近五季")
+                } footer: {
+                    Text("按自然季数苹果系统分类的条数与占比构成，只计数、不解释分类含义、不作诊断。本页只读近 90 天记录，更早的季节可能只有部分记录，「没有记录」不等于当时没测，更不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-seasonal")
+                Section {
+                    let timeOfDay = ECGMeasurementTimeOfDay.summarize(records: health.ecgs)
+                    Text(timeOfDay.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(timeOfDay.periods) { period in
+                        LabeledContent(period.label, value: period.lineText)
+                            .foregroundStyle(period.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量时段规律 · 近 90 天")
+                } footer: {
+                    Text("凌晨 0–6 时、上午 6–12 时、下午 12–18 时、晚上 18–24 时。时段只描述测量习惯，不评价该不该测；有不适请及时就医，不要等时段。")
+                }
+                .accessibilityIdentifier("ecg-time-of-day")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {

@@ -122,6 +122,7 @@ struct HeartView: View {
                     heartDeepeningCard
                     heartDeepeningPhase2Card
                     heartDeepeningPhase3Card
+                    heartDeepeningPhase4Card
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -163,14 +164,18 @@ struct HeartView: View {
             .refreshable { await health.refresh() }
             .task {
                 for id in ["heartRate", "heartRateRecoveryOneMinute", "restingHeartRate",
-                           "oxygenSaturation", "respiratoryRate"] {
+                           "oxygenSaturation", "respiratoryRate",
+                           "sleepingWristTemperature"] {
                     if let metric = HealthCatalog.byID[id] {
-                        // 恢复心率趋势、静息周历与三期周历需 90 天窗，
-                        // 其余卡片仍按 30 天口径过滤（分布带在卡内切窗）。
+                        // 恢复心率趋势、静息周历与三/四期周历需 90 天窗，
+                        // 其余卡片仍按 30 天口径过滤（分布带在卡内切窗，
+                        // 血氧呼吸趋势在 Core 内自切 30 天）。
                         let days = (id == "heartRateRecoveryOneMinute"
                                     || id == "restingHeartRate"
                                     || id == "heartRate"
-                                    || id == "oxygenSaturation") ? 90 : 30
+                                    || id == "oxygenSaturation"
+                                    || id == "respiratoryRate"
+                                    || id == "sleepingWristTemperature") ? 90 : 30
                         await health.loadTrend(for: metric, days: days)
                     }
                 }
@@ -335,6 +340,49 @@ struct HeartView: View {
             }
         }
         .accessibilityIdentifier("heart-deepening-phase3-card")
+    }
+
+    /// Build 92：呼吸频率日均 8 周周历与最近一夜对照 + 睡眠腕温
+    /// 近 28 个完整日趋势。呼吸日均含白天采样、腕温是皮肤表面温度，
+    /// 无记录明说，不填零、不套外部阈值。
+    private var heartDeepeningPhase4Card: some View {
+        let respiratoryCalendar = RespiratoryWeeklyCalendar.summarize(
+            points: health.trends["respiratoryRate"] ?? [],
+            latestNightRespiratory: health.nightReadings["respiratoryRate"]?.value)
+        let wristTrend = WristTemperatureTrend.summarize(
+            points: health.trends["sleepingWristTemperature"] ?? [])
+        let trendFailed = health.trendFailedMetricIDs.contains("respiratoryRate")
+            || health.trendFailedMetricIDs.contains("sleepingWristTemperature")
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("呼吸周历与腕温趋势", systemImage: "lungs")
+                    .font(.headline).foregroundStyle(HealthTheme.ink)
+                Text("呼吸周历与最近一夜（最近 8 周）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(respiratoryCalendar.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if respiratoryCalendar.weeksWithData > 0 {
+                    ForEach(respiratoryCalendar.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.caption)
+                            .foregroundStyle(week.recordedDays > 0
+                                             ? HealthTheme.ink : HealthTheme.muted)
+                    }
+                }
+                Divider()
+                Text("睡眠腕温趋势（近 28 个完整日）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(wristTrend.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-deepening-phase4-card")
     }
 
     /// 日均心率分布带（30 天）+ 恢复心率小结（随扩载为 90 天记录）：只用已加载的日值趋势，
