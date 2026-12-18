@@ -53,6 +53,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase2.journalStreak(entries: journal.entries, now: Date())
     }
 
+    private var medicationPattern: RecordsDeepeningPhase3.MedicationPattern {
+        RecordsDeepeningPhase3.medicationPattern(entries: journal.entries, now: Date())
+    }
+
+    private var noteLengthTrend: RecordsDeepeningPhase3.NoteLengthTrend {
+        RecordsDeepeningPhase3.noteLengthTrend(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -180,6 +188,26 @@ struct RecordsView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase2")
+                }
+                Section("记录三期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("用药记录规律").font(.headline)
+                        Text(medicationPattern.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        Text("笔记字数趋势").font(.headline)
+                        Text(noteLengthTrend.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(noteLengthTrend.completeWeeks.reversed(), id: \.weekStart) { week in
+                            Text(week.noteCount > 0
+                                 ? "\(week.weekStart.formatted(date: .abbreviated, time: .omitted)) 那周：\(week.noteCount) 条，共 \(week.totalCharacters) 字"
+                                 : "\(week.weekStart.formatted(date: .abbreviated, time: .omitted)) 那周：没有笔记")
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase3")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {

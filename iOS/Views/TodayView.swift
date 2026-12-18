@@ -54,7 +54,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2 }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3 }
                     stateContent
                     footer
                 }
@@ -119,6 +119,12 @@ struct TodayView: View {
                        (health.trendWindowDays[id] ?? 0) < 186 {
                         await health.loadTrend(for: metric, days: 186)
                     }
+                }
+                // Build 88 今日三期：步数扩载 90 天供 8 周步数周历；
+                // 既有周对比/达成率/连续记录均按各自窗口切窗，不受扩载影响。
+                if let metric = HealthCatalog.byID["stepCount"],
+                   (health.trendWindowDays["stepCount"] ?? 0) < 90 {
+                    await health.loadTrend(for: metric, days: 90)
                 }
                 if health.sleepHistory.count < 186 {
                     await health.loadSleepHistory(days: 186)
@@ -444,6 +450,41 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-phase2")
+    }
+
+    /// Build 88 今日三期：活动时段分布 + 步数周历。
+    /// 时段分布复用压力逐时输入（最近24小时），周历复用步数趋势
+    /// （已扩载 90 天）；无记录不等于没活动，本周未过完单独标注。
+    private var todayPhase3: some View {
+        let now = Date()
+        let distribution = TodayDeepeningPhase3.activityDistribution(
+            hours: stressLoader.hourlyInputs(), now: now, calendar: .current)
+        let calendar = TodayDeepeningPhase3.stepsWeeklyCalendar(
+            points: health.trends["stepCount"] ?? [],
+            goal: Double(goalSteps), now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("活动时段与步数周历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("活动时段分布", systemImage: "clock")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-activity-distribution")
+            Text(distribution.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            Label("步数周历", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-weekly-calendar")
+            Text(calendar.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(calendar.weeks.reversed()) { week in
+                Text(week.lineText(calendar: .current))
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase3")
     }
 
     private var sampleDateStyle: Date.FormatStyle {
