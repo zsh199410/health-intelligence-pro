@@ -89,13 +89,13 @@ final class SleepDeepeningPhase5Tests: XCTestCase {
     }
 
     func testEfficiencyWeeklyCalendar() {
-        // 8 个完整周每周 2 夜：此前 4 周效率 360/480=75%，
+        // 8 个完整周每周 2 夜：此前 4 周效率 384/480=80%（清醒间隔 96 分钟 <2 小时归一夜），
         // 近 4 周 420/480=87.5%；本周至今 1 夜单列不进比较。
         var samples: [SleepInterval] = []
         let weekStarts: [(Int, Int)] = [(10, 19), (10, 26), (11, 2), (11, 9),
                                         (11, 16), (11, 23), (11, 30), (12, 7)]
         for (index, start) in weekStarts.enumerated() {
-            let asleep = index < 4 ? 360 : 420
+            let asleep = index < 4 ? 384 : 420
             samples += splitNight(month: start.0, day: start.1 + 1,
                                   asleep: asleep, span: 480)
             samples += splitNight(month: start.0, day: start.1 + 3,
@@ -110,13 +110,13 @@ final class SleepDeepeningPhase5Tests: XCTestCase {
         XCTAssertEqual(calendarReport.weeks.first?.label, "10月19日那周")
         XCTAssertEqual(calendarReport.weeks.last?.label, "本周至今")
         XCTAssertEqual(calendarReport.weeks.last?.isCurrentWeek, true)
-        XCTAssertEqual(calendarReport.priorMedian ?? -1, 0.75, accuracy: 0.001)
+        XCTAssertEqual(calendarReport.priorMedian ?? -1, 0.8, accuracy: 0.001)
         XCTAssertEqual(calendarReport.recentMedian ?? -1, 0.875, accuracy: 0.001)
         XCTAssertTrue(calendarReport.summaryLine.contains(
             "近 4 个完整周效率中位 88%"))
         XCTAssertTrue(calendarReport.summaryLine.contains(
-            "此前 4 个完整周 75%"))
-        XCTAssertTrue(calendarReport.summaryLine.contains("高约 12.5 个百分点"))
+            "此前 4 个完整周 80%"))
+        XCTAssertTrue(calendarReport.summaryLine.contains("高约 7.5 个百分点"))
         XCTAssertTrue(calendarReport.summaryLine.contains("不是卧床效率"))
     }
 
