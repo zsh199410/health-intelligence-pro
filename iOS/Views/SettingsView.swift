@@ -124,6 +124,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 104 设置六期：导出年龄分布与覆盖季节趋势，只陈述不自动改动。
+    private var exportAgeDistribution: SettingsDeepeningPhase6.ExportAgeDistribution {
+        SettingsDeepeningPhase6.exportAgeDistribution(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageSeasonalTrend: SettingsDeepeningPhase6.CoverageSeasonalTrend {
+        SettingsDeepeningPhase6.coverageSeasonalTrend(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -161,6 +174,7 @@ struct SettingsView: View {
                 phase3Section
                 phase4Section
                 phase5Section
+                phase6Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -414,6 +428,32 @@ struct SettingsView: View {
                 Text(row.lineText)
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
+        }
+    }
+
+    // MARK: - 导出年龄分布与覆盖季节趋势（设置六期）
+
+    @ViewBuilder
+    private var phase6Section: some View {
+        Section("导出年龄分布") {
+            Text(exportAgeDistribution.detailLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-age-distribution")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖季节趋势") {
+            ForEach(Array(coverageSeasonalTrend.seasons.reversed().enumerated()),
+                    id: \.offset) { _, season in
+                Text(season.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageSeasonalTrend.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-seasonal-trend")
         }
     }
 

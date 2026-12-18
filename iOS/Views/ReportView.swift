@@ -208,6 +208,34 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-age-distribution")
+                    SectionHeadline(title: "完整度年龄分布", subtitle: "近 186 个完整日按年龄分档覆盖完整度 · 今天不计")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessAge.summaryLine).font(.headline)
+                            ForEach(completenessAge.bands) { band in
+                                Text(band.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessAge.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-age-distribution")
+                    SectionHeadline(title: "归档季节趋势", subtitle: "最近五个完整自然季可归档构成 · 本季不进趋势")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveSeasonal.summaryLine).font(.headline)
+                            ForEach(archiveSeasonal.seasons.reversed()) { season in
+                                Text(season.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveSeasonal.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-seasonal-trend")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -450,6 +478,18 @@ struct ReportView: View {
 
     private var archiveAge: ReportDeepeningPhase5.ArchiveAgeDistribution {
         ReportDeepeningPhase5.archiveAgeDistribution(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 104 报告六期
+
+    private var completenessAge: ReportDeepeningPhase6.CompletenessAgeDistribution {
+        ReportDeepeningPhase6.completenessAgeDistribution(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveSeasonal: ReportDeepeningPhase6.ArchiveSeasonalTrend {
+        ReportDeepeningPhase6.archiveSeasonalTrend(
             monthlyTrendInputs, now: Date())
     }
 
