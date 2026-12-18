@@ -94,6 +94,34 @@ struct ECGCenterView: View {
                     Text("本月还没过完，条数不能直接比多少；只比苹果系统分类的占比构成，不解释分类含义、不作诊断。")
                 }
                 .accessibilityIdentifier("ecg-monthly-comparison")
+                Section {
+                    let distribution = ECGHeartRateDistribution.summarize(records: health.ecgs)
+                    Text(distribution.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(distribution.bands) { band in
+                        LabeledContent("\(band.label) 次/分", value: band.lineText)
+                            .foregroundStyle(band.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("心电心率分布 · 近 90 天")
+                } footer: {
+                    Text("每次测量当下平均心率的落带计数，带宽只是计数刻度，不代表正常或异常区间；只数分布，不判断快慢好坏、不作诊断。")
+                }
+                .accessibilityIdentifier("ecg-hr-distribution")
+                Section {
+                    let regularity = ECGIntervalRegularity.summarize(records: health.ecgs)
+                    Text(regularity.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(regularity.buckets) { bucket in
+                        LabeledContent(bucket.label, value: bucket.lineText)
+                            .foregroundStyle(bucket.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量间隔规律 · 近 90 天")
+                } footer: {
+                    Text("相邻两次测量的间隔按整天归档（1–3 天指满 1 天、不足 4 天，余类推）。间隔只描述测量节奏，不评价该不该测；有不适请及时就医，不要等测量节奏。")
+                }
+                .accessibilityIdentifier("ecg-interval-regularity")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {

@@ -121,6 +121,7 @@ struct HeartView: View {
                     heartRateBandsCard
                     heartDeepeningCard
                     heartDeepeningPhase2Card
+                    heartDeepeningPhase3Card
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -164,9 +165,12 @@ struct HeartView: View {
                 for id in ["heartRate", "heartRateRecoveryOneMinute", "restingHeartRate",
                            "oxygenSaturation", "respiratoryRate"] {
                     if let metric = HealthCatalog.byID[id] {
-                        // 恢复心率趋势与静息周历需 90 天窗，其余卡片仍按 30 天口径过滤。
+                        // 恢复心率趋势、静息周历与三期周历需 90 天窗，
+                        // 其余卡片仍按 30 天口径过滤（分布带在卡内切窗）。
                         let days = (id == "heartRateRecoveryOneMinute"
-                                    || id == "restingHeartRate") ? 90 : 30
+                                    || id == "restingHeartRate"
+                                    || id == "heartRate"
+                                    || id == "oxygenSaturation") ? 90 : 30
                         await health.loadTrend(for: metric, days: days)
                     }
                 }
@@ -282,10 +286,67 @@ struct HeartView: View {
         .accessibilityIdentifier("heart-deepening-phase2-card")
     }
 
+    /// Build 87：心率区间停留 8 周周历 + 血氧日均周历与最近一夜对照。
+    /// 基于扩载的 90 天日值趋势；日均落区按天数计、血氧日均含白天采样，
+    /// 无记录明说，不填零、不套外部阈值。
+    private var heartDeepeningPhase3Card: some View {
+        let zoneCalendar = HeartRateZoneWeeklyCalendar.summarize(
+            points: health.trends["heartRate"] ?? [])
+        let oxygenCalendar = OxygenWeeklyCalendar.summarize(
+            points: health.trends["oxygenSaturation"] ?? [],
+            latestNightOxygen: health.nightReadings["oxygenSaturation"]?.value)
+        let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
+            || health.trendFailedMetricIDs.contains("oxygenSaturation")
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("区间停留周历与血氧周历", systemImage: "calendar.badge.clock")
+                    .font(.headline).foregroundStyle(HealthTheme.ink)
+                Text("心率区间停留周历（最近 8 周）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(zoneCalendar.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if zoneCalendar.weeksWithData > 0 {
+                    ForEach(zoneCalendar.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.caption)
+                            .foregroundStyle(week.recordedDays > 0
+                                             ? HealthTheme.ink : HealthTheme.muted)
+                    }
+                }
+                Divider()
+                Text("血氧周历与最近一夜（最近 8 周）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(oxygenCalendar.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if oxygenCalendar.weeksWithData > 0 {
+                    ForEach(oxygenCalendar.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.caption)
+                            .foregroundStyle(week.recordedDays > 0
+                                             ? HealthTheme.ink : HealthTheme.muted)
+                    }
+                }
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-deepening-phase3-card")
+    }
+
     /// 日均心率分布带（30 天）+ 恢复心率小结（随扩载为 90 天记录）：只用已加载的日值趋势，
     /// 无记录明说，不填零、不套外部阈值。
     private var heartRateBandsCard: some View {
-        let bands = DailyHeartRateBands.summarize(points: health.trends["heartRate"] ?? [])
+        // 心率趋势已扩载 90 天供三期周历，分布带仍只看近 30 天。
+        let bandsStart = Calendar.current.date(
+            byAdding: .day, value: -29,
+            to: Calendar.current.startOfDay(for: Date())) ?? Date()
+        let bands = DailyHeartRateBands.summarize(
+            points: (health.trends["heartRate"] ?? [])
+                .filter { $0.recordedAt >= bandsStart })
         let recovery = HeartRateRecoverySummary.summarize(
             points: health.trends["heartRateRecoveryOneMinute"] ?? [])
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
