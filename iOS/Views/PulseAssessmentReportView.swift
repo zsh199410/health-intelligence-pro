@@ -137,6 +137,7 @@ struct PulseAssessmentReportView: View {
                     }
                     deepeningSection
                     pulsePhase3Section
+                    pulsePhase4Section
                     if let weekLine = sevenDayLine {
                         Text(weekLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-seven-day-tendency")
@@ -1307,6 +1308,24 @@ struct PulseAssessmentReportView: View {
             Text(line).font(.subheadline)
         }
         .accessibilityIdentifier("pulse-deepening-phase3")
+    }
+
+    // MARK: - Build 90 pulse deepening phase 4
+
+    private var phase4Lines: [String] {
+        let sessions = phase3Sessions
+        var lines = PulseDeepeningPhase4.seasonalTrend(
+            sessions: sessions, now: Date()).textLines
+        lines += PulseDeepeningPhase4.retestRhythm(
+            sessions: sessions, now: Date()).textLines
+        return lines
+    }
+
+    @ViewBuilder private var pulsePhase4Section: some View {
+        ForEach(Array(phase4Lines.enumerated()), id: \.offset) { _, line in
+            Text(line).font(.subheadline)
+        }
+        .accessibilityIdentifier("pulse-deepening-phase4")
     }
 
     @ViewBuilder private var deepeningSection: some View {

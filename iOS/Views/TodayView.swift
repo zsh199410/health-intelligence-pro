@@ -685,6 +685,31 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-seasonal")
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("指标新鲜度周历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaFreshness.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaFreshness.weeks.reversed()),
+                            id: \.weekStart) { week in
+                        Text(week.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-freshness")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖率趋势").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(panoramaCoverageTrendRows, id: \.name) { row in
+                        Text(row.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-coverage-trend")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -744,6 +769,18 @@ struct TodayView: View {
     private var panoramaSeasonalRows: [PanoramaPhase3.SeasonalRow] {
         PanoramaPhase3.seasonalComparison(categories: panoramaCategories,
                                           now: .now)
+    }
+
+    /// Build 90 全景四期：新鲜度周历（逐周几类在更新、停更名单）
+    /// 与覆盖率趋势（近 4 整周 vs 此前 4 整周），只描述记录齐不齐。
+    private var panoramaFreshness: PanoramaPhase4.FreshnessCalendar {
+        PanoramaPhase4.freshnessCalendar(categories: panoramaCategories,
+                                         now: .now)
+    }
+
+    private var panoramaCoverageTrendRows: [PanoramaPhase4.CoverageTrendRow] {
+        PanoramaPhase4.coverageTrend(categories: panoramaCategories,
+                                     now: .now)
     }
 
     private var sleepTrendPoints: [TrendPoint] {
