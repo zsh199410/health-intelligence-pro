@@ -61,6 +61,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase3.noteLengthTrend(entries: journal.entries, now: Date())
     }
 
+    private var symptomTimePattern: RecordsDeepeningPhase4.SymptomTimePattern {
+        RecordsDeepeningPhase4.symptomTimePattern(entries: journal.entries, now: Date())
+    }
+
+    private var journalLengthCalendar: RecordsDeepeningPhase4.JournalLengthCalendar {
+        RecordsDeepeningPhase4.journalLengthCalendar(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -208,6 +216,26 @@ struct RecordsView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase3")
+                }
+                Section("记录四期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状时段规律").font(.headline)
+                        Text(symptomTimePattern.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        Text("日志字数周历").font(.headline)
+                        Text(journalLengthCalendar.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalLengthCalendar.completeWeeks.reversed(), id: \.weekStart) { week in
+                            Text(week.entryCount > 0
+                                 ? "\(week.weekStart.formatted(date: .abbreviated, time: .omitted)) 那周：\(week.entryCount) 条、\(week.recordedDays) 天，共 \(week.totalCharacters) 字"
+                                 : "\(week.weekStart.formatted(date: .abbreviated, time: .omitted)) 那周：没有日志")
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase4")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {

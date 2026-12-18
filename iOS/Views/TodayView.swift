@@ -54,7 +54,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3 }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4 }
                     stateContent
                     footer
                 }
@@ -124,6 +124,13 @@ struct TodayView: View {
                 // 既有周对比/达成率/连续记录均按各自窗口切窗，不受扩载影响。
                 if let metric = HealthCatalog.byID["stepCount"],
                    (health.trendWindowDays["stepCount"] ?? 0) < 90 {
+                    await health.loadTrend(for: metric, days: 90)
+                }
+                // Build 93 今日四期：活动能量扩载 90 天供 8 周能量周历
+                // 与 56 天活动日规律；既有周对比/达成率/连续记录均按
+                // 各自窗口切窗，不受扩载影响。
+                if let metric = HealthCatalog.byID["activeEnergy"],
+                   (health.trendWindowDays["activeEnergy"] ?? 0) < 90 {
                     await health.loadTrend(for: metric, days: 90)
                 }
                 if health.sleepHistory.count < 186 {
@@ -485,6 +492,42 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-phase3")
+    }
+
+    /// Build 93 今日四期：能量周历 + 活动日规律。
+    /// 复用活动能量趋势（已扩载 90 天）与自定义参考目标；
+    /// 活动日是近似口径、不是正式锻炼记录，没记录不等于没活动。
+    private var todayPhase4: some View {
+        let now = Date()
+        let calendar = TodayDeepeningPhase4.energyWeeklyCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            goal: Double(goalActiveEnergyKcal), now: now, calendar: .current)
+        let pattern = TodayDeepeningPhase4.activityDayPattern(
+            points: health.trends["activeEnergy"] ?? [],
+            goal: Double(goalActiveEnergyKcal), now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("能量周历与活动日规律").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("能量周历", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-weekly-calendar")
+            Text(calendar.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(calendar.weeks.reversed()) { week in
+                Text(week.lineText(calendar: .current))
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("活动日规律", systemImage: "figure.run")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-activity-day-pattern")
+            Text(pattern.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase4")
     }
 
     private var sampleDateStyle: Date.FormatStyle {
