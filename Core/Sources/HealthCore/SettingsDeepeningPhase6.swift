@@ -173,7 +173,7 @@ public enum SettingsDeepeningPhase6 {
         }
 
         let recordedDates: [Date] = coverage.entries.compactMap { entry in
-            guard entry.status == .recorded else { return nil }
+            guard case .recorded = entry.status else { return nil }
             return entry.recordedAt
         }
         let recordedCount = recordedDates.count
