@@ -111,6 +111,19 @@ struct SettingsView: View {
             now: Date())
     }
 
+    // Build 99 设置五期：导出季节趋势与覆盖年龄分布，只陈述不自动改动。
+    private var exportSeasonalTrend: SettingsDeepeningPhase5.ExportSeasonalTrend {
+        SettingsDeepeningPhase5.exportSeasonalTrend(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageAgeDistribution: SettingsDeepeningPhase5.CoverageAgeDistribution {
+        SettingsDeepeningPhase5.coverageAgeDistribution(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -147,6 +160,7 @@ struct SettingsView: View {
                 retentionSection
                 phase3Section
                 phase4Section
+                phase5Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -369,6 +383,37 @@ struct SettingsView: View {
             Text(authorizationCoverageTrend.detailLine)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-authorization-coverage-trend")
+        }
+    }
+
+    // MARK: - 导出季节趋势与覆盖年龄分布（设置五期）
+
+    @ViewBuilder
+    private var phase5Section: some View {
+        Section("导出季节趋势") {
+            ForEach(Array(exportSeasonalTrend.seasons.reversed().enumerated()),
+                    id: \.offset) { _, season in
+                Text(season.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportSeasonalTrend.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-seasonal-trend")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖年龄分布") {
+            Text(coverageAgeDistribution.detailLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-age-distribution")
+            ForEach(Array(coverageAgeDistribution.rows.prefix(8).enumerated()),
+                    id: \.offset) { _, row in
+                Text(row.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
         }
     }
 
