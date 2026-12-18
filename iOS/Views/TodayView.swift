@@ -111,13 +111,16 @@ struct TodayView: View {
                         await health.loadTrend(for: metric, days: 30)
                     }
                 }
-                // Build 85 全景三期：五类体征扩载 186 天供相关性与季节对比；
+                // Build 85 全景三期：五类体征扩载供相关性与季节对比；
+                // Build 100 全景六期扩到 400 天供五季完整度/覆盖趋势；
                 // 既有基线/周对比/覆盖均按各自窗口切窗，不受扩载影响。
+                // 主睡眠仍只读近 186 天，更早季节主睡眠可能缺失、
+                // 完整度会被低估，页面脚注已明示。
                 for id in ["restingHeartRate", "hrv", "oxygenSaturation",
                            "respiratoryRate", "sleepingWristTemperature"] {
                     if let metric = HealthCatalog.byID[id],
-                       (health.trendWindowDays[id] ?? 0) < 186 {
-                        await health.loadTrend(for: metric, days: 186)
+                       (health.trendWindowDays[id] ?? 0) < 400 {
+                        await health.loadTrend(for: metric, days: 400)
                     }
                 }
                 // Build 98 今日五期：步数与活动能量扩载 400 天供
@@ -818,6 +821,38 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-age-distribution")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度季节趋势").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessSeasonal.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompletenessSeasonal.seasons
+                        .reversed()), id: \.label) { season in
+                        Text(season.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-seasonal")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖季节趋势").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageSeasonal.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCoverageSeasonal.seasons
+                        .reversed()), id: \.label) { season in
+                        Text(season.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("五类体征读近 400 天、主睡眠只读近 186 天，更早季节主睡眠可能缺失，完整度与覆盖会被低估；没有记录不等于当时身体异常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-seasonal")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -901,6 +936,20 @@ struct TodayView: View {
     private var panoramaAgeDistribution: PanoramaPhase5.AgeDistribution {
         PanoramaPhase5.ageDistribution(categories: panoramaCategories,
                                        now: .now)
+    }
+
+    /// Build 100 全景六期：完整度季节趋势（五季类·天占比）与
+    /// 覆盖季节趋势（逐季覆盖到几类），只描述记录齐不齐。
+    private var panoramaCompletenessSeasonal:
+        PanoramaPhase6.CompletenessSeasonalTrend {
+        PanoramaPhase6.completenessSeasonalTrend(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageSeasonal:
+        PanoramaPhase6.CoverageSeasonalTrend {
+        PanoramaPhase6.coverageSeasonalTrend(
+            categories: panoramaCategories, now: .now)
     }
 
     private var sleepTrendPoints: [TrendPoint] {
