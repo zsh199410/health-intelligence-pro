@@ -104,8 +104,9 @@ final class StressDeepeningPhase8Tests: XCTestCase {
             days: days, now: now, calendar: calendar)
         XCTAssertEqual(strain.months.map(\.strainDays),
                        [1, 0, 0, 0, 0, 0, 0])
+        // 6/1 偏负荷、11/30 恢复、12/1 恢复均可判断。
         XCTAssertEqual(strain.months.map(\.judgedDays),
-                       [1, 0, 0, 0, 0, 0, 1])
+                       [1, 0, 0, 0, 0, 1, 1])
         XCTAssertEqual(strain.outsideWindow, 1)
         XCTAssertTrue(strain.textLines.joined().contains(
             "两边各满 30 天后才对照"))
