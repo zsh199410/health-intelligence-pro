@@ -54,7 +54,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7 }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8 }
                     stateContent
                     footer
                 }
@@ -651,6 +651,47 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-phase7")
+    }
+
+    /// Build 113 今日八期：步数月历 + 能量月历。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；只算完整日，
+    /// 本月至今不与整月比，逐月差不代表活动够不够。
+    private var todayPhase8: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase8.stepsMonthlyCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase8.energyMonthlyCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数月历与能量月历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数月历", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-monthly-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.months.reversed()) { month in
+                Text(month.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量月历", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-monthly-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.months.reversed()) { month in
+                Text(month.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase8")
     }
 
     private var sampleDateStyle: Date.FormatStyle {
