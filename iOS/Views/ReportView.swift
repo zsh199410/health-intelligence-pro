@@ -324,6 +324,36 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-quarterly-calendar")
+                    SectionHeadline(title: "完整度年度", subtitle: "上一个完整自然年 + 本年至今覆盖完整度 · 今天不计")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessAnnual.summaryLine).font(.headline)
+                            ForEach(completenessAnnual.years.reversed()) { year in
+                                Text(year.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，上一年的睡眠天数可能被低估，只标覆盖、不当没有记录。\n"
+                                 + completenessAnnual.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-annual-calendar")
+                    SectionHeadline(title: "归档年度", subtitle: "上一个完整自然年 + 本年至今逐年核对覆盖")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveAnnual.summaryLine).font(.headline)
+                            ForEach(archiveAnnual.years.reversed()) { year in
+                                Text(year.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，上一年的睡眠天数可能被低估，只标部分、不当没有记录。\n"
+                                 + archiveAnnual.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-annual-calendar")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -615,6 +645,18 @@ struct ReportView: View {
 
     private var archiveQuarterly: ReportDeepeningPhase9.ArchiveQuarterlyCalendar {
         ReportDeepeningPhase9.archiveQuarterlyCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 124 报告十期
+
+    private var completenessAnnual: ReportDeepeningPhase10.CompletenessAnnualCalendar {
+        ReportDeepeningPhase10.completenessAnnualCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveAnnual: ReportDeepeningPhase10.ArchiveAnnualCalendar {
+        ReportDeepeningPhase10.archiveAnnualCalendar(
             monthlyTrendInputs, now: Date())
     }
 

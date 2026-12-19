@@ -176,6 +176,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 124 设置十期：导出年度与覆盖年度，只陈述不自动改动。
+    private var exportAnnualCalendar: SettingsDeepeningPhase10.ExportAnnualCalendar {
+        SettingsDeepeningPhase10.exportAnnualCalendar(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageAnnualCalendar: SettingsDeepeningPhase10.CoverageAnnualCalendar {
+        SettingsDeepeningPhase10.coverageAnnualCalendar(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -217,6 +230,7 @@ struct SettingsView: View {
                 phase7Section
                 phase8Section
                 phase9Section
+                phase10Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -590,6 +604,37 @@ struct SettingsView: View {
             Text(coverageQuarterlyCalendar.summaryLine)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-coverage-quarterly-calendar")
+        }
+    }
+
+    // MARK: - 导出年度与覆盖年度（设置十期）
+
+    @ViewBuilder
+    private var phase10Section: some View {
+        Section("导出年度") {
+            ForEach(Array(exportAnnualCalendar.years.reversed().enumerated()),
+                    id: \.offset) { _, year in
+                Text(year.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportAnnualCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-annual-calendar")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖年度") {
+            ForEach(Array(coverageAnnualCalendar.years.reversed().enumerated()),
+                    id: \.offset) { _, year in
+                Text(year.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageAnnualCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-annual-calendar")
         }
     }
 
