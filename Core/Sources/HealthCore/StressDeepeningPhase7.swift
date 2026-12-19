@@ -176,7 +176,7 @@ public enum RecoveryGapWeeklyCalendar {
                 + "只数天数，不是恢复分）：本周至今恢复 \(current.easeDays) 天"
                 + "（可判断 \(current.judgedDays)/\(current.elapsedDays) 天，"
                 + "本周还没过完，不与整周比）；最近 4 个完整周里"
-                + "\(recentZeroEaseWeeks) 周没有恢复日，此前 4 周"
+                + " \(recentZeroEaseWeeks) 周没有恢复日，此前 4 周"
                 + "\(priorZeroEaseWeeks) 周"
             if longestNoEaseStretchDays > 0 {
                 text += "；8 个完整周里最长一段 \(longestNoEaseStretchDays) 天"
