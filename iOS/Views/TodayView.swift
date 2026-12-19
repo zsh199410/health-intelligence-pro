@@ -54,7 +54,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8; todayPhase9 }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8; todayPhase9; todayPhase10 }
                     stateContent
                     footer
                 }
@@ -123,14 +123,16 @@ struct TodayView: View {
                         await health.loadTrend(for: metric, days: 400)
                     }
                 }
-                // Build 98 今日五期：步数与活动能量扩载 400 天供
-                // 五季步数趋势与能量年龄分布（90 天及以上档）；
-                // 既有周对比/达成率/连续记录/周历均按各自窗口
-                // 切窗，不受扩载影响。
+                // Build 98 今日五期：步数与活动能量扩载供五季
+                // 步数趋势与能量年龄分布（90 天及以上档）；
+                // Build 123 今日十期扩到 800 天以完整覆盖上一
+                // 自然年；既有周对比/达成率/连续记录/周历均按
+                // 各自窗口切窗，不受扩载影响（五/六期窗口外
+                // 计数会随更早记录如实增加）。
                 for id in ["stepCount", "activeEnergy"] {
                     if let metric = HealthCatalog.byID[id],
-                       (health.trendWindowDays[id] ?? 0) < 400 {
-                        await health.loadTrend(for: metric, days: 400)
+                       (health.trendWindowDays[id] ?? 0) < 800 {
+                        await health.loadTrend(for: metric, days: 800)
                     }
                 }
                 if health.sleepHistory.count < 186 {
@@ -733,6 +735,48 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-phase9")
+    }
+
+    /// Build 123 今日十期：步数年度 + 能量年度。
+    /// 复用步数与活动能量趋势（已扩载 800 天）；只算完整日，
+    /// 本年至今不与整年比、两年不直接比多少，逐年差不代表
+    /// 活动够不够。
+    private var todayPhase10: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase10.stepsAnnualCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase10.energyAnnualCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数年度与能量年度").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数年度", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-annual-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.years.reversed()) { year in
+                Text(year.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量年度", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-annual-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.years.reversed()) { year in
+                Text(year.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase10")
     }
 
     private var sampleDateStyle: Date.FormatStyle {

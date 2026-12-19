@@ -109,6 +109,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase9.journalQuarterlyCalendar(entries: journal.entries, now: Date())
     }
 
+    private var symptomAnnualCalendar: RecordsDeepeningPhase10.AnnualCalendar {
+        RecordsDeepeningPhase10.symptomAnnualCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var journalAnnualCalendar: RecordsDeepeningPhase10.AnnualCalendar {
+        RecordsDeepeningPhase10.journalAnnualCalendar(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -386,6 +394,28 @@ struct RecordsView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase9")
+                }
+                Section("记录十期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状年度").font(.headline)
+                        Text(symptomAnnualCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomAnnualCalendar.years.reversed(), id: \.yearStart) { year in
+                            Text(year.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志年度").font(.headline)
+                        Text(journalAnnualCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalAnnualCalendar.years.reversed(), id: \.yearStart) { year in
+                            Text(year.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase10")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
