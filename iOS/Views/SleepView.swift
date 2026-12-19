@@ -105,6 +105,8 @@ struct SleepView: View {
                     seasonalEfficiencySection
                     durationWeeklySection
                     efficiencyWeeklySplitSection
+                    durationMonthlySection
+                    efficiencyMonthlySplitSection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -1060,6 +1062,60 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-efficiency-weekly-split")
+    }
+
+    // MARK: Build 111 睡眠深化八期：时长月历 / 效率月历拆分
+
+    @ViewBuilder private var durationMonthlySection: some View {
+        SectionHeadline(title: "时长月历", subtitle: "6 个完整月与本月至今 · 按醒来日归月")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase8 {
+                    ForEach(report.durationCalendar.months.reversed(), id: \.label) { month in
+                        Text(month.lineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.durationCalendar.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取时长月历")
+                }
+                Text("上下半月按醒来日拆分；本月至今只含截至昨日的醒来日、不与整月比，没有记录不等于没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-duration-monthly-calendar")
+    }
+
+    @ViewBuilder private var efficiencyMonthlySplitSection: some View {
+        SectionHeadline(title: "效率月历", subtitle: "逐月拆上下半月醒来 · 时段内睡着占比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase8 {
+                    ForEach(report.efficiencyCalendar.months.reversed(), id: \.label) { month in
+                        Text(month.lineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.efficiencyCalendar.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取效率月历")
+                }
+                Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；与上方周历区别是看逐月走向，没有记录不等于当时没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-efficiency-monthly-split")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {
