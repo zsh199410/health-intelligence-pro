@@ -235,6 +235,7 @@ struct StressView: View {
                 stressPhase7Section
                 stressPhase8Section
                 stressPhase9Section
+                stressPhase10Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -1186,6 +1187,47 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
                     .accessibilityIdentifier("stress-recovery-quarterly-calendar")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 负荷年度 · 恢复年度（Build 121）
+
+    private var stressPhase10Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let strain = StressDeepeningPhase10.strainAnnualCalendar(
+            days: history.days, now: Date())
+        let recovery = StressDeepeningPhase10.recoveryAnnualCalendar(
+            days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "负荷年度与恢复年度",
+                              subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷年度", systemImage: "calendar")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-strain-annual-calendar")
+                    Divider()
+                    Label("恢复年度", systemImage: "calendar.badge.clock")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-recovery-annual-calendar")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

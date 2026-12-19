@@ -109,6 +109,8 @@ struct SleepView: View {
                     efficiencyMonthlySplitSection
                     durationQuarterlySection
                     efficiencyQuarterlySplitSection
+                    durationAnnualSection
+                    efficiencyAnnualSplitSection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -1172,6 +1174,60 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-efficiency-quarterly-split")
+    }
+
+    // MARK: Build 121 睡眠深化十期：时长年度 / 效率年度拆分
+
+    @ViewBuilder private var durationAnnualSection: some View {
+        SectionHeadline(title: "时长年度", subtitle: "上一完整自然年与本年至今 · 按醒来日归年")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase10 {
+                    ForEach(report.durationCalendar.years.reversed(), id: \.label) { year in
+                        Text(year.lineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.durationCalendar.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取时长年度")
+                }
+                Text("年内四季按醒来日拆分；本年至今只含截至昨日的醒来日、不与整年比，没有记录不等于没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-duration-annual-calendar")
+    }
+
+    @ViewBuilder private var efficiencyAnnualSplitSection: some View {
+        SectionHeadline(title: "效率年度", subtitle: "逐年拆年内四季醒来 · 时段内睡着占比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase10 {
+                    ForEach(report.efficiencyCalendar.years.reversed(), id: \.label) { year in
+                        Text(year.lineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.efficiencyCalendar.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取效率年度")
+                }
+                Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；与上方季度区别是看逐年走向，没有记录不等于当时没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-efficiency-annual-split")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {
