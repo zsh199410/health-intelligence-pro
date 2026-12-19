@@ -208,6 +208,34 @@ struct ECGCenterView: View {
                     Text("全部记录按距今多久分档，只说明记录新不新，不代表身体好坏。本页只读近 90 天，90 天及以上档通常只有临界的少数记录；没有记录不代表心脏正常。")
                 }
                 .accessibilityIdentifier("ecg-measurement-age-distribution")
+                Section {
+                    let ageWeekly = ECGClassificationAgeWeeklyCalendar.summarize(records: health.ecgs)
+                    Text(ageWeekly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(ageWeekly.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("分类年龄周历 · 近 90 天")
+                } footer: {
+                    Text("每个苹果系统分类最近一条落在第几周，只计数、不解释分类含义、不作诊断。某类久没出现不代表心脏正常，也不代表它不会再出现。")
+                }
+                .accessibilityIdentifier("ecg-classification-age-weekly-calendar")
+                Section {
+                    let split = ECGMeasurementWeeklySplit.summarize(records: health.ecgs)
+                    Text(split.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(split.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(week.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量周历拆分 · 工作日与周末")
+                } footer: {
+                    Text("逐周拆工作日与周末的条数和有测天数，只描述测量习惯，不证明工作或休息是原因。本周还没过完，单独标「本周至今」，不与整周比；没测的周只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-weekly-split")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
