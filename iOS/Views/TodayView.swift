@@ -54,7 +54,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8 }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8; todayPhase9 }
                     stateContent
                     footer
                 }
@@ -692,6 +692,47 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-phase8")
+    }
+
+    /// Build 118 今日九期：步数季度 + 能量季度。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；只算完整日，
+    /// 本季度至今不与整季比，逐季差不代表活动够不够。
+    private var todayPhase9: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase9.stepsQuarterlyCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase9.energyQuarterlyCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数季度与能量季度").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数季度", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-quarterly-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.quarters.reversed()) { quarter in
+                Text(quarter.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量季度", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-quarterly-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.quarters.reversed()) { quarter in
+                Text(quarter.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase9")
     }
 
     private var sampleDateStyle: Date.FormatStyle {
