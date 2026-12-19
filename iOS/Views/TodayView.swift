@@ -1189,6 +1189,38 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-annual")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度时段").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessDaypart.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaCompletenessDaypart.dayparts,
+                            id: \.daypart) { part in
+                        Text(part.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-daypart")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖时段").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageDaypart.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaCoverageDaypart.dayparts,
+                            id: \.daypart) { part in
+                        Text(part.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("时段按晨 6–12 时、午 12–18 时、晚 18–24 时、夜 0–6 时分，窗口为近 90 个完整日，今天不进分母；当前全景输入是每日汇总点，时间戳锚定在当日零点、无时段信息，已排除在时段分布外，绝不算夜间记录，所以暂无带时刻记录点时会如实显示暂不能判断；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-daypart")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -1342,6 +1374,21 @@ struct TodayView: View {
     private var panoramaCoverageAnnual:
         PanoramaPhase10.CoverageAnnualCalendar {
         PanoramaPhase10.coverageAnnualCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 125 全景十一期：完整度时段与覆盖时段（晨/午/晚/夜，
+    /// 近 90 个完整日）。当前输入为零点锚定的日汇总点、无时段
+    /// 信息，Core 单列排除、绝不算夜间，页面如实显示暂不能判断。
+    private var panoramaCompletenessDaypart:
+        PanoramaPhase11.CompletenessDaypartCalendar {
+        PanoramaPhase11.completenessDaypartCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageDaypart:
+        PanoramaPhase11.CoverageDaypartCalendar {
+        PanoramaPhase11.coverageDaypartCalendar(
             categories: panoramaCategories, now: .now)
     }
 
