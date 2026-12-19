@@ -117,6 +117,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase10.journalAnnualCalendar(entries: journal.entries, now: Date())
     }
 
+    private var symptomDaypartCalendar: RecordsDeepeningPhase11.DaypartCalendar {
+        RecordsDeepeningPhase11.symptomDaypartCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var journalDaypartCalendar: RecordsDeepeningPhase11.DaypartCalendar {
+        RecordsDeepeningPhase11.journalDaypartCalendar(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -416,6 +424,28 @@ struct RecordsView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase10")
+                }
+                Section("记录十一期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状时段").font(.headline)
+                        Text(symptomDaypartCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomDaypartCalendar.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志时段").font(.headline)
+                        Text(journalDaypartCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalDaypartCalendar.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase11")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
