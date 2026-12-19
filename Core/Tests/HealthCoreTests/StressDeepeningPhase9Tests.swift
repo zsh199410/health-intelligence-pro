@@ -72,10 +72,11 @@ final class StressDeepeningPhase9Tests: XCTestCase {
         XCTAssertEqual(result.outsideWindow, 1)
         XCTAssertEqual(result.futureExcluded, 1)
         let text = result.textLines.joined(separator: "\n")
-        // 上一完整季 45/91≈49%，最近完整季 87/92≈95%，高约 46 个百分点。
+        // 上一完整季 45/91≈49%，最近完整季 87/92≈95%；差值按未四舍五入的
+        // 百分比算 94.57−49.45≈45.11，高约 45 个百分点（不是 95−49）。
         XCTAssertTrue(text.contains(
             "最近一个完整季度偏负荷约占 95%，上一个完整季度约占 49%，"
-            + "最近一个完整季度高约 46 个百分点。"))
+            + "最近一个完整季度高约 45 个百分点。"))
         XCTAssertTrue(text.contains("季内三个月依次 31、31、25 天"))
         XCTAssertTrue(text.contains("本季还没过完，单独列出不与整季比"))
         XCTAssertTrue(text.contains("没有记录不等于没有负荷"))
@@ -92,10 +93,11 @@ final class StressDeepeningPhase9Tests: XCTestCase {
         XCTAssertEqual(result.longestNoEaseStretchDays, 87)
         XCTAssertEqual(result.latestEaseAgeDays, 0)
         let text = result.textLines.joined(separator: "\n")
-        // 上一完整季恢复 46/91≈51%，最近完整季 5/92≈5%，低约 46 个百分点。
+        // 上一完整季恢复 46/91≈51%，最近完整季 5/92≈5%；差值按未四舍五入的
+        // 百分比算 50.55−5.43≈45.11，低约 45 个百分点（不是 51−5）。
         XCTAssertTrue(text.contains(
             "最近一个完整季度恢复日约占 5%，上一个完整季度约占 51%，"
-            + "最近一个完整季度低约 46 个百分点。"))
+            + "最近一个完整季度低约 45 个百分点。"))
         XCTAssertTrue(text.contains("3 个完整季度里 0 个季度没有恢复日"))
         XCTAssertTrue(text.contains("最长一段 87 天没有恢复日"))
         XCTAssertTrue(text.contains("最近一个恢复日是今天。"))
