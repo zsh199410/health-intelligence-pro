@@ -129,6 +129,7 @@ struct HeartView: View {
                     heartDeepeningPhase8Card
                     heartDeepeningPhase9Card
                     heartDeepeningPhase10Card
+                    heartDeepeningPhase11Card
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -671,6 +672,53 @@ struct HeartView: View {
             }
         }
         .accessibilityIdentifier("heart-deepening-phase10-card")
+    }
+
+    /// Build 127：心率与血氧时段（晨/午/晚/夜，近 90 个完整日）。
+    /// 趋势输入为日汇总点、时间戳锚定零点，无时段信息，单列排除
+    /// 绝不算夜间；无带时刻记录点时如实显示暂不能判断时段分布，
+    /// 不造假分布。无记录明说，不填零、不套外部阈值。
+    private var heartDeepeningPhase11Card: some View {
+        let heartRateDayparts = HeartRateDaypartCalendar.summarize(
+            points: health.trends["heartRate"] ?? [])
+        let oxygenDayparts = OxygenDaypartCalendar.summarize(
+            points: health.trends["oxygenSaturation"] ?? [])
+        let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
+            || health.trendFailedMetricIDs.contains("oxygenSaturation")
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("心率与血氧时段", systemImage: "clock.badge")
+                    .font(.headline).foregroundStyle(HealthTheme.ink)
+                Text("心率时段（近 90 个完整日，晨/午/晚/夜）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(heartRateDayparts.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(heartRateDayparts.dayparts) { daypart in
+                    Text(daypart.lineText)
+                        .font(.caption)
+                        .foregroundStyle(daypart.recordedDays > 0
+                                         ? HealthTheme.ink : HealthTheme.muted)
+                }
+                Divider()
+                Text("血氧时段（近 90 个完整日，晨/午/晚/夜）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(oxygenDayparts.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(oxygenDayparts.dayparts) { daypart in
+                    Text(daypart.lineText)
+                        .font(.caption)
+                        .foregroundStyle(daypart.recordedDays > 0
+                                         ? HealthTheme.ink : HealthTheme.muted)
+                }
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-deepening-phase11-card")
     }
 
     /// 日均心率分布带（30 天）+ 恢复心率小结（随扩载为 90 天记录）：只用已加载的日值趋势，
