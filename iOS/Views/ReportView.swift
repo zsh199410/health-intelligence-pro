@@ -236,6 +236,34 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-seasonal-trend")
+                    SectionHeadline(title: "完整度周历", subtitle: "8 个完整自然周 + 本周至今覆盖完整度 · 今天不计")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessWeekly.summaryLine).font(.headline)
+                            ForEach(completenessWeekly.weeks.reversed()) { week in
+                                Text(week.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessWeekly.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-weekly-calendar")
+                    SectionHeadline(title: "归档周历", subtitle: "8 个完整自然周 + 本周至今逐周核对覆盖")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveWeekly.summaryLine).font(.headline)
+                            ForEach(archiveWeekly.weeks.reversed()) { week in
+                                Text(week.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveWeekly.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-weekly-calendar")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -490,6 +518,18 @@ struct ReportView: View {
 
     private var archiveSeasonal: ReportDeepeningPhase6.ArchiveSeasonalTrend {
         ReportDeepeningPhase6.archiveSeasonalTrend(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 109 报告七期
+
+    private var completenessWeekly: ReportDeepeningPhase7.CompletenessWeeklyCalendar {
+        ReportDeepeningPhase7.completenessWeeklyCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveWeekly: ReportDeepeningPhase7.ArchiveWeeklyCalendar {
+        ReportDeepeningPhase7.archiveWeeklyCalendar(
             monthlyTrendInputs, now: Date())
     }
 
