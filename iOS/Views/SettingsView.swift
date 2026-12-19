@@ -163,6 +163,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 119 设置九期：导出季度与覆盖季度，只陈述不自动改动。
+    private var exportQuarterlyCalendar: SettingsDeepeningPhase9.ExportQuarterlyCalendar {
+        SettingsDeepeningPhase9.exportQuarterlyCalendar(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageQuarterlyCalendar: SettingsDeepeningPhase9.CoverageQuarterlyCalendar {
+        SettingsDeepeningPhase9.coverageQuarterlyCalendar(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -203,6 +216,7 @@ struct SettingsView: View {
                 phase6Section
                 phase7Section
                 phase8Section
+                phase9Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -545,6 +559,37 @@ struct SettingsView: View {
             Text(coverageMonthlyCalendar.summaryLine)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-coverage-monthly-calendar")
+        }
+    }
+
+    // MARK: - 导出季度与覆盖季度（设置九期）
+
+    @ViewBuilder
+    private var phase9Section: some View {
+        Section("导出季度") {
+            ForEach(Array(exportQuarterlyCalendar.quarters.reversed().enumerated()),
+                    id: \.offset) { _, quarter in
+                Text(quarter.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportQuarterlyCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-quarterly-calendar")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖季度") {
+            ForEach(Array(coverageQuarterlyCalendar.quarters.reversed().enumerated()),
+                    id: \.offset) { _, quarter in
+                Text(quarter.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageQuarterlyCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-quarterly-calendar")
         }
     }
 
