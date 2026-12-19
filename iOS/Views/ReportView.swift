@@ -9,6 +9,13 @@ struct ReportView: View {
     @State private var period = ReportPeriod.week
     @State private var periodReport: PeriodHealthReport?
     @State private var retry = 0
+    @State private var pulseSessions: [WeeklyHealthSummary.PulseSession] = []
+    @State private var exportInfo: String?
+    /// Build 78/84：报告趋势自有长窗趋势（731 天，覆盖季度与年度同期），不覆盖其他页共用的 30 天 trends。
+    @State private var monthlyTrends: [String: [TrendPoint]] = [:]
+    @State private var monthlyTrendFailed = false
+    /// Build 89：导出历史只存本机（时间/时段/大小，不含健康数值）。
+    @AppStorage("reportExportHistory") private var exportHistoryJSON = ""
 
     private struct LoadKey: Equatable {
         let period: ReportPeriod
@@ -29,7 +36,8 @@ struct ReportView: View {
                             Text("本机生成 · 不上传云端 · 数据可溯源")
                                 .font(.subheadline).foregroundStyle(.white.opacity(0.8))
                             Image(systemName: "doc.text.magnifyingglass")
-                                .font(.system(size: 38)).foregroundStyle(.white.opacity(0.8))
+                                .font(.system(.largeTitle, design: .rounded)).foregroundStyle(.white.opacity(0.8))
+                                .accessibilityHidden(true)
                         }
                     }
                     SectionHeadline(title: "时段报告", subtitle: "本机 Apple 健康 · 统计至本次读取时刻")
@@ -38,20 +46,319 @@ struct ReportView: View {
                         Text("近 7 天").tag(ReportPeriod.week)
                         Text("近 30 天").tag(ReportPeriod.month)
                     }.pickerStyle(.segmented)
+                    .accessibilityHint("选择今日、近 7 天或近 30 天报告")
                     if let report = periodReport, report.period == period {
                         Text(report.rangeText).font(.footnote)
-                        ForEach(report.rows) { row in
-                            VStack(alignment: .leading, spacing: 4) {
-                                LabeledContent(row.name, value: row.result)
-                                Text(row.detail).font(.caption).foregroundStyle(.secondary)
-                            }.accessibilityElement(children: .combine)
+                        HealthCard {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(Array(report.rows.enumerated()), id: \.offset) { index, row in
+                                    if index > 0 { Divider() }
+                                    CompactMetricRow(title: row.name, detail: row.detail,
+                                                     value: row.result, tint: HealthTheme.ink)
+                                }
+                            }
                         }
                         Text("缺失日期不计入汇总。今天仅统计至读取时刻。").font(.footnote)
                         Button("重新读取时段数据") { retry += 1 }
                     } else {
                         ProgressView("正在读取时段数据")
                     }
+                    SectionHeadline(title: "周报小结", subtitle: "近7天 · 与今日页同口径，只整理实测")
+                    summaryCard(weeklySummary, shareTitle: "分享周报小结",
+                                identifier: "report-weekly-summary",
+                                shareIdentifier: "report-weekly-share")
+                    SectionHeadline(title: "月报小结", subtitle: "近30天 · 与周报同口径，只整理实测")
+                    summaryCard(monthlySummary, shareTitle: "分享月报小结",
+                                identifier: "report-monthly-summary",
+                                shareIdentifier: "report-monthly-share")
+                    SectionHeadline(title: "月报趋势对比", subtitle: "近30个完整日 vs 前30个完整日 · 只提示变化")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(monthlyComparisons) { comparison in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(comparison.title).font(.headline)
+                                    Text(comparison.detailLine).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text(monthlyTrendFailed
+                                 ? "长窗趋势读取失败，上面按已有记录整理；读取失败不等于没有记录。"
+                                 : ReportDeepening.monthlyTrendNote)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-monthly-trend")
+                    SectionHeadline(title: "季度趋势", subtitle: "近90个完整日 vs 前90个完整日 · 只提示变化")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(quarterlyComparisons) { comparison in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(comparison.title).font(.headline)
+                                    Text(comparison.detailLine).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text(monthlyTrendFailed
+                                 ? "长窗趋势读取失败，上面按已有记录整理；读取失败不等于没有记录。"
+                                 : ReportDeepeningPhase2.quarterlyTrendNote)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-quarterly-trend")
+                    SectionHeadline(title: "年度回顾", subtitle: "本年至今 vs 去年同期 · 骨架整理，只提示变化")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(annualReview.summaryLine).font(.headline)
+                            ForEach(annualReview.sections) { section in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(section.title).font(.headline)
+                                    Text(section.line).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，覆盖不到的时段只标部分、不当没有记录。\n"
+                                 + annualReview.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-annual-review")
+                    SectionHeadline(title: "月报归档清单", subtitle: "最近 6 个完整月逐月核对覆盖 · 本月单列")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveChecklist.summaryLine).font(.headline)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(archiveChecklist.currentMonth.title).font(.headline)
+                                Text(archiveChecklist.currentMonth.detailLine)
+                                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            }
+                            ForEach(archiveChecklist.months) { month in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(month.title)：\(month.status.label)").font(.headline)
+                                    Text(month.detailLine).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，覆盖不到的月份睡眠天数会偏少，只标部分、不当没有记录。\n"
+                                 + archiveChecklist.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-checklist")
+                    SectionHeadline(title: "年度归档清单", subtitle: "本年完整月与去年全年逐月核对 · 本月单列")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(yearlyArchive.years) { year in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(year.title).font(.headline)
+                                    Text(year.summaryLine).font(.subheadline)
+                                        .foregroundStyle(HealthTheme.muted)
+                                }
+                            }
+                            Text(yearlyArchive.currentMonth.line)
+                                .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            Text(yearlyArchive.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-yearly-archive")
+                    SectionHeadline(title: "导出完整度趋势", subtitle: "最近 6 个完整月覆盖完整度与本机导出次数")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(exportCompleteness.summaryLine).font(.headline)
+                            ForEach(exportCompleteness.months) { month in
+                                Text(month.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(exportCompleteness.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-export-completeness-trend")
+                    SectionHeadline(title: "完整度季节趋势", subtitle: "最近五个自然季覆盖完整度 · 本季算到昨日")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessSeasonal.summaryLine).font(.headline)
+                            ForEach(completenessSeasonal.seasons.reversed()) { season in
+                                Text(season.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessSeasonal.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-seasonal")
+                    SectionHeadline(title: "归档年龄分布", subtitle: "最近 24 个完整月按结束年龄分档")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveAge.summaryLine).font(.headline)
+                            ForEach(archiveAge.bands) { band in
+                                Text(band.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveAge.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-age-distribution")
+                    SectionHeadline(title: "完整度年龄分布", subtitle: "近 186 个完整日按年龄分档覆盖完整度 · 今天不计")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessAge.summaryLine).font(.headline)
+                            ForEach(completenessAge.bands) { band in
+                                Text(band.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessAge.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-age-distribution")
+                    SectionHeadline(title: "归档季节趋势", subtitle: "最近五个完整自然季可归档构成 · 本季不进趋势")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveSeasonal.summaryLine).font(.headline)
+                            ForEach(archiveSeasonal.seasons.reversed()) { season in
+                                Text(season.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveSeasonal.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-seasonal-trend")
+                    SectionHeadline(title: "完整度周历", subtitle: "8 个完整自然周 + 本周至今覆盖完整度 · 今天不计")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessWeekly.summaryLine).font(.headline)
+                            ForEach(completenessWeekly.weeks.reversed()) { week in
+                                Text(week.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessWeekly.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-weekly-calendar")
+                    SectionHeadline(title: "归档周历", subtitle: "8 个完整自然周 + 本周至今逐周核对覆盖")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveWeekly.summaryLine).font(.headline)
+                            ForEach(archiveWeekly.weeks.reversed()) { week in
+                                Text(week.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveWeekly.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-weekly-calendar")
+                    SectionHeadline(title: "完整度月历", subtitle: "6 个完整自然月 + 本月至今覆盖完整度 · 今天不计")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessMonthly.summaryLine).font(.headline)
+                            ForEach(completenessMonthly.months.reversed()) { month in
+                                Text(month.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，最早完整月的睡眠天数可能被低估，只标覆盖、不当没有记录。\n"
+                                 + completenessMonthly.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-monthly-calendar")
+                    SectionHeadline(title: "归档月历", subtitle: "6 个完整自然月 + 本月至今逐月核对覆盖")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveMonthly.summaryLine).font(.headline)
+                            ForEach(archiveMonthly.months.reversed()) { month in
+                                Text(month.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，最早完整月的睡眠天数可能被低估，只标部分、不当没有记录。\n"
+                                 + archiveMonthly.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-monthly-calendar")
+                    SectionHeadline(title: "完整度季度", subtitle: "3 个完整自然季度 + 本季至今覆盖完整度 · 今天不计")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessQuarterly.summaryLine).font(.headline)
+                            ForEach(completenessQuarterly.quarters.reversed()) { quarter in
+                                Text(quarter.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，更早季度的睡眠天数可能被低估，只标覆盖、不当没有记录。\n"
+                                 + completenessQuarterly.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-quarterly-calendar")
+                    SectionHeadline(title: "归档季度", subtitle: "3 个完整自然季度 + 本季至今逐季核对覆盖")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveQuarterly.summaryLine).font(.headline)
+                            ForEach(archiveQuarterly.quarters.reversed()) { quarter in
+                                Text(quarter.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，更早季度的睡眠天数可能被低估，只标部分、不当没有记录。\n"
+                                 + archiveQuarterly.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-quarterly-calendar")
+                    SectionHeadline(title: "完整度年度", subtitle: "上一个完整自然年 + 本年至今覆盖完整度 · 今天不计")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessAnnual.summaryLine).font(.headline)
+                            ForEach(completenessAnnual.years.reversed()) { year in
+                                Text(year.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，上一年的睡眠天数可能被低估，只标覆盖、不当没有记录。\n"
+                                 + completenessAnnual.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-annual-calendar")
+                    SectionHeadline(title: "归档年度", subtitle: "上一个完整自然年 + 本年至今逐年核对覆盖")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveAnnual.summaryLine).font(.headline)
+                            ForEach(archiveAnnual.years.reversed()) { year in
+                                Text(year.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text("主睡眠按近 186 天月历窗整理，上一年的睡眠天数可能被低估，只标部分、不当没有记录。\n"
+                                 + archiveAnnual.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-annual-calendar")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
+                    if health.insights.isEmpty {
+                        Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
+                            .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    }
                     ForEach(health.insights) { insight in
                         HealthCard {
                             VStack(alignment: .leading, spacing: 9) {
@@ -67,6 +374,32 @@ struct ReportView: View {
                         Text("读取时间：\(ChineseDateTime.full(refreshed))")
                             .font(.caption).foregroundStyle(HealthTheme.muted)
                     }
+                    SectionHeadline(title: "报告完整度清单", subtitle: "生成 PDF 前先核对纳入与缺失")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(ReportDeepening.completenessSummary(completenessItems))
+                                .font(.headline)
+                            ForEach(completenessItems) { item in
+                                Text(item.line)
+                            }
+                            Text("周报、月报与月报趋势对比均纳入页面整理；PDF 纳入时段报告、周报与月报小结，缺失逐项列明。")
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-checklist")
+                    SectionHeadline(title: "导出前检查", subtitle: "阻塞项解决后才能生成 PDF，提醒项不阻塞")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(preExportCheck.lines.enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                            }
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-export-completeness")
                     HealthPrimaryButton(
                         title: exportState == .success ? "已生成 PDF" : "生成本地 PDF 健康摘要",
                         icon: "square.and.arrow.up",
@@ -74,23 +407,64 @@ struct ReportView: View {
                     ) {
                         do {
                             guard let report = periodReport, report.period == period else { return }
-                            exportURL = try PDFReportExporter.export(periodReport: report, readings: health.readings,
+                            let url = try PDFReportExporter.export(periodReport: report, readings: health.readings,
                                                                      sleep: health.sleep,
                                                                      insights: health.insights,
-                                                                     failedMetricIDs: health.failedMetricIDs)
+                                                                     failedMetricIDs: health.failedMetricIDs,
+                                                                     weeklyLines: weeklySummary.textLines,
+                                                                     monthlyLines: monthlySummary.textLines)
+                            exportURL = url
+                            let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
+                            exportInfo = "已生成 \(url.lastPathComponent)"
+                                + (bytes.map { " · \(max(1, $0 / 1024)) KB" } ?? "")
+                                + " · \(ChineseDateTime.full(Date()))"
                             exportState = .success
+                            exportHistoryJSON = ReportDeepeningPhase3.encodeExportRecords(
+                                ReportDeepeningPhase3.appendingExportRecord(
+                                    .init(date: Date(), periodLabel: periodLabel,
+                                          fileName: url.lastPathComponent,
+                                          byteCount: bytes),
+                                    to: exportHistoryRecords))
                         } catch {
                             exportError = error.localizedDescription
                             exportState = .failure
                         }
                     }
-                    .disabled(periodReport?.period != period)
+                    .disabled(!preExportCheck.canExport)
+                    if let exportInfo {
+                        Text(exportInfo).font(.footnote).foregroundStyle(HealthTheme.muted)
+                            .accessibilityIdentifier("report-export-info")
+                    }
                     if let exportURL {
                         ShareLink(item: exportURL) {
                             Label("分享本次 PDF 报告", systemImage: "doc.richtext")
                                 .frame(maxWidth: .infinity)
                         }.buttonStyle(.bordered).controlSize(.large)
                     }
+                    SectionHeadline(title: "导出历史", subtitle: "只记时间、时段与大小 · 只存本机")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(exportHistory.summaryLine).font(.headline)
+                            ForEach(Array(exportHistory.lines.enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                            }
+                            if !exportHistoryJSON.isEmpty && exportHistoryRecords.isEmpty {
+                                Text("导出记录读不出来，已按暂无记录整理；读不出来不等于没导出过。")
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(exportHistory.note)
+                                .foregroundStyle(HealthTheme.muted)
+                            if !exportHistoryRecords.isEmpty {
+                                Button("清空导出历史", role: .destructive) {
+                                    exportHistoryJSON = ""
+                                }
+                                .accessibilityIdentifier("report-export-history-clear")
+                            }
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-export-history")
                     HealthCard {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("分析可信度说明", systemImage: "info.circle.fill")
@@ -104,6 +478,7 @@ struct ReportView: View {
             .task(id: LoadKey(period: period, refreshed: health.lastRefreshedAt, retry: retry)) {
                 periodReport = nil
                 exportURL = nil
+                exportInfo = nil
                 exportState = .idle
                 do {
                     let report = try await PeriodHealthReport.read(period: period, repository: HealthKitRepository())
@@ -111,13 +486,276 @@ struct ReportView: View {
                     periodReport = report
                 } catch { /* A new selection or navigation cancels the old report. */ }
             }
+            .task(id: health.lastRefreshedAt) { await loadMonthlyTrendData() }
+            .onAppear { loadPulseSessions() }
             .background(HealthTheme.canvas.ignoresSafeArea())
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("健康报告")
             .alert("导出失败", isPresented: Binding(
                 get: { exportError != nil },
                 set: { if !$0 { exportError = nil } }
             )) { Button("好的", role: .cancel) { exportError = nil } }
             message: { Text(exportError ?? "") }
+        }
+    }
+
+    @ViewBuilder
+    private func summaryCard(_ summary: WeeklyHealthSummary.Result, shareTitle: String,
+                             identifier: String, shareIdentifier: String) -> some View {
+        HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(summary.items) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).font(.headline)
+                        Text(item.detail).font(.subheadline)
+                            .foregroundStyle(HealthTheme.muted)
+                    }
+                }
+                if !summary.missingItems.isEmpty {
+                    Text("数据不足未纳入：" + summary.missingItems.joined(separator: "、")
+                        + "。缺失不等于正常。")
+                        .font(.footnote).foregroundStyle(HealthTheme.muted)
+                }
+                ShareLink(item: summary.shareText(
+                    sourceNote: "本机 Apple 健康（睡眠、步数、静息心率、HRV SDNN）与本机把脉档案，统计至本次读取时刻")) {
+                    Label(shareTitle, systemImage: "square.and.arrow.up")
+                }
+                .accessibilityIdentifier(shareIdentifier)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - Build 78 报告深化
+
+    private var monthlyComparisons: [ReportDeepening.TrendComparison] {
+        ReportDeepening.monthlyComparisons(monthlyTrendInputs, now: Date())
+    }
+
+    /// 睡眠优先用 186 天月历窗（覆盖 60 天对比），趋势优先用自有长窗，
+    /// 未加载到时退回共用 trends，口径仍由 Core 按完整日切窗。
+    private var monthlyTrendInputs: WeeklyHealthSummary.Inputs {
+        let sleepDays = health.sleepCalendarHistory.isEmpty
+            ? health.sleepHistory : health.sleepCalendarHistory
+        func points(_ id: String) -> [WeeklyHealthSummary.DayValue] {
+            (monthlyTrends[id] ?? health.trends[id] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) }
+        }
+        return .init(
+            sleepHours: sleepDays
+                .filter { $0.hasRecord && !$0.isAnomalous }
+                .map { .init(date: $0.date, value: Double($0.asleepMinutes) / 60) },
+            steps: points("stepCount"),
+            restingHeartRate: points("restingHeartRate"),
+            hrvSDNN: points("hrv"),
+            pulseSessions: pulseSessions)
+    }
+
+    // MARK: - Build 84 报告二期
+
+    private var quarterlyComparisons: [ReportDeepeningPhase2.QuarterlyComparison] {
+        ReportDeepeningPhase2.quarterlyComparisons(monthlyTrendInputs, now: Date())
+    }
+
+    private var annualReview: ReportDeepeningPhase2.AnnualReview {
+        ReportDeepeningPhase2.annualReview(monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 89 报告三期
+
+    private var archiveChecklist: ReportDeepeningPhase3.ArchiveChecklist {
+        ReportDeepeningPhase3.monthlyArchiveChecklist(monthlyTrendInputs, now: Date())
+    }
+
+    private var exportHistoryRecords: [ReportDeepeningPhase3.ExportRecord] {
+        ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON)
+    }
+
+    private var exportHistory: ReportDeepeningPhase3.ExportHistory {
+        ReportDeepeningPhase3.exportHistory(exportHistoryRecords, now: Date())
+    }
+
+    // MARK: - Build 94 报告四期
+
+    private var yearlyArchive: ReportDeepeningPhase4.YearlyArchiveChecklist {
+        ReportDeepeningPhase4.yearlyArchiveChecklist(monthlyTrendInputs, now: Date())
+    }
+
+    private var exportCompleteness: ReportDeepeningPhase4.ExportCompletenessTrend {
+        ReportDeepeningPhase4.exportCompletenessTrend(
+            monthlyTrendInputs, exportRecords: exportHistoryRecords, now: Date())
+    }
+
+    // MARK: - Build 99 报告五期
+
+    private var completenessSeasonal: ReportDeepeningPhase5.CompletenessSeasonalTrend {
+        ReportDeepeningPhase5.completenessSeasonalTrend(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveAge: ReportDeepeningPhase5.ArchiveAgeDistribution {
+        ReportDeepeningPhase5.archiveAgeDistribution(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 104 报告六期
+
+    private var completenessAge: ReportDeepeningPhase6.CompletenessAgeDistribution {
+        ReportDeepeningPhase6.completenessAgeDistribution(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveSeasonal: ReportDeepeningPhase6.ArchiveSeasonalTrend {
+        ReportDeepeningPhase6.archiveSeasonalTrend(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 109 报告七期
+
+    private var completenessWeekly: ReportDeepeningPhase7.CompletenessWeeklyCalendar {
+        ReportDeepeningPhase7.completenessWeeklyCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveWeekly: ReportDeepeningPhase7.ArchiveWeeklyCalendar {
+        ReportDeepeningPhase7.archiveWeeklyCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+
+    // MARK: - Build 114 报告八期
+
+    private var completenessMonthly: ReportDeepeningPhase8.CompletenessMonthlyCalendar {
+        ReportDeepeningPhase8.completenessMonthlyCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveMonthly: ReportDeepeningPhase8.ArchiveMonthlyCalendar {
+        ReportDeepeningPhase8.archiveMonthlyCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 119 报告九期
+
+    private var completenessQuarterly: ReportDeepeningPhase9.CompletenessQuarterlyCalendar {
+        ReportDeepeningPhase9.completenessQuarterlyCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveQuarterly: ReportDeepeningPhase9.ArchiveQuarterlyCalendar {
+        ReportDeepeningPhase9.archiveQuarterlyCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 124 报告十期
+
+    private var completenessAnnual: ReportDeepeningPhase10.CompletenessAnnualCalendar {
+        ReportDeepeningPhase10.completenessAnnualCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveAnnual: ReportDeepeningPhase10.ArchiveAnnualCalendar {
+        ReportDeepeningPhase10.archiveAnnualCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var periodLabel: String {
+        switch period {
+        case .day: return "今日"
+        case .week: return "近 7 天"
+        case .month: return "近 30 天"
+        default: return "时段报告"
+        }
+    }
+
+    private var completenessItems: [ReportDeepening.CompletenessItem] {
+        let report = (periodReport?.period == period) ? periodReport : nil
+        let withData = report?.rows.filter {
+            $0.result != "暂无可读取记录" && $0.result != "读取失败"
+        }.count ?? 0
+        let comparisons = monthlyComparisons
+        let monthStart = Calendar.current.date(
+            byAdding: .day, value: -30, to: Date()) ?? Date()
+        return ReportDeepening.completeness(.init(
+            periodReady: report != nil,
+            periodRowsTotal: report?.rows.count ?? 0,
+            periodRowsWithData: withData,
+            weeklyMissing: weeklySummary.missingItems,
+            monthlyMissing: monthlySummary.missingItems,
+            trendSufficient: comparisons.filter(\.sufficient).count,
+            trendTotal: comparisons.count,
+            snapshotWithData: health.readings.count,
+            snapshotTotal: HealthCatalog.all.count,
+            failedMetricCount: health.failedMetricIDs.count,
+            insightCount: health.insights.count,
+            pulseSessions30: pulseSessions.filter { $0.date > monthStart }.count))
+    }
+
+    private var preExportCheck: ReportDeepening.PreExportCheck {
+        ReportDeepening.preExportCheck(.init(
+            periodReady: periodReport != nil,
+            periodMatchesSelection: periodReport?.period == period,
+            failedMetricCount: health.failedMetricIDs.count,
+            missingItemCount: Set(weeklySummary.missingItems
+                + monthlySummary.missingItems).count,
+            lastRefreshedAt: health.lastRefreshedAt,
+            now: Date()))
+    }
+
+    private func loadMonthlyTrendData() async {
+        guard !ProcessInfo.processInfo.arguments
+            .contains("-resetOnboardingForScreenshots") else { return }
+        await health.loadSleepCalendarHistory()
+        var loaded: [String: [TrendPoint]] = [:]
+        var failed = false
+        for id in ["stepCount", "restingHeartRate", "hrv"] {
+            guard let metric = HealthCatalog.byID[id] else { continue }
+            do {
+                loaded[id] = try await HealthKitRepository().trend(metric, days: 731)
+            } catch {
+                failed = true
+            }
+        }
+        if !loaded.isEmpty { monthlyTrends = loaded }
+        monthlyTrendFailed = failed
+    }
+
+    private var weeklySummary: WeeklyHealthSummary.Result { summary(periodDays: 7) }
+    private var monthlySummary: WeeklyHealthSummary.Result { summary(periodDays: 30) }
+
+    /// 周报/月报同一生成器、同一数据来源，仅窗口不同。
+    private func summary(periodDays: Int) -> WeeklyHealthSummary.Result {
+        WeeklyHealthSummary.generate(.init(
+            sleepHours: health.sleepHistory
+                .filter { $0.hasRecord && !$0.isAnomalous }
+                .map { .init(date: $0.date, value: Double($0.asleepMinutes) / 60) },
+            steps: (health.trends["stepCount"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            restingHeartRate: (health.trends["restingHeartRate"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            hrvSDNN: (health.trends["hrv"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            pulseSessions: pulseSessions), now: Date(), periodDays: periodDays)
+    }
+
+    private func loadPulseSessions() {
+        do {
+            let entries = try PulseLocalArchive.load().entries
+            let grouped = Dictionary(grouping: entries) {
+                Calendar.current.startOfDay(for: $0.optical.end)
+            }
+            pulseSessions = grouped.values.compactMap { dayEntries in
+                guard let entry = dayEntries.max(by: { $0.optical.end < $1.optical.end })
+                else { return nil }
+                let primary = PulseConstitutionTendency.evaluate(.init(
+                    rate: entry.optical.rate,
+                    intervalCV: entry.optical.coefficientOfVariation))?.primary.name
+                return WeeklyHealthSummary.PulseSession(
+                    date: entry.optical.end, primary: primary)
+            }.sorted { $0.date < $1.date }
+        } catch {
+            pulseSessions = []
         }
     }
 }

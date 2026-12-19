@@ -13,18 +13,319 @@ struct ECGCenterView: View {
             } else if health.ecgReadFailed {
                 EmptyHealthState(title: "心电记录读取失败", detail: "请解锁 iPhone 后下拉刷新。")
             } else if health.ecgs.isEmpty {
-                EmptyHealthState(title: "暂无可读取的 ECG", detail: "最近 90 天内未读取到记录。可在 Apple 健康中检查记录和共享权限。")
+                EmptyHealthState(title: "最近 90 天没有心电记录", detail: "可能是这段时间没用手表测心电图，或记录还没同步、没授权读取。没有记录不代表心脏正常，只是没数据。")
             } else {
-                let counts = Dictionary(grouping: health.ecgs, by: \.classification).mapValues(\.count)
+                let stats = ECGHistoryStatistics.summarize(records: health.ecgs)
                 Section {
-                    ForEach(counts.keys.sorted(), id: \.self) { label in
-                        LabeledContent(label, value: "\(counts[label, default: 0]) 条")
+                    Text(stats.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if let latest = stats.latest {
+                        LabeledContent("最近一次", value: ChineseDateTime.full(latest.recordedAt))
+                        if let age = stats.latestAgeText {
+                            LabeledContent("距今", value: age)
+                        }
+                        if let interval = stats.latestIntervalText {
+                            LabeledContent("与上一次", value: interval)
+                        } else {
+                            LabeledContent("与上一次", value: "只有这一条，无从比较")
+                        }
                     }
                 } header: {
-                    Text("Apple 系统分类 · 共 \(health.ecgs.count) 条")
-                } footer: {
-                    Text("统计最近 90 个本地自然日内可读取的记录。每次心电图测量计一条。")
+                    Text("最近 90 天概览")
                 }
+                Section {
+                    ForEach(stats.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("Apple 系统分类 · 共 \(stats.totalCount) 条")
+                } footer: {
+                    Text("统计最近 90 个本地自然日内可读取的记录，每次测量计一条，占比为该分类条数除以总条数。分类是苹果系统对单次测量的标注，这里只计数，不作诊断。")
+                }
+                Section {
+                    let change = ECGClassificationChange.compare(records: health.ecgs)
+                    Text(change.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(change.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("分类构成变化 · 近 30 天对照前 30 天")
+                } footer: {
+                    Text("只比苹果系统分类的条数与占比增减，不解释分类含义；条数少时占比波动大。")
+                }
+                .accessibilityIdentifier("ecg-classification-change")
+                Section {
+                    Text(ECGMeasurementCadence.summarize(records: health.ecgs).lineText)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Text(ECGHeartRateHistory.summarize(records: health.ecgs).lineText)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                } header: {
+                    Text("测量节奏与心电心率 · 近 90 天")
+                } footer: {
+                    Text("节奏只描述测量行为；心率是每次测量当下的平均，不代表全天水平，也不作诊断。")
+                }
+                .accessibilityIdentifier("ecg-cadence-history")
+                Section {
+                    let weekly = ECGWeeklyCalendar.summarize(records: health.ecgs)
+                    Text(weekly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekly.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(week.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量节奏周历 · 最近 8 周")
+                } footer: {
+                    Text("按自然周数条数；本周还没过完，单独标「本周至今」，不与整周比多少。没测的周只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-weekly-calendar")
+                Section {
+                    let monthly = ECGMonthlyComparison.compare(records: health.ecgs)
+                    Text(monthly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(monthly.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("分类构成月对比 · 本月至今对照上月")
+                } footer: {
+                    Text("本月还没过完，条数不能直接比多少；只比苹果系统分类的占比构成，不解释分类含义、不作诊断。")
+                }
+                .accessibilityIdentifier("ecg-monthly-comparison")
+                Section {
+                    let distribution = ECGHeartRateDistribution.summarize(records: health.ecgs)
+                    Text(distribution.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(distribution.bands) { band in
+                        LabeledContent("\(band.label) 次/分", value: band.lineText)
+                            .foregroundStyle(band.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("心电心率分布 · 近 90 天")
+                } footer: {
+                    Text("每次测量当下平均心率的落带计数，带宽只是计数刻度，不代表正常或异常区间；只数分布，不判断快慢好坏、不作诊断。")
+                }
+                .accessibilityIdentifier("ecg-hr-distribution")
+                Section {
+                    let regularity = ECGIntervalRegularity.summarize(records: health.ecgs)
+                    Text(regularity.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(regularity.buckets) { bucket in
+                        LabeledContent(bucket.label, value: bucket.lineText)
+                            .foregroundStyle(bucket.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量间隔规律 · 近 90 天")
+                } footer: {
+                    Text("相邻两次测量的间隔按整天归档（1–3 天指满 1 天、不足 4 天，余类推）。间隔只描述测量节奏，不评价该不该测；有不适请及时就医，不要等测量节奏。")
+                }
+                .accessibilityIdentifier("ecg-interval-regularity")
+                Section {
+                    let seasonal = ECGClassificationSeasonalTrend.summarize(records: health.ecgs)
+                    Text(seasonal.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(seasonal.seasons.reversed()) { season in
+                        Text(season.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(season.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类季节趋势 · 最近五季")
+                } footer: {
+                    Text("按自然季数苹果系统分类的条数与占比构成，只计数、不解释分类含义、不作诊断。本页只读近 90 天记录，更早的季节可能只有部分记录，「没有记录」不等于当时没测，更不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-seasonal")
+                Section {
+                    let timeOfDay = ECGMeasurementTimeOfDay.summarize(records: health.ecgs)
+                    Text(timeOfDay.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(timeOfDay.periods) { period in
+                        LabeledContent(period.label, value: period.lineText)
+                            .foregroundStyle(period.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量时段规律 · 近 90 天")
+                } footer: {
+                    Text("凌晨 0–6 时、上午 6–12 时、下午 12–18 时、晚上 18–24 时。时段只描述测量习惯，不评价该不该测；有不适请及时就医，不要等时段。")
+                }
+                .accessibilityIdentifier("ecg-time-of-day")
+                Section {
+                    let weekly = ECGMeasurementWeeklyCalendar.summarize(records: health.ecgs)
+                    Text(weekly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekly.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(week.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量周历 · 8 个完整周与本周至今")
+                } footer: {
+                    Text("按自然周数条数、有测天数与工作日/周末分布；本周还没过完，单独标「本周至今」，不与整周比。没测的周只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-weekly-calendar")
+                Section {
+                    let age = ECGClassificationAgeDistribution.summarize(records: health.ecgs)
+                    Text(age.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(age.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("分类年龄分布 · 近 90 天")
+                } footer: {
+                    Text("每个苹果系统分类最近一条距今多久、记录按年龄如何分布，只计数、不解释分类含义、不作诊断。年龄只说明记录新不新，某类久没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-age-distribution")
+                Section {
+                    let weekly = ECGClassificationWeeklyCalendar.summarize(records: health.ecgs)
+                    Text(weekly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekly.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(week.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类周历 · 8 个完整周与本周至今")
+                } footer: {
+                    Text("按自然周数苹果系统分类的构成：条数、出现几类、最多的一类占多少，只计数、不解释分类含义、不作诊断。本周还没过完，单独标「本周至今」，不与整周比；某类一周没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-weekly-calendar")
+                Section {
+                    let age = ECGMeasurementAgeDistribution.summarize(records: health.ecgs)
+                    Text(age.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(age.buckets) { bucket in
+                        LabeledContent(bucket.label, value: bucket.lineText)
+                            .foregroundStyle(bucket.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量年龄分布 · 近 90 天")
+                } footer: {
+                    Text("全部记录按距今多久分档，只说明记录新不新，不代表身体好坏。本页只读近 90 天，90 天及以上档通常只有临界的少数记录；没有记录不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-age-distribution")
+                Section {
+                    let ageWeekly = ECGClassificationAgeWeeklyCalendar.summarize(records: health.ecgs)
+                    Text(ageWeekly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(ageWeekly.rows) { row in
+                        LabeledContent(row.classification, value: row.lineText)
+                    }
+                } header: {
+                    Text("分类年龄周历 · 近 90 天")
+                } footer: {
+                    Text("每个苹果系统分类最近一条落在第几周，只计数、不解释分类含义、不作诊断。某类久没出现不代表心脏正常，也不代表它不会再出现。")
+                }
+                .accessibilityIdentifier("ecg-classification-age-weekly-calendar")
+                Section {
+                    let split = ECGMeasurementWeeklySplit.summarize(records: health.ecgs)
+                    Text(split.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(split.weeks.reversed()) { week in
+                        Text(week.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(week.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量周历拆分 · 工作日与周末")
+                } footer: {
+                    Text("逐周拆工作日与周末的条数和有测天数，只描述测量习惯，不证明工作或休息是原因。本周还没过完，单独标「本周至今」，不与整周比；没测的周只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-weekly-split")
+                Section {
+                    let monthly = ECGClassificationMonthlyCalendar.summarize(records: health.ecgs)
+                    Text(monthly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(monthly.months.reversed()) { month in
+                        Text(month.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(month.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类月历 · 前两个完整月与本月至今")
+                } footer: {
+                    Text("逐月数苹果系统分类的构成：条数、出现几类、最多的一类占多少，只计数、不解释分类含义、不作诊断。本页只读近 90 天，最早那个完整月的月初几天可能不在数据里；本月还没过完，不与整月比，某类某月没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-monthly-calendar")
+                Section {
+                    let monthly = ECGMeasurementMonthlyCalendar.summarize(records: health.ecgs)
+                    Text(monthly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(monthly.months.reversed()) { month in
+                        Text(month.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(month.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量月历 · 前两个完整月与本月至今")
+                } footer: {
+                    Text("逐月条数、有测天数与工作日/周末、上下半月拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，最早那个完整月的月初几天可能不在数据里；本月还没过完，不与整月比，没测的月只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-monthly-calendar")
+                Section {
+                    let quarterly = ECGClassificationQuarterlyCalendar.summarize(records: health.ecgs)
+                    Text(quarterly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(quarterly.quarters.reversed()) { quarter in
+                        Text(quarter.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(quarter.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类季度 · 上一完整季度与本季至今")
+                } footer: {
+                    Text("逐季数苹果系统分类的构成：条数、出现几类、最多的一类占多少与季内三月条数，只计数、不解释分类含义、不作诊断。本页只读近 90 天，上一完整季度只有季末一小段可能在数据里、条数会被明显低估，两季不比多少；本季还没过完，不与整季比，某类一季没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-quarterly-calendar")
+                Section {
+                    let quarterly = ECGMeasurementQuarterlyCalendar.summarize(records: health.ecgs)
+                    Text(quarterly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(quarterly.quarters.reversed()) { quarter in
+                        Text(quarter.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(quarter.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量季度 · 上一完整季度与本季至今")
+                } footer: {
+                    Text("逐季条数、有测天数与工作日/周末、季内三月拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，上一完整季度只有季末一小段可能在数据里、条数会被明显低估，两季不比多少；本季还没过完，不与整季比，没测的季只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-quarterly-calendar")
+                Section {
+                    let annual = ECGClassificationAnnualCalendar.summarize(records: health.ecgs)
+                    Text(annual.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(annual.years.reversed()) { year in
+                        Text(year.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(year.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类年度 · 上一年与本年至今")
+                } footer: {
+                    Text("逐年数苹果系统分类的构成：条数、出现几类、最多的一类占多少与年内四季条数，只计数、不解释分类含义、不作诊断。本页只读近 90 天，上一年基本落在读取窗外、条数会被明显低估甚至为零，两年不比多少；本年还没过完，不与整年比，某类一年没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-annual-calendar")
+                Section {
+                    let annual = ECGMeasurementAnnualCalendar.summarize(records: health.ecgs)
+                    Text(annual.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(annual.years.reversed()) { year in
+                        Text(year.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(year.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量年度 · 上一年与本年至今")
+                } footer: {
+                    Text("逐年条数、有测天数与工作日/周末、年内四季拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，上一年基本落在读取窗外、条数会被明显低估甚至为零，两年不比多少；本年还没过完，不与整年比，没测的年只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-annual-calendar")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {

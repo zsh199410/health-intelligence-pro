@@ -7,9 +7,165 @@ struct RecordsView: View {
     @State private var showingMeasurement = false
     @State private var showingJournal = false
     @State private var searchText = ""
+    @State private var freshnessFilter: RecordFreshness?
+    @State private var journalCategory: JournalEntry.Category?
+
+    private func freshness(of metric: HealthMetric) -> RecordFreshness {
+        RecordFreshness.classify(recordedAt: health.readings[metric.id]?.recordedAt, now: Date())
+    }
 
     private func visibleMetrics(in group: MetricGroup) -> [HealthMetric] {
-        HealthCatalog.all.filter { $0.group == group && (searchText.isEmpty || $0.name.localizedCaseInsensitiveContains(searchText) || $0.id.localizedCaseInsensitiveContains(searchText)) }
+        HealthCatalog.all.filter {
+            $0.group == group
+                && RecordSearch.metricMatches(query: searchText, id: $0.id, name: $0.name,
+                                              unitText: $0.unitText, groupName: group.rawValue)
+                && (freshnessFilter == nil || freshness(of: $0) == freshnessFilter)
+        }
+    }
+
+    private var visibleJournal: [JournalEntry] {
+        journal.entries.filter {
+            (journalCategory == nil || $0.category == journalCategory)
+                && RecordSearch.journalMatches(query: searchText, title: $0.title,
+                                               detail: $0.detail, categoryName: $0.category.rawValue)
+        }
+    }
+
+    private var monthStats: RecordsDeepening.MonthStats {
+        RecordsDeepening.monthStats(entries: journal.entries, now: Date())
+    }
+
+    private var tagTrends: [RecordsDeepening.TagTrend] {
+        RecordsDeepening.tagTrends(entries: journal.entries, now: Date())
+    }
+
+    private var completeness: RecordsDeepening.Completeness {
+        RecordsDeepening.completeness(
+            metricRecordedAts: HealthCatalog.all.map { health.readings[$0.id]?.recordedAt },
+            entries: journal.entries, now: Date())
+    }
+
+    private var symptomCalendar: RecordsDeepeningPhase2.SymptomMonthCalendar {
+        RecordsDeepeningPhase2.symptomMonthCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var journalStreak: RecordsDeepeningPhase2.JournalStreak {
+        RecordsDeepeningPhase2.journalStreak(entries: journal.entries, now: Date())
+    }
+
+    private var medicationPattern: RecordsDeepeningPhase3.MedicationPattern {
+        RecordsDeepeningPhase3.medicationPattern(entries: journal.entries, now: Date())
+    }
+
+    private var noteLengthTrend: RecordsDeepeningPhase3.NoteLengthTrend {
+        RecordsDeepeningPhase3.noteLengthTrend(entries: journal.entries, now: Date())
+    }
+
+    private var symptomTimePattern: RecordsDeepeningPhase4.SymptomTimePattern {
+        RecordsDeepeningPhase4.symptomTimePattern(entries: journal.entries, now: Date())
+    }
+
+    private var journalLengthCalendar: RecordsDeepeningPhase4.JournalLengthCalendar {
+        RecordsDeepeningPhase4.journalLengthCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var medicationSeasonalTrend: RecordsDeepeningPhase5.MedicationSeasonalTrend {
+        RecordsDeepeningPhase5.medicationSeasonalTrend(entries: journal.entries, now: Date())
+    }
+
+    private var tagAgeDistribution: RecordsDeepeningPhase5.TagAgeDistribution {
+        RecordsDeepeningPhase5.tagAgeDistribution(entries: journal.entries, now: Date())
+    }
+
+    private var symptomSeasonalTrend: RecordsDeepeningPhase6.SymptomSeasonalTrend {
+        RecordsDeepeningPhase6.symptomSeasonalTrend(entries: journal.entries, now: Date())
+    }
+
+    private var journalAgeDistribution: RecordsDeepeningPhase6.JournalAgeDistribution {
+        RecordsDeepeningPhase6.journalAgeDistribution(entries: journal.entries, now: Date())
+    }
+
+    private var symptomWeeklyCalendar: RecordsDeepeningPhase7.WeeklyCalendar {
+        RecordsDeepeningPhase7.symptomWeeklyCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var journalWeeklyCalendar: RecordsDeepeningPhase7.WeeklyCalendar {
+        RecordsDeepeningPhase7.journalWeeklyCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var symptomMonthlyCalendar: RecordsDeepeningPhase8.MonthlyCalendar {
+        RecordsDeepeningPhase8.symptomMonthlyCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var journalMonthlyCalendar: RecordsDeepeningPhase8.MonthlyCalendar {
+        RecordsDeepeningPhase8.journalMonthlyCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var symptomQuarterlyCalendar: RecordsDeepeningPhase9.QuarterlyCalendar {
+        RecordsDeepeningPhase9.symptomQuarterlyCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var journalQuarterlyCalendar: RecordsDeepeningPhase9.QuarterlyCalendar {
+        RecordsDeepeningPhase9.journalQuarterlyCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var symptomAnnualCalendar: RecordsDeepeningPhase10.AnnualCalendar {
+        RecordsDeepeningPhase10.symptomAnnualCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var journalAnnualCalendar: RecordsDeepeningPhase10.AnnualCalendar {
+        RecordsDeepeningPhase10.journalAnnualCalendar(entries: journal.entries, now: Date())
+    }
+
+    private var isFiltering: Bool {
+        !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
+    }
+
+    /// One semantic hue per metric group, matching the page accents.
+    private func groupTint(_ group: MetricGroup) -> Color {
+        switch group {
+        case .heart: return HealthTheme.heart
+        case .breathing: return HealthTheme.sleep
+        case .body: return HealthTheme.teal
+        case .mobility: return HealthTheme.amber
+        case .environment: return HealthTheme.sky
+        }
+    }
+
+    /// 症状频次月历网格：周一为第一列，格内为日期与当天症状条数；
+    /// 未来日期只占位。颜色深浅只表示条数多少，不表示严重程度。
+    private var symptomCalendarGrid: some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+        return VStack(spacing: 4) {
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { weekday in
+                    Text(weekday).font(.caption2).foregroundStyle(HealthTheme.muted)
+                }
+            }
+            LazyVGrid(columns: columns, spacing: 4) {
+                ForEach(0..<symptomCalendar.leadingBlankCount, id: \.self) { _ in
+                    Color.clear.frame(height: 34)
+                }
+                ForEach(symptomCalendar.days, id: \.day) { day in
+                    VStack(spacing: 1) {
+                        Text("\(day.day)")
+                            .font(.caption)
+                            .foregroundStyle(day.isFuture ? HealthTheme.muted : .primary)
+                        Text(day.count > 0 ? "\(day.count) 条" : " ")
+                            .font(.caption2)
+                            .foregroundStyle(HealthTheme.heart)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(HealthTheme.heart.opacity(
+                                day.count == 0 ? 0.04
+                                    : min(0.12 + Double(day.count) * 0.12, 0.6)))
+                    )
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     var body: some View {
@@ -30,6 +186,237 @@ struct RecordsView: View {
                         Label("健康趋势卡片", systemImage: "chart.xyaxis.line")
                     }
                 }
+                Section("筛选") {
+                    Picker("记录新鲜度", selection: $freshnessFilter) {
+                        Text("全部指标").tag(RecordFreshness?.none)
+                        ForEach(RecordFreshness.allCases, id: \.self) { value in
+                            Text(value.rawValue).tag(RecordFreshness?.some(value))
+                        }
+                    }
+                    .accessibilityIdentifier("records-freshness-filter")
+                    Picker("日志类别", selection: $journalCategory) {
+                        Text("全部日志").tag(JournalEntry.Category?.none)
+                        ForEach(JournalEntry.Category.allCases, id: \.self) { value in
+                            Text(value.rawValue).tag(JournalEntry.Category?.some(value))
+                        }
+                    }
+                    .accessibilityIdentifier("records-journal-filter")
+                    if isFiltering {
+                        Text("筛选结果：指标 \(MetricGroup.allCases.reduce(0) { $0 + visibleMetrics(in: $1).count }) 项 · 日志 \(visibleJournal.count) 条。暂无或陈旧不等于正常。")
+                            .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        Button("清除筛选") {
+                            searchText = ""; freshnessFilter = nil; journalCategory = nil
+                        }
+                    }
+                }
+                Section("记录深化") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(monthStats.detailLine)
+                        Text(monthStats.categoryCounts
+                            .map { "\($0.category.rawValue) \($0.count) 条" }
+                            .joined(separator: " · "))
+                            .foregroundStyle(HealthTheme.muted)
+                        if tagTrends.isEmpty {
+                            Text("还没有标签：在日志标题或详情里写 #头痛、#睡眠 这样的标签，这里会统计近 30 天趋势。")
+                                .foregroundStyle(HealthTheme.muted)
+                        } else {
+                            ForEach(tagTrends, id: \.tag) { trend in
+                                Text(trend.detailLine)
+                            }
+                        }
+                        Text(completeness.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening")
+                }
+                Section("记录二期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状频次月历").font(.headline)
+                        Text(symptomCalendar.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        symptomCalendarGrid
+                        Text(journalStreak.detailLine)
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase2")
+                }
+                Section("记录三期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("用药记录规律").font(.headline)
+                        Text(medicationPattern.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        Text("笔记字数趋势").font(.headline)
+                        Text(noteLengthTrend.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(noteLengthTrend.completeWeeks.reversed(), id: \.weekStart) { week in
+                            Text(week.noteCount > 0
+                                 ? "\(week.weekStart.formatted(date: .abbreviated, time: .omitted)) 那周：\(week.noteCount) 条，共 \(week.totalCharacters) 字"
+                                 : "\(week.weekStart.formatted(date: .abbreviated, time: .omitted)) 那周：没有笔记")
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase3")
+                }
+                Section("记录四期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状时段规律").font(.headline)
+                        Text(symptomTimePattern.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        Text("日志字数周历").font(.headline)
+                        Text(journalLengthCalendar.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalLengthCalendar.completeWeeks.reversed(), id: \.weekStart) { week in
+                            Text(week.entryCount > 0
+                                 ? "\(week.weekStart.formatted(date: .abbreviated, time: .omitted)) 那周：\(week.entryCount) 条、\(week.recordedDays) 天，共 \(week.totalCharacters) 字"
+                                 : "\(week.weekStart.formatted(date: .abbreviated, time: .omitted)) 那周：没有日志")
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase4")
+                }
+                Section("记录五期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("用药季节趋势").font(.headline)
+                        Text(medicationSeasonalTrend.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(medicationSeasonalTrend.seasons.reversed(), id: \.label) { season in
+                            Text(season.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("标签年龄分布").font(.headline)
+                        Text(tagAgeDistribution.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(Array(tagAgeDistribution.rows.prefix(8)), id: \.tag) { row in
+                            Text(row.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase5")
+                }
+                Section("记录六期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状季节趋势").font(.headline)
+                        Text(symptomSeasonalTrend.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomSeasonalTrend.seasons.reversed(), id: \.label) { season in
+                            Text(season.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志年龄分布").font(.headline)
+                        Text(journalAgeDistribution.detailLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalAgeDistribution.buckets, id: \.label) { bucket in
+                            Text(bucket.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase6")
+                }
+                Section("记录七期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状周历").font(.headline)
+                        Text(symptomWeeklyCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomWeeklyCalendar.weeks.reversed(), id: \.weekStart) { week in
+                            Text(week.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志周历").font(.headline)
+                        Text(journalWeeklyCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalWeeklyCalendar.weeks.reversed(), id: \.weekStart) { week in
+                            Text(week.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase7")
+                }
+                Section("记录八期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状月历").font(.headline)
+                        Text(symptomMonthlyCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomMonthlyCalendar.months.reversed(), id: \.monthStart) { month in
+                            Text(month.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志月历").font(.headline)
+                        Text(journalMonthlyCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalMonthlyCalendar.months.reversed(), id: \.monthStart) { month in
+                            Text(month.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase8")
+                }
+                Section("记录九期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状季度").font(.headline)
+                        Text(symptomQuarterlyCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomQuarterlyCalendar.quarters.reversed(), id: \.quarterStart) { quarter in
+                            Text(quarter.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志季度").font(.headline)
+                        Text(journalQuarterlyCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalQuarterlyCalendar.quarters.reversed(), id: \.quarterStart) { quarter in
+                            Text(quarter.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase9")
+                }
+                Section("记录十期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状年度").font(.headline)
+                        Text(symptomAnnualCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomAnnualCalendar.years.reversed(), id: \.yearStart) { year in
+                            Text(year.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志年度").font(.headline)
+                        Text(journalAnnualCalendar.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalAnnualCalendar.years.reversed(), id: \.yearStart) { year in
+                            Text(year.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase10")
+                }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
                     Section(group.rawValue) {
@@ -38,27 +425,45 @@ struct RecordsView: View {
                                 HStack {
                                     Image(systemName: metric.symbol)
                                         .frame(width: 24)
-                                        .foregroundStyle(HealthTheme.jade)
+                                        .foregroundStyle(groupTint(group))
+                                        .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(metric.name)
-                                        Text(health.readings[metric.id]?.recordedAt.formatted(date: .abbreviated, time: .omitted)
-                                             ?? "暂无可读取记录")
+                                        Text(health.readings[metric.id].map {
+                                                $0.recordedAt.formatted(date: .abbreviated, time: .omitted)
+                                                    + (freshness(of: metric) == .stale ? " · 超过 7 天未更新" : "")
+                                             } ?? "暂无可读取记录")
                                             .font(.caption).foregroundStyle(HealthTheme.muted)
                                     }
                                     Spacer()
                                     Text(health.readings[metric.id].map { "\(metric.display($0.value)) \(metric.unitText)" } ?? "—")
                                         .font(.subheadline.monospacedDigit())
                                 }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(health.readings[metric.id].map { "\(metric.name)，\(metric.display($0.value)) \(metric.unitText)" } ?? "\(metric.name)，暂无可读取记录")
                             }
                         }
                     }
                     }
                 }
+                if isFiltering && MetricGroup.allCases.allSatisfy({ visibleMetrics(in: $0).isEmpty }) {
+                    Section {
+                        HealthEmptyStateView(systemImage: "magnifyingglass",
+                            title: searchText.isEmpty ? "当前筛选下没有指标" : "没有找到「\(searchText)」",
+                            message: "换个关键词或清除筛选试试，例如心率、HRV、血氧饱和度；没有记录不等于测量正常。")
+                    }
+                }
                 Section("个人健康日志") {
                     if journal.entries.isEmpty {
-                        Text("暂无笔记").foregroundStyle(HealthTheme.muted)
+                        HealthEmptyStateView(systemImage: "square.and.pencil",
+                            title: "暂无笔记",
+                            message: "点上方「添加症状、用药或健康笔记」记第一条。")
+                    } else if visibleJournal.isEmpty {
+                        HealthEmptyStateView(systemImage: "magnifyingglass",
+                            title: "当前筛选下没有日志",
+                            message: "换个关键词或清除筛选；日志本身没有被删除。")
                     }
-                    ForEach(journal.entries) { entry in
+                    ForEach(visibleJournal) { entry in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack { Text(entry.category.rawValue).font(.caption).foregroundStyle(HealthTheme.muted)
                                 Spacer()
@@ -67,13 +472,17 @@ struct RecordsView: View {
                             Text(entry.title).font(.headline)
                             if !entry.detail.isEmpty { Text(entry.detail).font(.subheadline) }
                         }.padding(.vertical, 4)
-                    }.onDelete(perform: journal.remove)
+                        .swipeActions {
+                            Button("删除", role: .destructive) { journal.remove(id: entry.id) }
+                        }
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
             .background(HealthTheme.canvas.ignoresSafeArea())
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .navigationTitle("健康数据库")
-            .searchable(text: $searchText, prompt: "搜索心率、HRV、血糖等")
+            .searchable(text: $searchText, prompt: "搜索指标或日志，如血氧饱和度、用药")
             .sheet(isPresented: $showingMeasurement) { ManualMeasurementView() }
             .sheet(isPresented: $showingJournal) { JournalEntryView() }
             .alert("本地记录", isPresented: Binding(
@@ -160,7 +569,7 @@ struct JournalEntryView: View {
                 TextField("标题，例如：服药后轻微不适", text: $title)
                 TextField("记录详情", text: $detail, axis: .vertical)
                     .lineLimit(3...8)
-                Text("该笔记只保存在本机应用私有目录中。卸载 App 可能删除数据，请自行导出备份。")
+                Text("该笔记只保存在本机应用私有目录中，并已纳入「身体报告历史 → 本地备份」的导出与恢复。卸载 App 可能删除数据，请先导出备份。")
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             .navigationTitle("新增健康记录")

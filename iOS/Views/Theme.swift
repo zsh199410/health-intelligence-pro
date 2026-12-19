@@ -33,6 +33,22 @@ enum HealthTheme {
 
     /// Sleep stage color, shared with the Watch app through the same token.
     static func stageColor(_ stage: SleepStage) -> Color { color(HealthDesignTokens.stageToken(for: stage)) }
+
+    // MARK: Semantic page accents (one hue per domain, text uses v3*Text)
+    static let heart = coral
+    static let recovery = Color(red: HealthDesignTokens.v3Recovery.base.red, green: HealthDesignTokens.v3Recovery.base.green, blue: HealthDesignTokens.v3Recovery.base.blue)
+    static let stress = Color(red: HealthDesignTokens.v3Stress.base.red, green: HealthDesignTokens.v3Stress.base.green, blue: HealthDesignTokens.v3Stress.base.blue)
+
+    // MARK: Layout tokens (card 20 / margin 20 / 8pt grid)
+    static let cardRadius: CGFloat = 20
+    static let pageMargin: CGFloat = 20
+    /// Extra bottom room so scroll content clears the tab bar.
+    static let tabBarClearance: CGFloat = 28
+
+    // MARK: Motion (ui-motion springs; respect Reduce Motion at call sites)
+    static let softSpring = Animation.spring(response: 0.390, dampingFraction: 0.744)
+    static let settleSpring = Animation.spring(response: 0.375, dampingFraction: 0.657)
+    static let popSpring = Animation.spring(response: 0.276, dampingFraction: 0.351)
 }
 
 struct HealthCard<Content: View>: View {
@@ -41,9 +57,9 @@ struct HealthCard<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(HealthTheme.surface, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(HealthTheme.line.opacity(0.65), lineWidth: 0.7))
+            .padding(20)
+            .background(HealthTheme.surface, in: RoundedRectangle(cornerRadius: HealthTheme.cardRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: HealthTheme.cardRadius, style: .continuous).strokeBorder(HealthTheme.line.opacity(0.65), lineWidth: 0.7))
             .accessibilityElement(children: .contain)
     }
 }
@@ -87,7 +103,7 @@ struct MetricTile: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: metric.symbol)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(tint)
                         .frame(width: 34, height: 34)
                         .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
@@ -102,7 +118,7 @@ struct MetricTile: View {
                     .frame(minHeight: 32, alignment: .top)
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(reading.map { metric.display($0.value) } ?? "—")
-                        .font(.system(size: 29, weight: .bold, design: .rounded))
+                        .font(.system(.title, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.ink)
                         .minimumScaleFactor(0.6).lineLimit(1)
                         .contentTransition(.numericText())
@@ -114,9 +130,9 @@ struct MetricTile: View {
                 // reading is exactly as tall as one with a reading.
                 VStack(alignment: .leading, spacing: 2) {
                     Text(reading.map { ChineseDateTime.full($0.recordedAt) } ?? emptyText)
-                        .font(.caption2).foregroundStyle(HealthTheme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        .font(.caption2).foregroundStyle(HealthTheme.muted).lineLimit(2).minimumScaleFactor(0.8)
                     Text(reading.map { $0.source.isEmpty ? "来源：Apple 健康" : "来源：Apple 健康 · \($0.source)" } ?? "来源 —")
-                        .font(.caption2).foregroundStyle(HealthTheme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        .font(.caption2).foregroundStyle(HealthTheme.muted).lineLimit(2).minimumScaleFactor(0.8)
                 }
             }
         }
@@ -324,9 +340,38 @@ extension HealthTheme {
     static let v3MinTap: CGFloat = 44
 
     // MARK: V3 type (system sizes; Dynamic Type scales them)
-    static let v3TitleFont: Font = .system(size: 28, weight: .bold, design: .rounded)
-    static let v3HeadlineFont: Font = .system(size: 22, weight: .bold, design: .rounded)
-    static let v3SectionFont: Font = .system(size: 18, weight: .semibold, design: .rounded)
-    static let v3BodyFont: Font = .system(size: 16, weight: .regular)
-    static let v3AuxFont: Font = .system(size: 13, weight: .regular)
+    static let v3TitleFont: Font = .system(.title, design: .rounded).weight(.bold)
+    static let v3HeadlineFont: Font = .system(.title2, design: .rounded).weight(.bold)
+    static let v3SectionFont: Font = .system(.headline, design: .rounded).weight(.semibold)
+    static let v3BodyFont: Font = .body
+    static let v3AuxFont: Font = .footnote
+}
+
+
+/// Compact list row shared by Heart / Records / Report pages:
+/// title (+ optional plain-language detail) left, value right-aligned
+/// with tabular digits so numbers line up down the list.
+struct CompactMetricRow: View {
+    let title: String
+    var detail: String? = nil
+    let value: String
+    var tint: Color = HealthTheme.teal
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(HealthTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(value).font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(tint)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+    }
 }

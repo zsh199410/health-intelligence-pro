@@ -87,7 +87,7 @@ public struct ECGSummary: Codable, Identifiable, Sendable {
     }
 }
 
-public struct JournalEntry: Codable, Identifiable, Sendable {
+public struct JournalEntry: Codable, Identifiable, Equatable, Sendable {
     public let id: UUID
     public var timestamp: Date
     public var category: Category

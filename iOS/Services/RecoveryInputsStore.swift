@@ -74,7 +74,7 @@ final class RecoveryInputsStore: ObservableObject {
     @discardableResult
     func setSleepTarget(minutes: Double?) -> Bool {
         if let minutes {
-            guard (240...720).contains(minutes) else { return false }
+            guard SleepTargetPolicy.validated(minutes) != nil else { return false }
             saved.sleepTargetMinutes = minutes
         } else {
             saved.sleepTargetMinutes = nil

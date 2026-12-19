@@ -3,17 +3,38 @@ import HealthCore
 
 struct TodayView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @ScaledMetric(relativeTo: .body) private var habitRingSize = 64.0
+    @ScaledMetric(relativeTo: .body) private var sparklineHeight = 44.0
     @EnvironmentObject private var health: HealthViewModel
     @AppStorage("themePreference") private var themePreference: AppThemePreference = .system
+    // Build 84：与设置页同一组键，习惯环按自定义目标计算。
+    @AppStorage("goalSleepMinutes") private var goalSleepMinutes = CustomGoals.defaultSleepMinutes
+    @AppStorage("goalSteps") private var goalSteps = CustomGoals.defaultSteps
+    @AppStorage("goalActiveEnergyKcal") private var goalActiveEnergyKcal = CustomGoals.defaultActiveEnergyKcal
     @State private var showSettings = false
     /// Set by RootView so the Sleep module card can switch to the Sleep tab.
     var onOpenSleepTab: () -> Void = {}
     @State private var showStressPageForScreenshots = false
     @State private var showEnergyPageForScreenshots = false
     @State private var showTrainingLoadPageForScreenshots = false
+    @State private var pulseSessions: [WeeklyHealthSummary.PulseSession] = []
+    @State private var panoramaRange: BodyPanorama.PanoramaRange = .month
     @State private var trainingLoadPageHookUsed = false
     @State private var energyPageHookUsed = false
     @State private var stressPageHookUsed = false
+    @State private var heroMetric: HeroMetric = .stress
+    @StateObject private var stressLoader = StressDataLoader(repository: HealthKitRepository())
+
+    /// 顶部大指标切换（原创信息层级）：压力为生理信号估算，
+    /// 恢复/准备只给依据明细，不生成综合分。
+    private enum HeroMetric: String, CaseIterable {
+        case stress = "压力估算"
+        case hrv = "HRV"
+        case recovery = "恢复依据"
+        case readiness = "准备参考"
+    }
 
     private let primary = ["restingHeartRate", "hrv", "oxygenSaturation", "respiratoryRate"]
 
@@ -33,13 +54,14 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8; todayPhase9; todayPhase10 }
                     stateContent
                     footer
                 }
-                .padding(.horizontal, HealthTheme.v3Margin)
-                .padding(.bottom, 28)
+                .padding(.horizontal, HealthTheme.pageMargin)
             }
+            .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
+            .scrollBounceBehavior(.basedOnSize)
             .background(HealthTheme.v3Canvas.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -57,6 +79,10 @@ struct TodayView: View {
                     .preferredColorScheme(resolvedColorScheme)
             }
             .refreshable { await health.refresh() }
+            .onChange(of: scenePhase) { _, phase in
+                // F1：跨午夜回前台重读，同日不重复全量查询。
+                if phase == .active { Task { await health.refreshIfDayChanged() } }
+            }
             .navigationDestination(isPresented: $showStressPageForScreenshots) { StressView() }
             .navigationDestination(isPresented: $showEnergyPageForScreenshots) { EnergyView() }
             .navigationDestination(isPresented: $showTrainingLoadPageForScreenshots) { TrainingLoadView() }
@@ -79,6 +105,44 @@ struct TodayView: View {
                 if health.lastRefreshedAt == nil && UserDefaults.standard.bool(forKey: "onboardingComplete") {
                     await health.refresh()
                 }
+                for id in ["restingHeartRate", "hrv", "oxygenSaturation",
+                           "respiratoryRate", "sleepingWristTemperature", "stepCount", "activeEnergy"] {
+                    if let metric = HealthCatalog.byID[id], health.trends[id] == nil {
+                        await health.loadTrend(for: metric, days: 30)
+                    }
+                }
+                // Build 85 全景三期：五类体征扩载供相关性与季节对比；
+                // Build 100 全景六期扩到 400 天供五季完整度/覆盖趋势；
+                // 既有基线/周对比/覆盖均按各自窗口切窗，不受扩载影响。
+                // 主睡眠仍只读近 186 天，更早季节主睡眠可能缺失、
+                // 完整度会被低估，页面脚注已明示。
+                for id in ["restingHeartRate", "hrv", "oxygenSaturation",
+                           "respiratoryRate", "sleepingWristTemperature"] {
+                    if let metric = HealthCatalog.byID[id],
+                       (health.trendWindowDays[id] ?? 0) < 400 {
+                        await health.loadTrend(for: metric, days: 400)
+                    }
+                }
+                // Build 98 今日五期：步数与活动能量扩载供五季
+                // 步数趋势与能量年龄分布（90 天及以上档）；
+                // Build 123 今日十期扩到 800 天以完整覆盖上一
+                // 自然年；既有周对比/达成率/连续记录/周历均按
+                // 各自窗口切窗，不受扩载影响（五/六期窗口外
+                // 计数会随更早记录如实增加）。
+                for id in ["stepCount", "activeEnergy"] {
+                    if let metric = HealthCatalog.byID[id],
+                       (health.trendWindowDays[id] ?? 0) < 800 {
+                        await health.loadTrend(for: metric, days: 800)
+                    }
+                }
+                if health.sleepHistory.count < 186 {
+                    await health.loadSleepHistory(days: 186)
+                }
+                if health.sleepRegularity == nil {
+                    await health.loadSleepRegularity()
+                }
+                loadPulseSessions()
+                await stressLoader.load()
             }
         }
     }
@@ -88,6 +152,8 @@ struct TodayView: View {
             Text("读懂身体的每一天")
                 .font(.largeTitle.bold())
                 .foregroundStyle(HealthTheme.v3Ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             Text(Date.now.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(Locale(identifier: "zh_CN"))))
                 .font(.subheadline)
                 .foregroundStyle(HealthTheme.v3Muted)
@@ -95,34 +161,622 @@ struct TodayView: View {
         .padding(.top, 16)
     }
 
-    private var hero: some View {
-        V3Hero {
-            VStack(alignment: .leading, spacing: 16) {
-                if let sample = latestVital, let metric = HealthCatalog.byID[sample.id] {
-                    Label("最近一次生命体征记录", systemImage: "waveform.path.ecg")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3BrandText)
-                    Text(metric.name).font(.headline)
-                    Text("\(metric.display(sample.value)) \(sample.unit)")
-                        .font(.largeTitle.bold()).monospacedDigit()
-                    Text("\(sample.recordedAt.formatted(sampleDateStyle)) · 来源：Apple 健康 · \(sample.source)")
-                        .font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
-                    let status = freshness(of: sample.recordedAt)
-                    Text(status.0).font(.footnote.weight(.semibold)).foregroundStyle(status.1)
-                } else if let window = health.sleepWindow, health.sleep != nil {
-                    Label("最近一次睡眠", systemImage: "moon.zzz.fill")
-                        .font(.headline).foregroundStyle(HealthTheme.v3SleepText)
-                    Text(sleepDurationText).font(.largeTitle.bold()).monospacedDigit()
-                    Text("\(window.lowerBound.formatted(sampleDateStyle)) 至 \(window.upperBound.formatted(sampleDateStyle))")
-                        .font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
-                } else {
-                    Text("健康记录概览").font(.title2.bold())
-                }
-                Divider()
-                Text("已读取 \(health.readings.count) 项指标 · \(modulesWithData)/5 个模块有记录")
-                    .font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+    private var heroColor: Color {
+        switch heroMetric {
+        case .stress: return HealthTheme.stress
+        case .hrv: return HealthTheme.coral
+        case .recovery: return HealthTheme.recovery
+        case .readiness: return HealthTheme.v3BrandText
         }
+    }
+
+    private var stressEstimate: StressEstimate {
+        StressCalculator.estimate(
+            hours: stressLoader.hourlyInputs(),
+            hrvBaseline: BaselineAnalyzer.summarize(points: health.trends["hrv"] ?? [], now: .now).baseline,
+            restingBaseline: BaselineAnalyzer.summarize(points: health.trends["restingHeartRate"] ?? [], now: .now).baseline,
+            restingHeartRate: health.readings["restingHeartRate"]?.value,
+            restingHeartRateRecordedAt: health.readings["restingHeartRate"]?.recordedAt,
+            now: .now)
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Picker("顶部指标", selection: $heroMetric) {
+                ForEach(HeroMetric.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("today-hero-metric")
+            heroContent
+            sparkline
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(colors: [heroColor.opacity(0.28), heroColor.opacity(0.08)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(heroColor.opacity(0.35), lineWidth: 0.8))
+        .animation(reduceMotion ? nil : HealthTheme.settleSpring, value: heroMetric)
+        .accessibilityIdentifier("today-hero")
+    }
+
+    @ViewBuilder
+    private var heroContent: some View {
+        switch heroMetric {
+        case .stress:
+            let estimate = stressEstimate
+            heroHeadline(value: estimate.level == .insufficient ? "数据不足" : estimate.level.rawValue,
+                         badge: "生理信号估算 · 可信度\(estimate.confidence.rawValue)",
+                         line: estimate.drivers.first ?? "依据 HRV、静息心率与呼吸相对个人基线的偏离；不是压力诊断。")
+            Text("更新于 \((stressLoader.loadedAt ?? health.lastRefreshedAt ?? Date()).formatted(sampleDateStyle)) · 依据 \(estimate.coveredInputs)/\(estimate.totalInputs) 项输入")
+                .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+        case .hrv:
+            if let reading = health.readings["hrv"] {
+                heroHeadline(value: "\(Int(reading.value.rounded())) ms",
+                             badge: "最近一次记录",
+                             line: "\(reading.recordedAt.formatted(sampleDateStyle)) · 来源：Apple 健康 · \(reading.source)")
+            } else {
+                heroHeadline(value: "暂无数据", badge: "HRV", line: "还没有可读取的 HRV 记录，无记录不等于异常。")
+            }
+        case .recovery:
+            heroHeadline(value: sleepDurationText == "—" ? "依据明细" : sleepDurationText,
+                         badge: "不生成恢复分",
+                         line: "看主睡眠、静息心率与 HRV 相对个人基线的位置，明细在下方全景与恢复页。")
+        case .readiness:
+            heroHeadline(value: "参考说法", badge: "不生成准备指数",
+                         line: "结合昨夜睡眠与今日负荷信号安排强度；数据不足时只提示复测与休息。")
+        }
+    }
+
+    private func heroBadge(_ badge: String) -> some View {
+        Text(badge).font(.caption.weight(.semibold))
+            .foregroundStyle(HealthTheme.v3Ink)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(heroColor.opacity(0.22), in: Capsule())
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func heroHeadline(value: String, badge: String, line: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // At accessibility text sizes the badge drops below the value
+            // instead of squeezing the headline into truncation.
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    heroValue(value)
+                    heroBadge(badge)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    heroValue(value)
+                    heroBadge(badge)
+                    Spacer(minLength: 0)
+                }
+            }
+            Text(line).font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func heroValue(_ value: String) -> some View {
+        Text(value).font(.largeTitle.bold()).monospacedDigit()
+            .foregroundStyle(HealthTheme.v3Ink)
+            .lineLimit(2).minimumScaleFactor(0.7)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 今日起伏小图：近 30 天 HRV 趋势折线，无数据明示。
+    @ViewBuilder
+    private var sparkline: some View {
+        let points = (health.trends["hrv"] ?? []).suffix(30)
+        if points.count >= 2 {
+            GeometryReader { geo in
+                let values = points.map(\.value)
+                let lo = values.min() ?? 0
+                let hi = values.max() ?? 1
+                let span = max(hi - lo, 1)
+                let coords = points.enumerated().map { index, point in
+                    CGPoint(x: geo.size.width * CGFloat(index) / CGFloat(max(points.count - 1, 1)),
+                            y: geo.size.height * (1 - CGFloat((point.value - lo) / span)))
+                }
+                ZStack {
+                    Path { path in
+                        guard let first = coords.first, let last = coords.last else { return }
+                        path.move(to: CGPoint(x: first.x, y: geo.size.height))
+                        coords.forEach { path.addLine(to: $0) }
+                        path.addLine(to: CGPoint(x: last.x, y: geo.size.height))
+                        path.closeSubpath()
+                    }
+                    .fill(LinearGradient(colors: [heroColor.opacity(0.22), heroColor.opacity(0.02)],
+                                         startPoint: .top, endPoint: .bottom))
+                    Path { path in
+                        guard let first = coords.first else { return }
+                        path.move(to: first)
+                        coords.dropFirst().forEach { path.addLine(to: $0) }
+                    }
+                    .stroke(heroColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
+            }
+            .frame(height: sparklineHeight)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("近 30 天 HRV 起伏")
+            .accessibilityValue("共 \(points.count) 天记录，最低 \(Int((points.map(\.value).min() ?? 0).rounded())) 毫秒，最高 \(Int((points.map(\.value).max() ?? 0).rounded())) 毫秒")
+            .accessibilityIdentifier("today-hero-sparkline")
+        } else {
+            Text("趋势数据不足，暂无起伏图。").font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+        }
+    }
+
+    /// 习惯圆环：只用已有读数，缺项显示暂无，不补造。
+    private var habitRings: some View {
+        // Four across at normal sizes; two-by-two at accessibility sizes
+        // so ring labels stay readable instead of shrinking to fit.
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12),
+                                 count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 12) {
+            habitRing(title: "睡眠", text: sleepDurationText == "—" ? "暂无" : sleepDurationText,
+                      fraction: todayGoals[0].fraction, detail: todayGoals[0].detailLine,
+                      color: HealthTheme.v3SleepText)
+            habitRing(title: "步数", text: health.readings["stepCount"].map { "\(Int($0.value))" } ?? "暂无",
+                      fraction: todayGoals[1].fraction, detail: todayGoals[1].detailLine,
+                      color: HealthTheme.recovery)
+            habitRing(title: "活动能量", text: health.readings["activeEnergy"].map { "\(Int($0.value))" } ?? "暂无",
+                      fraction: todayGoals[2].fraction, detail: todayGoals[2].detailLine,
+                      color: HealthTheme.coral)
+            habitRing(title: "日光/呼吸", text: "暂无", fraction: nil, detail: nil,
+                      color: HealthTheme.stress)
+        }
+        .accessibilityIdentifier("today-habit-rings")
+    }
+
+    private func habitRing(title: String, text: String, fraction: Double?, detail: String?, color: Color) -> some View {
+        VStack(spacing: 6) {
+            ZStack {
+                Circle().stroke(color.opacity(0.18), lineWidth: 7)
+                if let fraction {
+                    Circle().trim(from: 0, to: max(min(fraction, 1), 0))
+                        .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                Text(text).font(.caption2.weight(.semibold)).monospacedDigit()
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 6)
+            }
+            .frame(width: habitRingSize, height: habitRingSize)
+            Text(title).font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detail {
+                Text(detail).font(.caption2).foregroundStyle(HealthTheme.v3Muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(fraction.map { "\(text)，约为参考目标的百分之\(Int((min(max($0, 0), 1) * 100).rounded()))" } ?? text)
+    }
+
+
+    private var todayGoals: [TodayDeepening.GoalProgress] {
+        TodayDeepening.todayGoals(
+            sleepMinutes: health.sleep?.totalAsleepMinutes,
+            steps: health.readings["stepCount"]?.value,
+            activeEnergy: health.readings["activeEnergy"]?.value,
+            goals: CustomGoals(sleepMinutes: goalSleepMinutes,
+                               steps: goalSteps,
+                               activeEnergyKcal: goalActiveEnergyKcal))
+    }
+
+    /// Build 77 今日深化：周活动对比 + 体征新鲜度总览（目标环在上方习惯环）。
+    private var todayDeepening: some View {
+        let stepsWeek = TodayDeepening.weeklyComparison(
+            points: health.trends["stepCount"] ?? [], unit: "步",
+            now: Date(), calendar: .current)
+        let energyWeek = TodayDeepening.weeklyComparison(
+            points: health.trends["activeEnergy"] ?? [], unit: "千卡",
+            now: Date(), calendar: .current)
+        let freshness = TodayDeepening.freshnessOverview(entries: [
+            (title: "静息心率", recordedAt: health.readings["restingHeartRate"]?.recordedAt),
+            (title: "HRV", recordedAt: health.readings["hrv"]?.recordedAt),
+            (title: "血氧", recordedAt: health.readings["oxygenSaturation"]?.recordedAt),
+            (title: "呼吸频率", recordedAt: health.readings["respiratoryRate"]?.recordedAt),
+            (title: "步数", recordedAt: health.readings["stepCount"]?.recordedAt),
+            (title: "活动能量", recordedAt: health.readings["activeEnergy"]?.recordedAt),
+            (title: "睡眠", recordedAt: health.sleepWindow?.upperBound),
+        ], now: Date())
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("今日目标与本周活动").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text(TodayDeepening.goalNote).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Label("步数周对比", systemImage: "figure.walk")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+            Text(stepsWeek.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Label("活动能量周对比", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+            Text(energyWeek.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            Label("体征新鲜度", systemImage: "clock.arrow.circlepath")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+            Text(freshness.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(freshness.items, id: \.title) { item in
+                HStack {
+                    Text(item.title).font(.footnote).foregroundStyle(HealthTheme.v3Ink)
+                    Spacer()
+                    Text("\(item.bucket.rawValue) · \(item.ageLine)")
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                }
+                .frame(minHeight: 28)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-deepening")
+    }
+
+    /// Build 83 今日二期：周目标达成率 + 连续记录天数。
+    /// 数据复用既有 30 天趋势与睡眠历史，不新增查询；无记录不等于没活动。
+    private var todayPhase2: some View {
+        let now = Date()
+        let weekly = TodayDeepeningPhase2.weeklyGoals(
+            sleepPoints: sleepTrendPoints,
+            stepPoints: health.trends["stepCount"] ?? [],
+            energyPoints: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        let streaks = TodayDeepeningPhase2.recordingStreaks(entries: [
+            (title: "睡眠", points: sleepTrendPoints),
+            (title: "步数", points: health.trends["stepCount"] ?? []),
+            (title: "活动能量", points: health.trends["activeEnergy"] ?? []),
+        ], now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("本周达成与连续记录").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("周目标达成率", systemImage: "target")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-weekly-goals")
+            ForEach(weekly, id: \.title) { item in
+                Text(item.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("连续记录天数", systemImage: "calendar.badge.checkmark")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-recording-streaks")
+            ForEach(streaks, id: \.title) { item in
+                Text(item.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase2")
+    }
+
+    /// Build 88 今日三期：活动时段分布 + 步数周历。
+    /// 时段分布复用压力逐时输入（最近24小时），周历复用步数趋势
+    /// （已扩载 90 天）；无记录不等于没活动，本周未过完单独标注。
+    private var todayPhase3: some View {
+        let now = Date()
+        let distribution = TodayDeepeningPhase3.activityDistribution(
+            hours: stressLoader.hourlyInputs(), now: now, calendar: .current)
+        let calendar = TodayDeepeningPhase3.stepsWeeklyCalendar(
+            points: health.trends["stepCount"] ?? [],
+            goal: Double(goalSteps), now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("活动时段与步数周历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("活动时段分布", systemImage: "clock")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-activity-distribution")
+            Text(distribution.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            Label("步数周历", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-weekly-calendar")
+            Text(calendar.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(calendar.weeks.reversed()) { week in
+                Text(week.lineText(calendar: .current))
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase3")
+    }
+
+    /// Build 93 今日四期：能量周历 + 活动日规律。
+    /// 复用活动能量趋势（已扩载 90 天）与自定义参考目标；
+    /// 活动日是近似口径、不是正式锻炼记录，没记录不等于没活动。
+    private var todayPhase4: some View {
+        let now = Date()
+        let calendar = TodayDeepeningPhase4.energyWeeklyCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            goal: Double(goalActiveEnergyKcal), now: now, calendar: .current)
+        let pattern = TodayDeepeningPhase4.activityDayPattern(
+            points: health.trends["activeEnergy"] ?? [],
+            goal: Double(goalActiveEnergyKcal), now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("能量周历与活动日规律").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("能量周历", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-weekly-calendar")
+            Text(calendar.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(calendar.weeks.reversed()) { week in
+                Text(week.lineText(calendar: .current))
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("活动日规律", systemImage: "figure.run")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-activity-day-pattern")
+            Text(pattern.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase4")
+    }
+
+    /// Build 98 今日五期：步数季节趋势 + 能量年龄分布。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；季节差不代表
+    /// 活动够不够，年龄档只说明记录新不新，没记录不等于没活动。
+    private var todayPhase5: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase5.stepsSeasonalTrend(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energyAge = TodayDeepeningPhase5.energyAgeDistribution(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数季节趋势与能量年龄分布").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数季节趋势", systemImage: "figure.walk")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-seasonal-trend")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.seasons.reversed()) { season in
+                Text(season.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量年龄分布", systemImage: "clock.arrow.circlepath")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-age-distribution")
+            Text(energyAge.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energyAge.bands) { band in
+                Text(band.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase5")
+    }
+
+    /// Build 103 今日六期：步数年龄分布 + 能量季节趋势。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；年龄档只说明
+    /// 记录新不新，季节差不代表活动够不够，没记录不等于没活动。
+    private var todayPhase6: some View {
+        let now = Date()
+        let stepsAge = TodayDeepeningPhase6.stepsAgeDistribution(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase6.energySeasonalTrend(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数年龄分布与能量季节趋势").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数年龄分布", systemImage: "clock.arrow.circlepath")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-age-distribution")
+            Text(stepsAge.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(stepsAge.bands) { band in
+                Text(band.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量季节趋势", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-seasonal-trend")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.seasons.reversed()) { season in
+                Text(season.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase6")
+    }
+
+    /// Build 108 今日七期：步数周历 + 能量周历。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；只算完整日，
+    /// 本周至今不与整周比，逐周差不代表活动够不够。
+    private var todayPhase7: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase7.stepsWeeklyCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase7.energyWeeklyCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数周历与能量周历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数周历", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-weekly-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.weeks.reversed()) { week in
+                Text(week.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量周历", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-weekly-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.weeks.reversed()) { week in
+                Text(week.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase7")
+    }
+
+    /// Build 113 今日八期：步数月历 + 能量月历。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；只算完整日，
+    /// 本月至今不与整月比，逐月差不代表活动够不够。
+    private var todayPhase8: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase8.stepsMonthlyCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase8.energyMonthlyCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数月历与能量月历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数月历", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-monthly-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.months.reversed()) { month in
+                Text(month.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量月历", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-monthly-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.months.reversed()) { month in
+                Text(month.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase8")
+    }
+
+    /// Build 118 今日九期：步数季度 + 能量季度。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；只算完整日，
+    /// 本季度至今不与整季比，逐季差不代表活动够不够。
+    private var todayPhase9: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase9.stepsQuarterlyCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase9.energyQuarterlyCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数季度与能量季度").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数季度", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-quarterly-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.quarters.reversed()) { quarter in
+                Text(quarter.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量季度", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-quarterly-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.quarters.reversed()) { quarter in
+                Text(quarter.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase9")
+    }
+
+    /// Build 123 今日十期：步数年度 + 能量年度。
+    /// 复用步数与活动能量趋势（已扩载 800 天）；只算完整日，
+    /// 本年至今不与整年比、两年不直接比多少，逐年差不代表
+    /// 活动够不够。
+    private var todayPhase10: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase10.stepsAnnualCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase10.energyAnnualCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数年度与能量年度").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数年度", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-annual-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.years.reversed()) { year in
+                Text(year.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量年度", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-annual-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.years.reversed()) { year in
+                Text(year.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase10")
     }
 
     private var sampleDateStyle: Date.FormatStyle {
@@ -137,19 +791,33 @@ struct TodayView: View {
     private var stateContent: some View {
         if health.isLoading && hasNoData {
             V3LoadingView()
-        } else if hasNoData && !health.hasRequestedAccess && health.failedMetricIDs.isEmpty {
+        } else if hasNoData && health.accessState == .notDetermined {
             permissionCard
-        } else if hasNoData && health.failedMetricIDs.isEmpty {
-            V3EmptyStateView(
-                title: "暂无健康记录",
-                detail: "授权后将显示真实记录。没有记录时不会填充模拟健康数据。"
-            )
         } else if hasNoData {
-            V3EmptyStateView(
-                title: "健康数据读取失败",
-                detail: "本次未能读取任何指标，请检查授权后下拉刷新重试。",
-                symbol: "exclamationmark.triangle.fill"
-            )
+            // 授权四态分开显示：已请求无数据（可能拒绝或无记录）
+            // 与读取失败文案不同，均带重试入口。
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label(health.accessState.title,
+                          systemImage: health.accessState == .readFailed
+                              ? "exclamationmark.triangle.fill" : "tray")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(health.accessState.detail)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                    HStack(spacing: 12) {
+                        Button("重新读取") { Task { await health.refresh() } }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(health.isLoading)
+                        Button("授权或调整访问") { Task { await health.connectAndRefresh() } }
+                            .buttonStyle(.bordered)
+                            .disabled(health.isLoading)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityIdentifier("today-access-state")
         } else {
             if health.failedMetricIDs.isEmpty == false {
                 V3ErrorBanner(failedCount: health.failedMetricIDs.count)
@@ -158,8 +826,730 @@ struct TodayView: View {
                 V3StaleBanner(lastUpdated: health.lastRefreshedAt ?? .now)
             }
             vitalsSection
+            weeklySection
+            panoramaSection
+            baselineBandSection
             modulesSection
             insightsSection
+        }
+    }
+
+    /// Build 64 周报一页：近7天睡眠/步数/静息心率与HRV方向/把脉汇总，
+    /// 数据不足逐项明示，无合成总分，可分享文本。
+    private var weeklySummary: WeeklyHealthSummary.Result {
+        WeeklyHealthSummary.generate(.init(
+            sleepHours: health.sleepHistory
+                .filter { $0.hasRecord && !$0.isAnomalous }
+                .map { .init(date: $0.date, value: Double($0.asleepMinutes) / 60) },
+            steps: (health.trends["stepCount"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            restingHeartRate: (health.trends["restingHeartRate"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            hrvSDNN: (health.trends["hrv"] ?? [])
+                .map { .init(date: $0.recordedAt, value: $0.value) },
+            pulseSessions: pulseSessions), now: Date())
+    }
+
+    private var weeklySection: some View {
+        V3Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("本周小结 · 近7天", systemImage: "calendar.badge.clock")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Spacer()
+                    ShareLink(item: weeklySummary.textLines.joined(separator: "\n")) {
+                        Label("分享", systemImage: "square.and.arrow.up")
+                            .font(.subheadline)
+                    }
+                    .accessibilityIdentifier("today-weekly-share")
+                }
+                ForEach(weeklySummary.items) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).font(.headline)
+                        Text(item.detail).font(.subheadline)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                }
+                if !weeklySummary.missingItems.isEmpty {
+                    Text("数据不足未纳入：" + weeklySummary.missingItems.joined(separator: "、")
+                        + "。缺失不等于正常。")
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                }
+                Text("只整理近7天实测，没有合成总分，不作诊断。")
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("today-weekly-summary")
+    }
+
+    /// 把脉档案按天归组（同一天多轮取最后一轮算一次），
+    /// 倾向用档案脉率/节律现算，口径与报告页近7天行一致。
+    private func loadPulseSessions() {
+        do {
+            let entries = try PulseLocalArchive.load().entries
+            let grouped = Dictionary(grouping: entries) {
+                Calendar.current.startOfDay(for: $0.optical.end)
+            }
+            pulseSessions = grouped.values.compactMap { dayEntries in
+                guard let entry = dayEntries.max(by: { $0.optical.end < $1.optical.end })
+                else { return nil }
+                let primary = PulseConstitutionTendency.evaluate(.init(
+                    rate: entry.optical.rate,
+                    intervalCV: entry.optical.coefficientOfVariation))?.primary.name
+                return WeeklyHealthSummary.PulseSession(
+                    date: entry.optical.end, primary: primary)
+            }.sorted { $0.date < $1.date }
+        } catch {
+            pulseSessions = []
+        }
+    }
+
+    /// 身体全景：六类趋势统一卡片组，可切换近7天/近30天。
+    /// 顶部连续偏离提醒（只提示变化不诊断），底部睡眠规律性与
+    /// 活动-恢复关联一句话；数据不足明示，不编数，无合成总分。
+    private var panoramaSection: some View {
+        V3Card {
+            VStack(alignment: .leading, spacing: 14) {
+                Label("身体全景 · \(panoramaRange.title)",
+                      systemImage: "chart.line.uptrend.xyaxis")
+                    .font(HealthTheme.v3SectionFont)
+                    .foregroundStyle(HealthTheme.v3Ink)
+                Picker("全景范围", selection: $panoramaRange) {
+                    ForEach(BodyPanorama.PanoramaRange.allCases, id: \.self) { range in
+                        Text(range.title).tag(range)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("today-panorama-range")
+                if let alert = panoramaAlert {
+                    Label(alert, systemImage: "exclamationmark.bubble.fill")
+                        .font(.footnote)
+                        .foregroundStyle(HealthTheme.v3EnergyText)
+                        .accessibilityIdentifier("today-panorama-alert")
+                }
+                ForEach(["restingHeartRate", "hrv", "oxygenSaturation",
+                         "respiratoryRate", "sleepingWristTemperature"], id: \.self) { id in
+                    if let metric = HealthCatalog.byID[id] {
+                        panoramaRow(metric: metric)
+                        Divider()
+                    }
+                }
+                sleepPanoramaRow
+                Divider()
+                Text(panoramaAssociationLine)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .accessibilityIdentifier("today-panorama-association")
+                Divider()
+                Text(PanoramaDeepening.coverageSummary(rows: panoramaCoverageRows,
+                                                       range: panoramaRange))
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .accessibilityIdentifier("today-panorama-coverage")
+                ForEach(panoramaCoverageRows, id: \.name) { row in
+                    Text(row.line)
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(panoramaFluctuationHints, id: \.self) { hint in
+                        Label(hint, systemImage: "waveform.path.ecg")
+                            .font(.footnote)
+                            .foregroundStyle(HealthTheme.v3EnergyText)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-fluctuation")
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(panoramaCorrelationHints, id: \.self) { hint in
+                        Label(hint, systemImage: "arrow.left.arrow.right")
+                            .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-correlation")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("季节对比").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(panoramaSeasonalRows, id: \.name) { row in
+                        Text(row.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-seasonal")
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("指标新鲜度周历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaFreshness.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaFreshness.weeks.reversed()),
+                            id: \.weekStart) { week in
+                        Text(week.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-freshness")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖率趋势").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(panoramaCoverageTrendRows, id: \.name) { row in
+                        Text(row.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-coverage-trend")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖完整度周历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompleteness.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompleteness.weeks.reversed()),
+                            id: \.weekStart) { week in
+                        Text(week.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-completeness-calendar")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("指标年龄分布").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaAgeDistribution.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaAgeDistribution.bands, id: \.label) { band in
+                        Text(band.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier("today-panorama-age-distribution")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度季节趋势").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessSeasonal.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompletenessSeasonal.seasons
+                        .reversed()), id: \.label) { season in
+                        Text(season.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-seasonal")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖季节趋势").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageSeasonal.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCoverageSeasonal.seasons
+                        .reversed()), id: \.label) { season in
+                        Text(season.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("五类体征读近 400 天、主睡眠只读近 186 天，更早季节主睡眠可能缺失，完整度与覆盖会被低估；没有记录不等于当时身体异常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-seasonal")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度周历（完整日）").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessWeekly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompletenessWeekly.weeks
+                        .reversed()), id: \.weekStart) { week in
+                        Text(week.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-weekly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖周历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageWeekly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCoverageWeekly.weeks
+                        .reversed()), id: \.weekStart) { week in
+                        Text(week.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("周历只算完整日，今天不进分母；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-weekly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度月历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessMonthly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompletenessMonthly.months
+                        .reversed()), id: \.monthStart) { month in
+                        Text(month.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-monthly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖月历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageMonthly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCoverageMonthly.months
+                        .reversed()), id: \.monthStart) { month in
+                        Text(month.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("月历只算完整日，今天不进分母；五类体征读近 400 天、主睡眠只读近 186 天，更早月份主睡眠可能缺失，完整度与覆盖会被低估；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-monthly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度季度").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessQuarterly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompletenessQuarterly.quarters
+                        .reversed()), id: \.quarterStart) { quarter in
+                        Text(quarter.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-quarterly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖季度").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageQuarterly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCoverageQuarterly.quarters
+                        .reversed()), id: \.quarterStart) { quarter in
+                        Text(quarter.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("季度只算完整日，今天不进分母；五类体征读近 400 天、主睡眠只读近 186 天，更早季度主睡眠可能缺失，完整度与覆盖会被低估；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-quarterly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度年度").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessAnnual.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompletenessAnnual.years
+                        .reversed()), id: \.yearStart) { year in
+                        Text(year.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-annual")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖年度").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageAnnual.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCoverageAnnual.years
+                        .reversed()), id: \.yearStart) { year in
+                        Text(year.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("年度只算完整日，今天不进分母；五类体征读近 400 天、主睡眠只读近 186 天，上一年大半落在读取窗外，完整度与覆盖会被明显低估，两年不直接比多少；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-annual")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度时段").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessDaypart.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaCompletenessDaypart.dayparts,
+                            id: \.daypart) { part in
+                        Text(part.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-daypart")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖时段").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageDaypart.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaCoverageDaypart.dayparts,
+                            id: \.daypart) { part in
+                        Text(part.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("时段按晨 6–12 时、午 12–18 时、晚 18–24 时、夜 0–6 时分，窗口为近 90 个完整日，今天不进分母；当前全景输入是每日汇总点，时间戳锚定在当日零点、无时段信息，已排除在时段分布外，绝不算夜间记录，所以暂无带时刻记录点时会如实显示暂不能判断；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-daypart")
+                Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("today-baseline-card")
+    }
+
+    /// 六类连续 3 天同向偏离基线超过 12% 时的一条提醒。
+    private var panoramaAlert: String? {
+        var categories: [BodyPanorama.DeviationCategory] = []
+        for id in ["restingHeartRate", "hrv", "oxygenSaturation",
+                   "respiratoryRate", "sleepingWristTemperature"] {
+            guard let metric = HealthCatalog.byID[id] else { continue }
+            categories.append(.init(name: metric.name,
+                                    points: health.trends[id] ?? [],
+                                    formatValue: { metric.display($0) + " " + metric.unitText }))
+        }
+        categories.append(.init(name: "主睡眠", points: sleepTrendPoints,
+                                formatValue: { hoursText($0) }))
+        return BodyPanorama.sustainedDeviationAlert(categories: categories, now: .now)
+    }
+
+    /// Build 80 全景深化输入：五类指标 + 主睡眠，读取失败单独标记。
+    private var panoramaCategories: [PanoramaDeepening.CategoryInput] {
+        var categories: [PanoramaDeepening.CategoryInput] = []
+        for id in ["restingHeartRate", "hrv", "oxygenSaturation",
+                   "respiratoryRate", "sleepingWristTemperature"] {
+            guard let metric = HealthCatalog.byID[id] else { continue }
+            categories.append(.init(
+                name: metric.name, points: health.trends[id] ?? [],
+                readFailed: health.trendFailedMetricIDs.contains(id)
+                    || health.failedMetricIDs.contains(id),
+                formatValue: { metric.display($0) + " " + metric.unitText }))
+        }
+        categories.append(.init(name: "主睡眠", points: sleepTrendPoints,
+                                formatValue: { hoursText($0) }))
+        return categories
+    }
+
+    private var panoramaCoverageRows: [PanoramaDeepening.CoverageRow] {
+        PanoramaDeepening.coverageMatrix(categories: panoramaCategories,
+                                         range: panoramaRange, now: .now)
+    }
+
+    private var panoramaFluctuationHints: [String] {
+        PanoramaDeepening.fluctuationHints(categories: panoramaCategories,
+                                           now: .now)
+    }
+
+    /// Build 85 全景三期：相关性同步提示（不谈因果）与季节对比。
+    private var panoramaCorrelationHints: [String] {
+        PanoramaPhase3.correlationHints(categories: panoramaCategories,
+                                        now: .now)
+    }
+
+    private var panoramaSeasonalRows: [PanoramaPhase3.SeasonalRow] {
+        PanoramaPhase3.seasonalComparison(categories: panoramaCategories,
+                                          now: .now)
+    }
+
+    /// Build 90 全景四期：新鲜度周历（逐周几类在更新、停更名单）
+    /// 与覆盖率趋势（近 4 整周 vs 此前 4 整周），只描述记录齐不齐。
+    private var panoramaFreshness: PanoramaPhase4.FreshnessCalendar {
+        PanoramaPhase4.freshnessCalendar(categories: panoramaCategories,
+                                         now: .now)
+    }
+
+    private var panoramaCoverageTrendRows: [PanoramaPhase4.CoverageTrendRow] {
+        PanoramaPhase4.coverageTrend(categories: panoramaCategories,
+                                     now: .now)
+    }
+
+    /// Build 95 全景五期：覆盖完整度周历（逐周类·天占比）与
+    /// 指标年龄分布（最近记录距今分档），只描述记录齐不齐、新不新。
+    private var panoramaCompleteness: PanoramaPhase5.CompletenessCalendar {
+        PanoramaPhase5.completenessCalendar(categories: panoramaCategories,
+                                            now: .now)
+    }
+
+    private var panoramaAgeDistribution: PanoramaPhase5.AgeDistribution {
+        PanoramaPhase5.ageDistribution(categories: panoramaCategories,
+                                       now: .now)
+    }
+
+    /// Build 100 全景六期：完整度季节趋势（五季类·天占比）与
+    /// 覆盖季节趋势（逐季覆盖到几类），只描述记录齐不齐。
+    private var panoramaCompletenessSeasonal:
+        PanoramaPhase6.CompletenessSeasonalTrend {
+        PanoramaPhase6.completenessSeasonalTrend(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageSeasonal:
+        PanoramaPhase6.CoverageSeasonalTrend {
+        PanoramaPhase6.coverageSeasonalTrend(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 105 全景七期：完整度周历（8 个完整周 + 本周完整日，
+    /// 拆工作日/周末）与覆盖周历（逐周覆盖到几类），只描述记录齐不齐。
+    private var panoramaCompletenessWeekly:
+        PanoramaPhase7.CompletenessWeeklyCalendar {
+        PanoramaPhase7.completenessWeeklyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageWeekly:
+        PanoramaPhase7.CoverageWeeklyCalendar {
+        PanoramaPhase7.coverageWeeklyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 110 全景八期：完整度月历（6 个完整月 + 本月完整日，
+    /// 拆上/下半月）与覆盖月历（逐月覆盖到几类），只描述记录齐不齐。
+    private var panoramaCompletenessMonthly:
+        PanoramaPhase8.CompletenessMonthlyCalendar {
+        PanoramaPhase8.completenessMonthlyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageMonthly:
+        PanoramaPhase8.CoverageMonthlyCalendar {
+        PanoramaPhase8.coverageMonthlyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 115 全景九期：完整度季度（3 个完整季度 + 本季完整日，
+    /// 拆季内三月）与覆盖季度（逐季覆盖到几类），只描述记录齐不齐。
+    private var panoramaCompletenessQuarterly:
+        PanoramaPhase9.CompletenessQuarterlyCalendar {
+        PanoramaPhase9.completenessQuarterlyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageQuarterly:
+        PanoramaPhase9.CoverageQuarterlyCalendar {
+        PanoramaPhase9.coverageQuarterlyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 120 全景十期：完整度年度（上一年 + 本年完整日，
+    /// 拆年内四季）与覆盖年度（逐年覆盖到几类）；上一年大半
+    /// 在近 400 天读取窗外会被低估，两年不直接比多少。
+    private var panoramaCompletenessAnnual:
+        PanoramaPhase10.CompletenessAnnualCalendar {
+        PanoramaPhase10.completenessAnnualCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageAnnual:
+        PanoramaPhase10.CoverageAnnualCalendar {
+        PanoramaPhase10.coverageAnnualCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 125 全景十一期：完整度时段与覆盖时段（晨/午/晚/夜，
+    /// 近 90 个完整日）。当前输入为零点锚定的日汇总点、无时段
+    /// 信息，Core 单列排除、绝不算夜间，页面如实显示暂不能判断。
+    private var panoramaCompletenessDaypart:
+        PanoramaPhase11.CompletenessDaypartCalendar {
+        PanoramaPhase11.completenessDaypartCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageDaypart:
+        PanoramaPhase11.CoverageDaypartCalendar {
+        PanoramaPhase11.coverageDaypartCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var sleepTrendPoints: [TrendPoint] {
+        health.sleepHistory
+            .filter { $0.hasRecord && !$0.isAnomalous }
+            .map { TrendPoint(recordedAt: $0.date, value: Double($0.asleepMinutes)) }
+    }
+
+    private var panoramaAssociationLine: String {
+        BodyPanorama.sleepRecoveryAssociationLine(
+            sleepMinutes: sleepTrendPoints,
+            nextDayRestingHeartRate: health.trends["restingHeartRate"] ?? [],
+            steps: health.trends["stepCount"] ?? [],
+            regularity: health.sleepRegularity, now: .now)
+    }
+
+    private func panoramaRow(metric: HealthMetric) -> some View {
+        let points = health.trends[metric.id] ?? []
+        let series = BodyPanorama.rangeSeries(points: points, range: panoramaRange, now: .now)
+        let reading = health.readings[metric.id]
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Label(metric.name, systemImage: metric.symbol)
+                    .font(HealthTheme.v3BodyFont)
+                Spacer()
+                if let reading {
+                    Text("\(metric.display(reading.value)) \(metric.unitText)")
+                        .font(.headline).monospacedDigit()
+                } else {
+                    Text("暂无记录").font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                }
+            }
+            Text(panoramaStatusLine(metric: metric, reading: reading,
+                                    seriesDays: series.count))
+                .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                .accessibilityIdentifier("today-panorama-status-\(metric.id)")
+            sparkline(values: series.map(\.value))
+            Text(BodyPanorama.rangeDeviationLine(points: points, range: panoramaRange,
+                                                 unit: metric.unitText,
+                                                 decimals: metric.decimals, now: .now))
+                .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+        }
+        .accessibilityIdentifier("today-panorama-\(metric.id)")
+    }
+
+    /// 数据合同状态行：来源/覆盖/过期/缺失/读取失败明示，无记录不补零。
+    private func panoramaStatusLine(metric: HealthMetric,
+                                    reading: MetricReading?,
+                                    seriesDays: Int) -> String {
+        let coverage = Double(seriesDays) / Double(panoramaRange.rawValue)
+        let record = HealthDataStatusResolver.record(
+            metric: metric.id, reading: reading, unit: metric.unitText,
+            aggregation: .median,
+            readFailed: health.trendFailedMetricIDs.contains(metric.id)
+                || health.failedMetricIDs.contains(metric.id),
+            coverage: reading == nil ? nil : coverage,
+            now: .now)
+        return record.statusLine(now: .now, staleAfter: 48 * 3600)
+    }
+
+    private var sleepPanoramaRow: some View {
+        let points = sleepTrendPoints
+        let series = BodyPanorama.rangeSeries(points: points, range: panoramaRange, now: .now)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Label("主睡眠", systemImage: "moon.zzz.fill")
+                    .font(HealthTheme.v3BodyFont)
+                Spacer()
+                Text(sleepDurationText).font(.headline).monospacedDigit()
+            }
+            if let window = health.sleepWindow {
+                Text("最近一夜醒于 \(window.upperBound.formatted(sampleDateStyle))")
+                    .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+            }
+            sparkline(values: series.map(\.value))
+            Text(BodyPanorama.rangeDeviationLine(points: points, range: panoramaRange,
+                                                 unit: "分钟", now: .now,
+                                                 formatValue: { hoursText($0) }))
+                .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+        }
+        .accessibilityIdentifier("today-panorama-sleep")
+    }
+
+    private func hoursText(_ minutes: Double) -> String {
+        let total = Int(minutes.rounded())
+        return "\(total / 60)小时\(total % 60)分钟"
+    }
+
+    @ViewBuilder
+    private func sparkline(values: [Double]) -> some View {
+        let fractions = BodyPanorama.sparklineFractions(values: values)
+        if fractions.count >= 2 {
+            GeometryReader { geo in
+                Path { path in
+                    for (index, fraction) in fractions.enumerated() {
+                        let x = geo.size.width * CGFloat(index) / CGFloat(fractions.count - 1)
+                        let y = geo.size.height * CGFloat(1 - fraction)
+                        if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                        else { path.addLine(to: CGPoint(x: x, y: y)) }
+                    }
+                }
+                .stroke(HealthTheme.v3BrandText, lineWidth: 2)
+            }
+            .frame(height: 28)
+            .accessibilityLabel("\(panoramaRange.title)趋势，共 \(fractions.count) 天有记录")
+        } else {
+            Text("\(panoramaRange.title)记录不足，暂无趋势线")
+                .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+        }
+    }
+
+    /// Build 72 个人基线范围与恢复依据构成：HRV/静息心率/主睡眠各自
+    /// 相对自己平常范围（此前每日值中间一半）的位置与一致性，
+    /// 加活动与当晚睡眠关联。只报构成，不生成恢复分，缺数据明说。
+    private var baselineBandSection: some View {
+        let composition = RecoveryComposition.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: .now)
+        let activitySleep = ActivitySleepAssociation.evaluate(
+            steps: health.trends["stepCount"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: .now)
+        return V3Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("个人基线范围 · 恢复依据", systemImage: "chart.bar.xaxis")
+                    .font(HealthTheme.v3SectionFont)
+                    .foregroundStyle(HealthTheme.v3Ink)
+                Text(composition.summaryLine)
+                    .font(HealthTheme.v3BodyFont)
+                    .foregroundStyle(HealthTheme.v3Ink)
+                    .accessibilityIdentifier("today-baseline-band-summary")
+                ForEach(composition.factors, id: \.name) { factor in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(factor.push.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(pushColor(factor.push))
+                        Text(factor.detail)
+                            .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("today-baseline-band-\(factor.name)")
+                }
+                Divider()
+                Text(activitySleep.line)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .accessibilityIdentifier("today-activity-sleep")
+                Text("平常范围是此前 30 天内每日值的中间一半（第 25–75 百分位），最近一天不进基线；位置只提示变化，不作诊断，也没有合成总分。")
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("today-baseline-band-card")
+    }
+
+    private func pushColor(_ push: RecoveryComposition.Push) -> Color {
+        switch push {
+        case .strain: return HealthTheme.v3EnergyText
+        case .ease: return HealthTheme.v3RecoveryText
+        case .neutral, .unknown: return HealthTheme.v3Muted
         }
     }
 
@@ -334,9 +1724,12 @@ struct TodayView: View {
         let sleepMinutes = sleep?.totalAsleepMinutes ?? 0
         let sleepPresent = sleepMinutes > 0 ? 1 : 0
 
-        let sleepSupporting: String
+        var sleepSupporting: String
         if let window = health.sleepWindow {
             sleepSupporting = "\(ChineseDateTime.time(window.lowerBound)) – \(ChineseDateTime.time(window.upperBound))"
+            if let nap = health.napSleep {
+                sleepSupporting += " · 午睡 \(nap.totalAsleepMinutes)分钟"
+            }
         } else if sleepMinutes > 0, let sleep {
             sleepSupporting = "深睡 \(sleep.minutesByStage[.deep] ?? 0)分钟 · 快速眼动睡眠（REM） \(sleep.minutesByStage[.rem] ?? 0)分钟"
         } else {
