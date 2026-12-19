@@ -90,7 +90,7 @@ public enum PanoramaPhase7 {
                 }.count
                 let weekendElapsed = window.elapsedDays - weekdayElapsed
                 let possible = usable.count * window.elapsedDays
-                let percent = percent(categoryDays, possible)
+                let percentValue = percent(categoryDays, possible)
                 let weekdayPercent = percent(
                     weekdayDays, usable.count * weekdayElapsed)
                 let weekendPercent = percent(
@@ -107,7 +107,7 @@ public enum PanoramaPhase7 {
                         + "\(usable.count) 类指标都没有记录，完整度 0%"
                         + "（缺失不等于正常，先确认手表同步）"
                 } else {
-                    var text = "\(window.label)：完整度 \(percent ?? 0)%"
+                    var text = "\(window.label)：完整度 \(percentValue ?? 0)%"
                         + "（记录 \(categoryDays)/\(possible) 类·天"
                     if let weekdayPercent {
                         text += "，工作日 \(weekdayPercent)%"
@@ -128,7 +128,7 @@ public enum PanoramaPhase7 {
                     elapsedDays: window.elapsedDays,
                     categoryDays: categoryDays,
                     possibleCategoryDays: possible,
-                    completenessPercent: percent,
+                    completenessPercent: percentValue,
                     weekdayPercent: weekdayPercent,
                     weekendPercent: weekendPercent, line: line)
             }
@@ -241,7 +241,7 @@ public enum PanoramaPhase7 {
                         uncovered.append(usable[index].name)
                     }
                 }
-                let percent = percent(covered, usable.count)
+                let percentValue = percent(covered, usable.count)
                 let line: String
                 if usable.isEmpty {
                     line = "\(window.label)：本轮没有可统计的指标，"
@@ -255,7 +255,7 @@ public enum PanoramaPhase7 {
                         + "（缺失不等于正常，先确认手表同步）"
                 } else {
                     var text = "\(window.label)：覆盖 \(covered)/"
-                        + "\(usable.count) 类（\(percent ?? 0)%），"
+                        + "\(usable.count) 类（\(percentValue ?? 0)%），"
                         + "其中 \(halfCovered) 类记满半周、"
                         + "\(full) 类每天都有"
                     if !uncovered.isEmpty {
@@ -276,7 +276,7 @@ public enum PanoramaPhase7 {
                     halfCoveredCategories: halfCovered,
                     fullCategories: full,
                     usableCategories: usable.count,
-                    coveragePercent: percent,
+                    coveragePercent: percentValue,
                     uncoveredNames: uncovered, line: line)
             }
         let complete = weeks.filter { !$0.isCurrentWeek }
