@@ -296,6 +296,36 @@ struct ECGCenterView: View {
                     Text("逐季条数、有测天数与工作日/周末、季内三月拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，上一完整季度只有季末一小段可能在数据里、条数会被明显低估，两季不比多少；本季还没过完，不与整季比，没测的季只说明没测，不代表心脏正常。")
                 }
                 .accessibilityIdentifier("ecg-measurement-quarterly-calendar")
+                Section {
+                    let annual = ECGClassificationAnnualCalendar.summarize(records: health.ecgs)
+                    Text(annual.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(annual.years.reversed()) { year in
+                        Text(year.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(year.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类年度 · 上一年与本年至今")
+                } footer: {
+                    Text("逐年数苹果系统分类的构成：条数、出现几类、最多的一类占多少与年内四季条数，只计数、不解释分类含义、不作诊断。本页只读近 90 天，上一年基本落在读取窗外、条数会被明显低估甚至为零，两年不比多少；本年还没过完，不与整年比，某类一年没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-annual-calendar")
+                Section {
+                    let annual = ECGMeasurementAnnualCalendar.summarize(records: health.ecgs)
+                    Text(annual.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(annual.years.reversed()) { year in
+                        Text(year.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(year.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量年度 · 上一年与本年至今")
+                } footer: {
+                    Text("逐年条数、有测天数与工作日/周末、年内四季拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，上一年基本落在读取窗外、条数会被明显低估甚至为零，两年不比多少；本年还没过完，不与整年比，没测的年只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-annual-calendar")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
