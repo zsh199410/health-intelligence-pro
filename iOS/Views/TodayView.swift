@@ -54,7 +54,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6 }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7 }
                     stateContent
                     footer
                 }
@@ -610,6 +610,47 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-phase6")
+    }
+
+    /// Build 108 今日七期：步数周历 + 能量周历。
+    /// 复用步数与活动能量趋势（已扩载 400 天）；只算完整日，
+    /// 本周至今不与整周比，逐周差不代表活动够不够。
+    private var todayPhase7: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase7.stepsWeeklyCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase7.energyWeeklyCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数周历与能量周历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数周历", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-weekly-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.weeks.reversed()) { week in
+                Text(week.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量周历", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-weekly-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.weeks.reversed()) { week in
+                Text(week.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase7")
     }
 
     private var sampleDateStyle: Date.FormatStyle {
