@@ -967,6 +967,38 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-weekly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度月历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessMonthly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCompletenessMonthly.months
+                        .reversed()), id: \.monthStart) { month in
+                        Text(month.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-monthly")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖月历").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageMonthly.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(panoramaCoverageMonthly.months
+                        .reversed()), id: \.monthStart) { month in
+                        Text(month.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("月历只算完整日，今天不进分母；五类体征读近 400 天、主睡眠只读近 186 天，更早月份主睡眠可能缺失，完整度与覆盖会被低估；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("today-panorama-coverage-monthly")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -1077,6 +1109,20 @@ struct TodayView: View {
     private var panoramaCoverageWeekly:
         PanoramaPhase7.CoverageWeeklyCalendar {
         PanoramaPhase7.coverageWeeklyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 110 全景八期：完整度月历（6 个完整月 + 本月完整日，
+    /// 拆上/下半月）与覆盖月历（逐月覆盖到几类），只描述记录齐不齐。
+    private var panoramaCompletenessMonthly:
+        PanoramaPhase8.CompletenessMonthlyCalendar {
+        PanoramaPhase8.completenessMonthlyCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageMonthly:
+        PanoramaPhase8.CoverageMonthlyCalendar {
+        PanoramaPhase8.coverageMonthlyCalendar(
             categories: panoramaCategories, now: .now)
     }
 
