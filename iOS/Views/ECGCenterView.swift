@@ -236,6 +236,36 @@ struct ECGCenterView: View {
                     Text("逐周拆工作日与周末的条数和有测天数，只描述测量习惯，不证明工作或休息是原因。本周还没过完，单独标「本周至今」，不与整周比；没测的周只说明没测，不代表心脏正常。")
                 }
                 .accessibilityIdentifier("ecg-measurement-weekly-split")
+                Section {
+                    let monthly = ECGClassificationMonthlyCalendar.summarize(records: health.ecgs)
+                    Text(monthly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(monthly.months.reversed()) { month in
+                        Text(month.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(month.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类月历 · 前两个完整月与本月至今")
+                } footer: {
+                    Text("逐月数苹果系统分类的构成：条数、出现几类、最多的一类占多少，只计数、不解释分类含义、不作诊断。本页只读近 90 天，最早那个完整月的月初几天可能不在数据里；本月还没过完，不与整月比，某类某月没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-monthly-calendar")
+                Section {
+                    let monthly = ECGMeasurementMonthlyCalendar.summarize(records: health.ecgs)
+                    Text(monthly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(monthly.months.reversed()) { month in
+                        Text(month.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(month.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量月历 · 前两个完整月与本月至今")
+                } footer: {
+                    Text("逐月条数、有测天数与工作日/周末、上下半月拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，最早那个完整月的月初几天可能不在数据里；本月还没过完，不与整月比，没测的月只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-monthly-calendar")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
