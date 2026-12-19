@@ -232,6 +232,7 @@ struct StressView: View {
                 stressPhase4Section
                 stressPhase5Section
                 stressPhase6Section
+                stressPhase7Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -1047,6 +1048,57 @@ struct StressView: View {
                         Text(season.judgedDays > 0
                              ? "\(season.isCurrentSeason ? "本季 " : "")\(season.label)：恢复 \(season.easeDays) 天、偏负荷 \(season.strainDays) 天（可判断 \(season.judgedDays) 天）"
                              : "\(season.isCurrentSeason ? "本季 " : "")\(season.label)：暂无可判断记录（没有记录不等于没有恢复）")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 负荷周历拆分 · 恢复间隔（Build 106）
+
+    private var stressPhase7Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let split = StrainWeekdayWeekendCalendar.evaluate(
+            days: history.days, now: Date())
+        let gap = RecoveryGapWeeklyCalendar.evaluate(
+            days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "负荷周历拆分与恢复间隔",
+                              subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷周历（工作日与周末拆分）", systemImage: "calendar")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(split.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-strain-weekday-weekend")
+                    ForEach(Array(split.weeks.reversed().enumerated()), id: \.offset) { _, week in
+                        Text(week.isCurrentWeek
+                             ? "本周至今：工作日偏负荷 \(week.weekdayStrainDays)/\(week.weekdayJudgedDays) 天、周末偏负荷 \(week.weekendStrainDays)/\(week.weekendJudgedDays) 天（可判断 \(week.judgedDays)/\(week.elapsedDays) 天）"
+                             : "\(Self.weekStartText(week.weekStart)) 起一周：工作日偏负荷 \(week.weekdayStrainDays)/\(week.weekdayJudgedDays) 天、周末偏负荷 \(week.weekendStrainDays)/\(week.weekendJudgedDays) 天（可判断 \(week.judgedDays)/7 天）")
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    Divider()
+                    Label("恢复周历（恢复间隔）", systemImage: "calendar.badge.clock")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(gap.line)
+                        .font(HealthTheme.v3BodyFont)
+                        .foregroundStyle(HealthTheme.v3Muted)
+                        .accessibilityIdentifier("stress-recovery-gap-weekly")
+                    ForEach(Array(gap.weeks.reversed().enumerated()), id: \.offset) { _, week in
+                        Text(week.isCurrentWeek
+                             ? "本周至今：恢复 \(week.easeDays) 天、偏负荷 \(week.strainDays) 天（可判断 \(week.judgedDays)/\(week.elapsedDays) 天）"
+                             : "\(Self.weekStartText(week.weekStart)) 起一周：恢复 \(week.easeDays) 天、偏负荷 \(week.strainDays) 天（可判断 \(week.judgedDays)/7 天）\(week.easeDays == 0 ? "，这一周没有恢复日" : "")")
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
