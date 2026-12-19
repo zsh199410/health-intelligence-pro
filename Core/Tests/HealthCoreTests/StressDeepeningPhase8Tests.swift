@@ -90,7 +90,9 @@ final class StressDeepeningPhase8Tests: XCTestCase {
             "最近 3 个完整月里 2 个月没有恢复日，此前 3 个月 0 个月"))
         XCTAssertTrue(text.contains("最长一段 86 天没有恢复日"))
         XCTAssertTrue(text.contains("最近一个恢复日是今天。"))
-        XCTAssertTrue(text.contains("没有记录不等于没有恢复"))
+        // 满数据时尾句口径为「没有记录或依据不足…也不等于没有恢复」；
+        // 「没有记录不等于没有恢复」只在空态/整月无可判断记录时出现。
+        XCTAssertTrue(text.contains("也不等于没有恢复"))
     }
 
     func testMonthBoundaryInsufficientAndEmpty() {
