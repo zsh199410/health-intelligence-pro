@@ -111,6 +111,8 @@ struct SleepView: View {
                     efficiencyQuarterlySplitSection
                     durationAnnualSection
                     efficiencyAnnualSplitSection
+                    onsetDaypartSection
+                    wakeDaypartSection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -1228,6 +1230,60 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-efficiency-annual-split")
+    }
+
+    // MARK: Build 126 睡眠深化十一期：入睡时段 / 醒来时段
+
+    @ViewBuilder private var onsetDaypartSection: some View {
+        SectionHeadline(title: "入睡时段", subtitle: "近 90 个完整日主睡眠 · 按入睡时刻分段")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase11 {
+                    ForEach(report.onsetCalendar.bands, id: \.label) { band in
+                        Text(band.lineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.onsetCalendar.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取入睡时段")
+                }
+                Text("入睡时刻以主睡眠首个样本估计，午睡不计；时段分布只描述记录到的作息，不判断早睡晚睡好坏。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-onset-daypart")
+    }
+
+    @ViewBuilder private var wakeDaypartSection: some View {
+        SectionHeadline(title: "醒来时段", subtitle: "近 90 个完整日主睡眠 · 按醒来时刻分段")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase11 {
+                    ForEach(report.wakeCalendar.bands, id: \.label) { band in
+                        Text(band.lineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.wakeCalendar.summaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取醒来时段")
+                }
+                Text("醒来时刻以主睡眠末个样本估计，今天醒来未算完整日不计；没有记录不等于没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-wake-daypart")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {
