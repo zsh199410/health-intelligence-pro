@@ -92,7 +92,7 @@ final class ECGPhase8Tests: XCTestCase {
 
     func testMeasurementMonthlyCalendar() {
         // 10 月：10/5 周一、10/10 周六、10/11 周日、10/20 周二
-        //       （4 条 4 天，工作日 2 周末 2，上半月 2 下半月 2）；
+        //       （4 条 4 天，工作日 2 周末 2，上半月 3 下半月 1；10/5、10/10、10/11 均 ≤15 日）；
         // 11 月：11/3、11/10、11/17 均周二（3 条 3 天，上半月 2 下半月 1）；
         // 12 月至今：12/2 周三、12/18 周五（2 条 2 天）；
         // 9/30 窗口外、12/25 未来各 1
@@ -112,8 +112,8 @@ final class ECGPhase8Tests: XCTestCase {
         XCTAssertEqual(result.months.map(\.measuredDays), [4, 3, 2])
         XCTAssertEqual(result.months.map(\.weekdayCount), [2, 3, 2])
         XCTAssertEqual(result.months.map(\.weekendCount), [2, 0, 0])
-        XCTAssertEqual(result.months.map(\.firstHalfCount), [2, 2, 1])
-        XCTAssertEqual(result.months.map(\.secondHalfCount), [2, 1, 1])
+        XCTAssertEqual(result.months.map(\.firstHalfCount), [3, 2, 1])
+        XCTAssertEqual(result.months.map(\.secondHalfCount), [1, 1, 1])
         XCTAssertEqual(result.totalCount, 9)
         XCTAssertEqual(result.outsideWindowCount, 1)
         XCTAssertEqual(result.futureExcluded, 1)
