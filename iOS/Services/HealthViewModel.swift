@@ -53,6 +53,8 @@ final class HealthViewModel: ObservableObject {
     @Published private(set) var sleepPhase7: SleepDeepeningPhase7.Report?
     /// Build 111：时长月历与效率月历拆分（同源查询扩至约 220 天）。
     @Published private(set) var sleepPhase8: SleepDeepeningPhase8.Report?
+    /// Build 116：时长季度与效率季度拆分（同源查询扩至约 400 天）。
+    @Published private(set) var sleepPhase9: SleepDeepeningPhase9.Report?
     @Published private(set) var sleepCalendarFailed = false
     @Published private(set) var sleepReadFailed = false
     @Published private(set) var failedNightMetricIDs: Set<String> = []
@@ -322,8 +324,8 @@ final class HealthViewModel: ObservableObject {
         let calendar = Calendar.current
         let now = Date()
         let days = 186
-        // Build 111：月历需 6 个完整月，查询扩至 220 天；日汇总仍 186 天。
-        let queryDays = 220
+        // Build 116：季度需 3 个完整季度，查询扩至 400 天；日汇总仍 186 天。
+        let queryDays = 400
         let from = calendar.date(byAdding: .day, value: -(queryDays + 1), to: calendar.startOfDay(for: now))!
         do {
             let intervals = try await repository.sleepIntervals(from: from, through: now)
@@ -332,6 +334,7 @@ final class HealthViewModel: ObservableObject {
             sleepPhase6 = SleepDeepeningPhase6.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepPhase7 = SleepDeepeningPhase7.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepPhase8 = SleepDeepeningPhase8.evaluate(intervals, endingAt: now, calendar: calendar)
+            sleepPhase9 = SleepDeepeningPhase9.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepCalendarFailed = false
         } catch {
             sleepCalendarHistory = []
@@ -339,6 +342,7 @@ final class HealthViewModel: ObservableObject {
             sleepPhase6 = nil
             sleepPhase7 = nil
             sleepPhase8 = nil
+            sleepPhase9 = nil
             sleepCalendarFailed = true
         }
     }
