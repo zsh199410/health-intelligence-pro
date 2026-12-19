@@ -266,6 +266,36 @@ struct ECGCenterView: View {
                     Text("逐月条数、有测天数与工作日/周末、上下半月拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，最早那个完整月的月初几天可能不在数据里；本月还没过完，不与整月比，没测的月只说明没测，不代表心脏正常。")
                 }
                 .accessibilityIdentifier("ecg-measurement-monthly-calendar")
+                Section {
+                    let quarterly = ECGClassificationQuarterlyCalendar.summarize(records: health.ecgs)
+                    Text(quarterly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(quarterly.quarters.reversed()) { quarter in
+                        Text(quarter.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(quarter.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类季度 · 上一完整季度与本季至今")
+                } footer: {
+                    Text("逐季数苹果系统分类的构成：条数、出现几类、最多的一类占多少与季内三月条数，只计数、不解释分类含义、不作诊断。本页只读近 90 天，上一完整季度只有季末一小段可能在数据里、条数会被明显低估，两季不比多少；本季还没过完，不与整季比，某类一季没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-quarterly-calendar")
+                Section {
+                    let quarterly = ECGMeasurementQuarterlyCalendar.summarize(records: health.ecgs)
+                    Text(quarterly.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(quarterly.quarters.reversed()) { quarter in
+                        Text(quarter.lineText(calendar: .current))
+                            .font(.subheadline)
+                            .foregroundStyle(quarter.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量季度 · 上一完整季度与本季至今")
+                } footer: {
+                    Text("逐季条数、有测天数与工作日/周末、季内三月拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，上一完整季度只有季末一小段可能在数据里、条数会被明显低估，两季不比多少；本季还没过完，不与整季比，没测的季只说明没测，不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-measurement-quarterly-calendar")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
