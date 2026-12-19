@@ -193,8 +193,11 @@ final class PanoramaPhase10Tests: XCTestCase {
                        [nil, nil, nil, nil])
         XCTAssertTrue(startResult.years.last?.line.contains(
             "还没有完整日") ?? false)
+        // 汇总分支先判两年都无记录（categoryDays 全 0），年初空态
+        // 走「都暂无记录」文案；「先不判断本年完整度」只在上一年
+        // 有记录、本年完整日为 0 时出现。
         XCTAssertTrue(startResult.summaryLine.contains(
-            "先不判断本年完整度"))
+            "上一年与本年至今都暂无记录"))
 
         // 全部读取失败：百分比为 nil，不判断，不等于没有记录。
         let failed = [category("血氧", points: [], readFailed: true)]
