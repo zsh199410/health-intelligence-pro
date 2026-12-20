@@ -23,8 +23,8 @@ final class RecordsDeepeningPhase11Tests: XCTestCase {
     // 共 90 个完整日，今天不进窗口。
 
     func testSymptomDaypartCalendar() {
-        // 晨 3 条记 2 天（12/17 两条）、午 2 条、晚 3 条（含周末 2 条）、
-        // 夜 2 条；用药不进，窗口外/今天/未来各 1 条。
+        // 晨 3 条记 2 天（12/17 两条）、午 2 条、晚 4 条（含周末 2 条）、
+        // 夜 1 条；12/10 23 时属于晚段，12/9 2 时属于夜段；其余排除各 1 条。
         let entries = [
             entry(12, 17, 8, .symptom), entry(12, 17, 9, .symptom),
             entry(12, 16, 7, .symptom),
@@ -39,10 +39,10 @@ final class RecordsDeepeningPhase11Tests: XCTestCase {
         ]
         let result = RecordsDeepeningPhase11.symptomDaypartCalendar(
             entries: entries, now: date(2026, 12, 18, 12), calendar: calendar)
-        XCTAssertEqual(result.segments.map(\.count), [3, 2, 3, 2])
-        XCTAssertEqual(result.segments.map(\.recordedDays), [2, 2, 3, 2])
-        XCTAssertEqual(result.segments.map(\.sharePercent), [30, 20, 30, 20])
-        XCTAssertEqual(result.segments.map(\.weekdayCount), [3, 2, 1, 2])
+        XCTAssertEqual(result.segments.map(\.count), [3, 2, 4, 1])
+        XCTAssertEqual(result.segments.map(\.recordedDays), [2, 2, 4, 1])
+        XCTAssertEqual(result.segments.map(\.sharePercent), [30, 20, 40, 10])
+        XCTAssertEqual(result.segments.map(\.weekdayCount), [3, 2, 2, 1])
         XCTAssertEqual(result.segments.map(\.weekendCount), [0, 0, 2, 0])
         XCTAssertEqual(result.totalCount, 10)
         XCTAssertEqual(result.outsideWindowCount, 1)
@@ -97,7 +97,7 @@ final class RecordsDeepeningPhase11Tests: XCTestCase {
 
     func testJournalDaypartCalendar() {
         // 全部类别都进：晨 4 条记 3 天、午 2 条（周末 1）、
-        // 晚 3 条（周末 1）、夜 2 条；窗口外/今天/未来各 1 条。
+        // 晚 4 条（周末 1）、夜 1 条；12/9 23 时属于晚段，12/8 2 时属于夜段。
         let entries = [
             entry(12, 17, 8, .note), entry(12, 17, 9, .symptom),
             entry(12, 16, 7, .medication), entry(12, 15, 10, .note),
@@ -111,11 +111,11 @@ final class RecordsDeepeningPhase11Tests: XCTestCase {
         ]
         let result = RecordsDeepeningPhase11.journalDaypartCalendar(
             entries: entries, now: date(2026, 12, 18, 12), calendar: calendar)
-        XCTAssertEqual(result.segments.map(\.count), [4, 2, 3, 2])
-        XCTAssertEqual(result.segments.map(\.recordedDays), [3, 2, 3, 2])
-        XCTAssertEqual(result.segments.map(\.sharePercent), [36, 18, 27, 18])
-        XCTAssertEqual(result.segments.map(\.weekdayCount), [4, 1, 2, 2])
-        XCTAssertEqual(result.segments.map(\.weekendCount), [0, 1, 1, 0])
+        XCTAssertEqual(result.segments.map(\.count), [4, 2, 4, 1])
+        XCTAssertEqual(result.segments.map(\.recordedDays), [3, 2, 4, 1])
+        XCTAssertEqual(result.segments.map(\.sharePercent), [36, 18, 36, 9])
+        XCTAssertEqual(result.segments.map(\.weekdayCount), [4, 0, 3, 1])
+        XCTAssertEqual(result.segments.map(\.weekendCount), [0, 2, 1, 0])
         XCTAssertEqual(result.totalCount, 11)
         XCTAssertEqual(result.outsideWindowCount, 1)
         XCTAssertEqual(result.todayExcluded, 1)
