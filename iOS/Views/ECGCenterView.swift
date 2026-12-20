@@ -356,6 +356,36 @@ struct ECGCenterView: View {
                     Text("晨间 6–12 时、午间 12–18 时、晚间 18–24 时、夜间 0–6 时，今天还没过完完整日不计入。逐时段条数、有测天数与工作日/周末拆分，只描述测量习惯，不评价该不该测；某个时段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等时段。")
                 }
                 .accessibilityIdentifier("ecg-measurement-daypart-calendar")
+                Section {
+                    let weekdayWeekend = ECGClassificationWeekdayWeekendCalendar.summarize(records: health.ecgs)
+                    Text(weekdayWeekend.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekdayWeekend.sides) { side in
+                        Text(side.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(side.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类工作日周末 · 近 90 个完整日")
+                } footer: {
+                    Text("工作日为周一至周五、周末为周六与周日，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐边数苹果系统分类的构成：条数、占全部比例、出现几类、最多的一类占该边多少，只计数、不解释分类含义、不作诊断；两边天数不同，条数不直接比多少，某类某一边没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-weekday-weekend-calendar")
+                Section {
+                    let weekdayWeekend = ECGMeasurementWeekdayWeekendCalendar.summarize(records: health.ecgs)
+                    Text(weekdayWeekend.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekdayWeekend.sides) { side in
+                        Text(side.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(side.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量工作日周末 · 近 90 个完整日")
+                } footer: {
+                    Text("工作日为周一至周五、周末为周六与周日，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐边条数与有测天数，只描述测量习惯，不评价该不该测；两边天数不同，条数不直接比多少，看有测天数占该边天数，某一边没测只说明没测，不代表心脏正常。有不适请及时就医，不要等工作日或周末。")
+                }
+                .accessibilityIdentifier("ecg-measurement-weekday-weekend-calendar")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
