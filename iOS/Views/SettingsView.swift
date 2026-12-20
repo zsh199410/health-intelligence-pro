@@ -189,6 +189,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 129 设置十一期：导出时段与覆盖时段，只陈述不自动改动。
+    private var exportDaypartCalendar: SettingsDeepeningPhase11.ExportDaypartCalendar {
+        SettingsDeepeningPhase11.exportDaypartCalendar(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageDaypartCalendar: SettingsDeepeningPhase11.CoverageDaypartCalendar {
+        SettingsDeepeningPhase11.coverageDaypartCalendar(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -231,6 +244,7 @@ struct SettingsView: View {
                 phase8Section
                 phase9Section
                 phase10Section
+                phase11Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -635,6 +649,35 @@ struct SettingsView: View {
             Text(coverageAnnualCalendar.summaryLine)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-coverage-annual-calendar")
+        }
+    }
+
+    // MARK: - 导出时段与覆盖时段（设置十一期）
+
+    @ViewBuilder
+    private var phase11Section: some View {
+        Section("导出时段") {
+            ForEach(exportDaypartCalendar.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportDaypartCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-daypart-calendar")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖时段") {
+            ForEach(coverageDaypartCalendar.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageDaypartCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-daypart-calendar")
         }
     }
 

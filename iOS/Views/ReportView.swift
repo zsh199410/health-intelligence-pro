@@ -354,6 +354,34 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-annual-calendar")
+                    SectionHeadline(title: "完整度时段", subtitle: "近 90 个完整日记录落在晨/午/晚/夜 · 日汇总点无时段信息")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessDaypart.summaryLine).font(.headline)
+                            ForEach(completenessDaypart.dayparts, id: \.daypart) { part in
+                                Text(part.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessDaypart.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-daypart-calendar")
+                    SectionHeadline(title: "归档时段", subtitle: "近 90 个完整日逐时段核对构成 · 不判可归档")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveDaypart.summaryLine).font(.headline)
+                            ForEach(archiveDaypart.dayparts, id: \.daypart) { part in
+                                Text(part.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveDaypart.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-daypart-calendar")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -657,6 +685,18 @@ struct ReportView: View {
 
     private var archiveAnnual: ReportDeepeningPhase10.ArchiveAnnualCalendar {
         ReportDeepeningPhase10.archiveAnnualCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 129 报告十一期
+
+    private var completenessDaypart: ReportDeepeningPhase11.CompletenessDaypartCalendar {
+        ReportDeepeningPhase11.completenessDaypartCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveDaypart: ReportDeepeningPhase11.ArchiveDaypartCalendar {
+        ReportDeepeningPhase11.archiveDaypartCalendar(
             monthlyTrendInputs, now: Date())
     }
 
