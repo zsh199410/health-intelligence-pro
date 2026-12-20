@@ -50,9 +50,9 @@ final class RecordsDeepeningPhase11Tests: XCTestCase {
         XCTAssertEqual(result.futureExcluded, 1)
         XCTAssertTrue(result.segments.first?.lineText.contains(
             "晨间（6–12时）：3 条（2 天） · 占全部 30%") ?? false)
-        // 晨、晚并列 3 条，最集中取靠前的晨间。
+        // 晚间 4 条，高于晨间 3 条；最集中为晚间。
         XCTAssertTrue(result.summaryLine.contains(
-            "近 90 个完整日共 10 条症状记录 · 记录最集中在晨间（3 条，占 30%）"))
+            "近 90 个完整日共 10 条症状记录 · 记录最集中在晚间（4 条，占 40%）"))
         XCTAssertTrue(result.summaryLine.contains("不一定是症状开始的时刻"))
         XCTAssertTrue(result.summaryLine.contains("不表示严重程度"))
         XCTAssertTrue(result.summaryLine.contains("某个时段没记不代表那个时段没有症状"))
@@ -114,8 +114,8 @@ final class RecordsDeepeningPhase11Tests: XCTestCase {
         XCTAssertEqual(result.segments.map(\.count), [4, 2, 4, 1])
         XCTAssertEqual(result.segments.map(\.recordedDays), [3, 2, 4, 1])
         XCTAssertEqual(result.segments.map(\.sharePercent), [36, 18, 36, 9])
-        XCTAssertEqual(result.segments.map(\.weekdayCount), [4, 0, 3, 1])
-        XCTAssertEqual(result.segments.map(\.weekendCount), [0, 2, 1, 0])
+        XCTAssertEqual(result.segments.map(\.weekdayCount), [4, 1, 3, 1])
+        XCTAssertEqual(result.segments.map(\.weekendCount), [0, 1, 1, 0])
         XCTAssertEqual(result.totalCount, 11)
         XCTAssertEqual(result.outsideWindowCount, 1)
         XCTAssertEqual(result.todayExcluded, 1)
