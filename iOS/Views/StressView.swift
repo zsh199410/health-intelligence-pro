@@ -237,6 +237,7 @@ struct StressView: View {
                 stressPhase9Section
                 stressPhase10Section
                 stressPhase11Section
+                stressPhase12Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -1270,6 +1271,47 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
                     .accessibilityIdentifier("stress-recovery-daypart-calendar")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 负荷工作日周末 · 恢复工作日周末（Build 131）
+
+    private var stressPhase12Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let strain = StressDeepeningPhase12.strainDayKindCalendar(
+            days: history.days, now: Date())
+        let recovery = StressDeepeningPhase12.recoveryDayKindCalendar(
+            days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "负荷与恢复的工作日周末",
+                              subtitle: "只按星期几分，节假日与调休不识别 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷工作日周末", systemImage: "calendar")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-strain-weekday-weekend-calendar")
+                    Divider()
+                    Label("恢复工作日周末", systemImage: "calendar.badge.checkmark")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-recovery-weekday-weekend-calendar")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
