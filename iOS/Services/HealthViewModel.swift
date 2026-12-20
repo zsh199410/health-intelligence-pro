@@ -59,6 +59,8 @@ final class HealthViewModel: ObservableObject {
     @Published private(set) var sleepPhase10: SleepDeepeningPhase10.Report?
     /// Build 126：入睡时段与醒来时段（复用同源 800 天查询，Core 内切近 90 天）。
     @Published private(set) var sleepPhase11: SleepDeepeningPhase11.Report?
+    /// Build 131：时长工作日周末与效率工作日周末（复用同源 800 天查询，Core 内切近 90 天）。
+    @Published private(set) var sleepPhase12: SleepDeepeningPhase12.Report?
     @Published private(set) var sleepCalendarFailed = false
     @Published private(set) var sleepReadFailed = false
     @Published private(set) var failedNightMetricIDs: Set<String> = []
@@ -341,6 +343,7 @@ final class HealthViewModel: ObservableObject {
             sleepPhase9 = SleepDeepeningPhase9.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepPhase10 = SleepDeepeningPhase10.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepPhase11 = SleepDeepeningPhase11.evaluate(intervals, endingAt: now, calendar: calendar)
+            sleepPhase12 = SleepDeepeningPhase12.evaluate(intervals, endingAt: now, calendar: calendar)
             sleepCalendarFailed = false
         } catch {
             sleepCalendarHistory = []
@@ -351,6 +354,7 @@ final class HealthViewModel: ObservableObject {
             sleepPhase9 = nil
             sleepPhase10 = nil
             sleepPhase11 = nil
+            sleepPhase12 = nil
             sleepCalendarFailed = true
         }
     }
