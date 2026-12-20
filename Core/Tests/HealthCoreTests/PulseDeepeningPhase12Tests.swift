@@ -132,9 +132,11 @@ final class PulseDeepeningPhase12Tests: XCTestCase {
 
     func testWeekdayBoundaries() {
         // Friday and Monday are weekday; Saturday and
-        // Sunday are weekend, whatever the hour.
+        // Sunday are weekend, whatever the hour. Friday
+        // uses the 11th at 23:00: the 18th at 23:00 would
+        // be after `now` (18th 20:00) and future-excluded.
         let boundary = [
-            session(18, 23, .medium, 70),
+            session(11, 23, .medium, 70),
             session(14, 0, .medium, 70),
             session(12, 0, .medium, 70),
             session(13, 23, .medium, 70)
