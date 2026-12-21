@@ -115,6 +115,8 @@ struct SleepView: View {
                     wakeDaypartSection
                     durationWeekdayWeekendSection
                     efficiencyWeekdayWeekendSection
+                    durationWeekdaySection
+                    efficiencyWeekdaySection
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -1340,6 +1342,60 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-efficiency-weekday-weekend")
+    }
+
+    // MARK: Build 136 睡眠深化十三期：时长星期几 / 效率星期几
+
+    @ViewBuilder private var durationWeekdaySection: some View {
+        SectionHeadline(title: "时长星期几", subtitle: "近 90 个完整日主睡眠 · 按醒来日分七组")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase13 {
+                    ForEach(report.calendar.groups, id: \.label) { group in
+                        Text(group.durationLineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.calendar.durationSummaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取时长星期几")
+                }
+                Text("只按星期几分，节假日和调休不识别；周五夜睡到周六醒来算周六组，各组差不判断哪天睡得更好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-duration-weekday")
+    }
+
+    @ViewBuilder private var efficiencyWeekdaySection: some View {
+        SectionHeadline(title: "效率星期几", subtitle: "近 90 个完整日主睡眠 · 时段内睡着占比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase13 {
+                    ForEach(report.calendar.groups, id: \.label) { group in
+                        Text(group.efficiencyLineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.calendar.efficiencySummaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取效率星期几")
+                }
+                Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没有记录不等于没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-efficiency-weekday")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {
