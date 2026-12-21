@@ -1339,6 +1339,39 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-weekday-weekend")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度星期几").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessWeekday.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaCompletenessWeekday.weekdays,
+                            id: \.weekday) { day in
+                        Text(day.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-weekday")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖星期几").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageWeekday.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaCoverageWeekday.weekdays,
+                            id: \.weekday) { day in
+                        Text(day.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("星期几只按日期分（周一至周日逐天列，法定节假日与调休不在此口径内），窗口为近 90 个完整日，今天不进分母，各星期天数不同、已按各自天数算占比；日汇总点按归日日期计入；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-coverage-weekday")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -1522,6 +1555,21 @@ struct TodayView: View {
     private var panoramaCoverageDayKind:
         PanoramaPhase12.CoverageDayKindCalendar {
         PanoramaPhase12.coverageDayKindCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 135 全景十三期：完整度星期几与覆盖
+    /// 星期几（近 90 个完整日，周一至周日逐天列）。
+    /// 日汇总点归日日期明确、按该日正常计入。
+    private var panoramaCompletenessWeekday:
+        PanoramaPhase13.CompletenessWeekdayCalendar {
+        PanoramaPhase13.completenessWeekdayCalendar(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageWeekday:
+        PanoramaPhase13.CoverageWeekdayCalendar {
+        PanoramaPhase13.coverageWeekdayCalendar(
             categories: panoramaCategories, now: .now)
     }
 
