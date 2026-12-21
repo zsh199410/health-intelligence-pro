@@ -215,6 +215,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 139 设置十三期：导出/覆盖星期几，只陈述不自动改动。
+    private var exportWeekdayCalendar: SettingsDeepeningPhase13.ExportWeekdayCalendar {
+        SettingsDeepeningPhase13.exportWeekdayCalendar(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageWeekdayCalendar: SettingsDeepeningPhase13.CoverageWeekdayCalendar {
+        SettingsDeepeningPhase13.coverageWeekdayCalendar(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -259,6 +272,7 @@ struct SettingsView: View {
                 phase10Section
                 phase11Section
                 phase12Section
+                phase13Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -721,6 +735,35 @@ struct SettingsView: View {
             Text(coverageWeekdayWeekendCalendar.summaryLine)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-coverage-weekday-weekend-calendar")
+        }
+    }
+
+    // MARK: - 导出与覆盖星期几（设置十三期）
+
+    @ViewBuilder
+    private var phase13Section: some View {
+        Section("导出星期几") {
+            ForEach(exportWeekdayCalendar.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportWeekdayCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-weekday-calendar")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖星期几") {
+            ForEach(coverageWeekdayCalendar.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageWeekdayCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-weekday-calendar")
         }
     }
 
