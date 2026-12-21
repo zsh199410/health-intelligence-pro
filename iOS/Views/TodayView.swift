@@ -54,7 +54,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     pageHeading
-                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8; todayPhase9; todayPhase10; todayPhase11; todayPhase12 }
+                    if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8; todayPhase9; todayPhase10; todayPhase11; todayPhase12; todayPhase13 }
                     stateContent
                     footer
                 }
@@ -862,6 +862,48 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityIdentifier("today-phase12")
+    }
+
+    /// Build 138 今日十三期：步数星期几 + 能量星期几。
+    /// 复用步数与活动能量趋势（已扩载 800 天，Core 内切近
+    /// 90 个完整日）；日汇总零点锚点按归日计入，只按星期几
+    /// 分、节假日与调休不识别，各星期天数不同不直接比条数。
+    private var todayPhase13: some View {
+        let now = Date()
+        let steps = TodayDeepeningPhase13.stepsWeekdayCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energy = TodayDeepeningPhase13.energyWeekdayCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("步数星期几与能量星期几").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Label("步数星期几", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-weekday-calendar")
+            Text(steps.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(steps.days) { day in
+                Text(day.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量星期几", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-weekday-calendar")
+            Text(energy.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energy.days) { day in
+                Text(day.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityIdentifier("today-phase13")
     }
 
     private var sampleDateStyle: Date.FormatStyle {
