@@ -382,6 +382,34 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-daypart-calendar")
+                    SectionHeadline(title: "完整度工作日周末", subtitle: "近 90 个完整日工作日与周末完整度 · 只按星期几分")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(completenessWeekdayWeekend.summaryLine).font(.headline)
+                            ForEach(completenessWeekdayWeekend.sides, id: \.kind) { side in
+                                Text(side.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessWeekdayWeekend.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-weekday-weekend-calendar")
+                    SectionHeadline(title: "归档工作日周末", subtitle: "近 90 个完整日逐边核对构成 · 不判可归档")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(archiveWeekdayWeekend.summaryLine).font(.headline)
+                            ForEach(archiveWeekdayWeekend.sides, id: \.kind) { side in
+                                Text(side.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveWeekdayWeekend.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-weekday-weekend-calendar")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
@@ -697,6 +725,18 @@ struct ReportView: View {
 
     private var archiveDaypart: ReportDeepeningPhase11.ArchiveDaypartCalendar {
         ReportDeepeningPhase11.archiveDaypartCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 134 报告十二期
+
+    private var completenessWeekdayWeekend: ReportDeepeningPhase12.CompletenessWeekdayWeekendCalendar {
+        ReportDeepeningPhase12.completenessWeekdayWeekendCalendar(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveWeekdayWeekend: ReportDeepeningPhase12.ArchiveWeekdayWeekendCalendar {
+        ReportDeepeningPhase12.archiveWeekdayWeekendCalendar(
             monthlyTrendInputs, now: Date())
     }
 
