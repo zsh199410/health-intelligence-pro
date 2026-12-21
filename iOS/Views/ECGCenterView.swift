@@ -386,6 +386,36 @@ struct ECGCenterView: View {
                     Text("工作日为周一至周五、周末为周六与周日，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐边条数与有测天数，只描述测量习惯，不评价该不该测；两边天数不同，条数不直接比多少，看有测天数占该边天数，某一边没测只说明没测，不代表心脏正常。有不适请及时就医，不要等工作日或周末。")
                 }
                 .accessibilityIdentifier("ecg-measurement-weekday-weekend-calendar")
+                Section {
+                    let weekday = ECGClassificationWeekdayCalendar.summarize(records: health.ecgs)
+                    Text(weekday.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekday.days) { day in
+                        Text(day.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(day.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类星期几 · 近 90 个完整日")
+                } footer: {
+                    Text("周一至周日逐天列，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐天数苹果系统分类的构成：条数、占全部比例、出现几类、最多的一类占该天多少，只计数、不解释分类含义、不作诊断；各星期在窗口内的天数不同，条数不直接比多少，某类某天没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-weekday-calendar")
+                Section {
+                    let weekday = ECGMeasurementWeekdayCalendar.summarize(records: health.ecgs)
+                    Text(weekday.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(weekday.days) { day in
+                        Text(day.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(day.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量星期几 · 近 90 个完整日")
+                } footer: {
+                    Text("周一至周日逐天列，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐天条数与有测天数，只描述测量习惯，不评价该不该测；各星期在窗口内的天数不同，条数不直接比多少，看有测天数占窗口内该星期天数，某天没测只说明没测，不代表心脏正常。有不适请及时就医，不要等星期几。")
+                }
+                .accessibilityIdentifier("ecg-measurement-weekday-calendar")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
