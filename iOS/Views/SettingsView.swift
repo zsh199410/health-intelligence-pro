@@ -228,6 +228,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 144 设置十四期：导出/覆盖月份，只陈述不自动改动。
+    private var exportMonthCalendar: SettingsDeepeningPhase14.ExportMonthCalendar {
+        SettingsDeepeningPhase14.exportMonthCalendar(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageMonthCalendar: SettingsDeepeningPhase14.CoverageMonthCalendar {
+        SettingsDeepeningPhase14.coverageMonthCalendar(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -273,6 +286,7 @@ struct SettingsView: View {
                 phase11Section
                 phase12Section
                 phase13Section
+                phase14Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -764,6 +778,35 @@ struct SettingsView: View {
             Text(coverageWeekdayCalendar.summaryLine)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-coverage-weekday-calendar")
+        }
+    }
+
+    // MARK: - 导出与覆盖月份（设置十四期）
+
+    @ViewBuilder
+    private var phase14Section: some View {
+        Section("导出月份") {
+            ForEach(exportMonthCalendar.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportMonthCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-month-calendar")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖月份") {
+            ForEach(coverageMonthCalendar.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageMonthCalendar.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-month-calendar")
         }
     }
 
