@@ -157,6 +157,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase15.journalRolling30(entries: journal.entries, now: Date())
     }
 
+    private var symptomRolling7: RecordsDeepeningPhase16.Rolling {
+        RecordsDeepeningPhase16.symptomRolling7(entries: journal.entries, now: Date())
+    }
+
+    private var journalRolling7: RecordsDeepeningPhase16.Rolling {
+        RecordsDeepeningPhase16.journalRolling7(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -566,6 +574,28 @@ struct RecordsView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase15")
+                }
+                Section("记录十六期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状近7天对照").font(.headline)
+                        Text(symptomRolling7.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomRolling7.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志近7天对照").font(.headline)
+                        Text(journalRolling7.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalRolling7.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase16")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
