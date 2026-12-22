@@ -35,20 +35,20 @@ final class PulseDeepeningPhase15Tests: XCTestCase {
     private var sessions: [PulseDeepeningPhase15.Session] {
         [
             // Prior segment, rates 68/70/72, all medium.
-            session(2026, 10, 19, 8, .medium, 68),
-            session(2026, 11, 1, 8, .medium, 70),
-            session(2026, 11, 17, 23, .medium, 72),
+            session(2026, 10, 19, 8, 0, .medium, 68),
+            session(2026, 11, 1, 8, 0, .medium, 70),
+            session(2026, 11, 17, 23, 0, .medium, 72),
             // Recent segment, rated 72/76/78/80 plus one
             // unrated unavailable session.
-            session(2026, 11, 18, 8, .medium, 72),
-            session(2026, 12, 1, 8, .medium, 76),
-            session(2026, 12, 5, 8, .low, 78),
-            session(2026, 12, 10, 21, .unavailable, nil),
-            session(2026, 12, 17, 23, .medium, 80),
+            session(2026, 11, 18, 8, 0, .medium, 72),
+            session(2026, 12, 1, 8, 0, .medium, 76),
+            session(2026, 12, 5, 8, 0, .low, 78),
+            session(2026, 12, 10, 21, 0, .unavailable, nil),
+            session(2026, 12, 17, 23, 0, .medium, 80),
             // Before the 60-day window, today, and future.
-            session(2026, 10, 18, 23, .medium, 66),
-            session(2026, 12, 18, 8, .medium, 74),
-            session(2026, 12, 18, 20, .medium, 74)
+            session(2026, 10, 18, 23, 0, .medium, 66),
+            session(2026, 12, 18, 8, 0, .medium, 74),
+            session(2026, 12, 18, 20, 0, .medium, 74)
         ]
     }
 
@@ -147,11 +147,11 @@ final class PulseDeepeningPhase15Tests: XCTestCase {
         // 23:59 closes it, 12-18 00:00 is today.
         let boundary = [
             session(2026, 10, 18, 23, 59, .medium, 70),
-            session(2026, 10, 19, 0, .medium, 70),
+            session(2026, 10, 19, 0, 0, .medium, 70),
             session(2026, 11, 17, 23, 59, .medium, 70),
-            session(2026, 11, 18, 0, .medium, 70),
+            session(2026, 11, 18, 0, 0, .medium, 70),
             session(2026, 12, 17, 23, 59, .medium, 70),
-            session(2026, 12, 18, 0, .medium, 70)
+            session(2026, 12, 18, 0, 0, .medium, 70)
         ]
         let rate = PulseDeepeningPhase15.rateRolling30(
             sessions: boundary, now: now, calendar: calendar)
@@ -197,8 +197,8 @@ final class PulseDeepeningPhase15Tests: XCTestCase {
         // Recent only: prior segment named empty, no gap
         // line in either view, nothing filled with zero.
         let recentOnly = [
-            session(2026, 12, 1, 8, .medium, 72),
-            session(2026, 12, 10, 8, .low, nil)
+            session(2026, 12, 1, 8, 0, .medium, 72),
+            session(2026, 12, 10, 8, 0, .low, nil)
         ]
         let rate = PulseDeepeningPhase15.rateRolling30(
             sessions: recentOnly, now: now, calendar: calendar)
