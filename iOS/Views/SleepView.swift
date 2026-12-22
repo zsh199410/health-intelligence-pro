@@ -121,6 +121,8 @@ struct SleepView: View {
                     efficiencyMonthSection
                     durationRolling30Section
                     efficiencyRolling30Section
+                    durationRolling7Section
+                    efficiencyRolling7Section
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -1508,6 +1510,60 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling30")
+    }
+
+    // MARK: Build 151 睡眠深化十六期：时长近7天对照 / 效率近7天对照
+
+    @ViewBuilder private var durationRolling7Section: some View {
+        SectionHeadline(title: "时长近7天对照", subtitle: "近7个完整日与此前7个完整日主睡眠 · 按醒来日分段")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase16 {
+                    ForEach(report.rolling.segments, id: \.label) { segment in
+                        Text(segment.durationLineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.rolling.durationSummaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取时长近7天对照")
+                }
+                Text("短窗滚动对照，今天不进对照，和周历、近30天对照口径不同；每段只有 7 天，中位数更易被单夜左右；两段差不判断哪段睡得更好，睡得久不等于睡得好，也不是苹果评分。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-duration-rolling7")
+    }
+
+    @ViewBuilder private var efficiencyRolling7Section: some View {
+        SectionHeadline(title: "效率近7天对照", subtitle: "近7个完整日与此前7个完整日主睡眠 · 时段内睡着占比")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase16 {
+                    ForEach(report.rolling.segments, id: \.label) { segment in
+                        Text(segment.efficiencyLineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.rolling.efficiencySummaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取效率近7天对照")
+                }
+                Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-efficiency-rolling7")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {
