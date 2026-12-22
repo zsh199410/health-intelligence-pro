@@ -132,6 +132,7 @@ struct HeartView: View {
                     heartDeepeningPhase11Card
                     heartDeepeningPhase12Card
                     heartDeepeningPhase13Card
+                    heartDeepeningPhase14Card
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -813,6 +814,53 @@ struct HeartView: View {
             }
         }
         .accessibilityIdentifier("heart-deepening-phase13-card")
+    }
+
+    /// Build 142：心率与血氧月份（近 365 个完整日）。
+    /// 日汇总点归日明确，按归日所在月份计入，不同年份的
+    /// 同月合并；各月天数不同，分母逐月分开。无记录明说，
+    /// 不填零、不套外部阈值。
+    private var heartDeepeningPhase14Card: some View {
+        let heartRateMonths = HeartRateMonthCalendar.summarize(
+            points: health.trends["heartRate"] ?? [])
+        let oxygenMonths = OxygenMonthCalendar.summarize(
+            points: health.trends["oxygenSaturation"] ?? [])
+        let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
+            || health.trendFailedMetricIDs.contains("oxygenSaturation")
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("心率与血氧月份", systemImage: "calendar.badge.clock")
+                    .font(.headline).foregroundStyle(HealthTheme.ink)
+                Text("心率月份（近 365 个完整日）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(heartRateMonths.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(heartRateMonths.months) { month in
+                    Text(month.lineText)
+                        .font(.caption)
+                        .foregroundStyle(month.recordedDays > 0
+                                         ? HealthTheme.ink : HealthTheme.muted)
+                }
+                Divider()
+                Text("血氧月份（近 365 个完整日）")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(oxygenMonths.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(oxygenMonths.months) { month in
+                    Text(month.lineText)
+                        .font(.caption)
+                        .foregroundStyle(month.recordedDays > 0
+                                         ? HealthTheme.ink : HealthTheme.muted)
+                }
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-deepening-phase14-card")
     }
 
     /// 日均心率分布带（30 天）+ 恢复心率小结（随扩载为 90 天记录）：只用已加载的日值趋势，
