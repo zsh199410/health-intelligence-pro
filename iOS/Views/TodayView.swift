@@ -876,6 +876,16 @@ struct TodayView: View {
         let energy = TodayDeepeningPhase13.energyWeekdayCalendar(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
+        /// Build 143 今日十四期：步数月份 + 能量月份。
+        /// 复用步数与活动能量趋势（已扩载 800 天，Core 内切近
+        /// 365 个完整日）；日汇总零点锚点按归日所在月份计入，
+        /// 不同年份同月合并，各月天数不同不直接比条数。
+        let stepsMonth = TodayDeepeningPhase14.stepsMonthCalendar(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energyMonth = TodayDeepeningPhase14.energyMonthCalendar(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
             Text("步数星期几与能量星期几").font(.headline).foregroundStyle(HealthTheme.v3Ink)
             Label("步数星期几", systemImage: "calendar")
@@ -896,6 +906,30 @@ struct TodayView: View {
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.days) { day in
                 Text(day.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Text("步数月份与能量月份").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-phase14")
+            Label("步数月份", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-month-calendar")
+            Text(stepsMonth.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(stepsMonth.months) { month in
+                Text(month.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量月份", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-month-calendar")
+            Text(energyMonth.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energyMonth.months) { month in
+                Text(month.lineText)
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
