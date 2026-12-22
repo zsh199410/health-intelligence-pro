@@ -1,0 +1,172 @@
+import XCTest
+@testable import HealthCore
+
+final class TodayDeepeningPhase16Tests: XCTestCase {
+
+    private var calendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        cal.firstWeekday = 2
+        return cal
+    }
+
+    /// 固定「现在」：2026-12-18 12:00（上海，周五；
+    /// 近7天为 2026-12-11–12-17、此前7天为
+    /// 2026-12-04–12-10，今天不进窗口）。
+    private var now: Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: 18,
+                                           hour: 12, minute: 0))!
+    }
+
+    /// 辅助函数无默认参数，调用逐项显式传全（145 教训）。
+    private func point(year: Int, month: Int, day: Int,
+                       hour: Int, minute: Int,
+                       value: Double) -> TrendPoint {
+        TrendPoint(recordedAt: calendar.date(
+            from: DateComponents(year: year, month: month, day: day,
+                                 hour: hour, minute: minute))!,
+                   value: value)
+    }
+
+    // MARK: - 步数近7天对照
+
+    func testStepsRolling7() {
+        // 此前7天 3 天 7000/8000/9000 中位 8000；
+        // 近7天 4 天 5 条（12-14 同日两条算一天）
+        // 9000/9500/10000/11000/12000 中位 10000，
+        // 高 2000 步、天数不同提示；
+        // 窗口之前/今天/未来各 1 条单列
+        let points = [
+            point(year: 2026, month: 12, day: 4, hour: 0, minute: 0, value: 7000),
+            point(year: 2026, month: 12, day: 7, hour: 0, minute: 0, value: 8000),
+            point(year: 2026, month: 12, day: 10, hour: 0, minute: 0, value: 9000),
+            point(year: 2026, month: 12, day: 11, hour: 0, minute: 0, value: 9000),
+            point(year: 2026, month: 12, day: 14, hour: 0, minute: 0, value: 10000),
+            point(year: 2026, month: 12, day: 14, hour: 20, minute: 0, value: 11000),
+            point(year: 2026, month: 12, day: 15, hour: 0, minute: 0, value: 9500),
+            point(year: 2026, month: 12, day: 17, hour: 0, minute: 0, value: 12000),
+            point(year: 2026, month: 12, day: 3, hour: 0, minute: 0, value: 6000),
+            point(year: 2026, month: 12, day: 18, hour: 8, minute: 0, value: 2000),
+            point(year: 2026, month: 12, day: 19, hour: 0, minute: 0, value: 2000),
+        ]
+        let result = TodayDeepeningPhase16.stepsRolling7(
+            points: points, now: now, calendar: calendar)
+        XCTAssertEqual(result.segments.map(\.label), ["近7天", "此前7天"])
+        XCTAssertEqual(result.segments.map(\.recordedDays), [4, 3])
+        XCTAssertEqual(result.segments.map(\.pointCount), [5, 3])
+        XCTAssertEqual(result.segments.map(\.medianValue), [10000, 8000])
+        XCTAssertEqual(result.windowPoints, 8)
+        XCTAssertEqual(result.outsideWindowPoints, 1)
+        XCTAssertEqual(result.todayPoints, 1)
+        XCTAssertEqual(result.futurePoints, 1)
+        XCTAssertTrue(result.segments[0].lineText.contains("近7天"))
+        XCTAssertTrue(result.segments[0].lineText.contains("有记录 4/7 天"))
+        XCTAssertTrue(result.segments[0].lineText.contains("中位数 10000 步"))
+        XCTAssertTrue(result.segments[1].lineText.contains("有记录 3/7 天"))
+        XCTAssertTrue(result.summaryLine.contains("步数近7天对照"))
+        XCTAssertTrue(result.summaryLine.contains("近7天高约 2000 步"))
+        XCTAssertTrue(result.summaryLine.contains("两段有记录天数不同"))
+        XCTAssertTrue(result.summaryLine.contains("易被单日记录左右"))
+        XCTAssertTrue(result.summaryLine.contains("每段只有 7 天"))
+        XCTAssertTrue(result.summaryLine.contains("只看个大概"))
+        XCTAssertTrue(result.summaryLine.contains("滚动窗口"))
+        XCTAssertTrue(result.summaryLine.contains("不代表活动够不够"))
+        XCTAssertTrue(result.summaryLine.contains("1 条记录在近 14 个完整日窗口之前"))
+        XCTAssertTrue(result.summaryLine.contains("1 条是今天的记录"))
+        XCTAssertTrue(result.summaryLine.contains("1 条记录时间在未来"))
+    }
+
+    // MARK: - 能量近7天对照
+
+    func testEnergyRolling7() {
+        // 此前7天 400/450/500 中位 450；近7天
+        // 500/550/600 中位 550，高 100 千卡；
+        // 两段同为 3 天，无天数不同提示；今天 1 条单列
+        let points = [
+            point(year: 2026, month: 12, day: 4, hour: 0, minute: 0, value: 400),
+            point(year: 2026, month: 12, day: 7, hour: 0, minute: 0, value: 450),
+            point(year: 2026, month: 12, day: 10, hour: 0, minute: 0, value: 500),
+            point(year: 2026, month: 12, day: 11, hour: 0, minute: 0, value: 500),
+            point(year: 2026, month: 12, day: 14, hour: 0, minute: 0, value: 550),
+            point(year: 2026, month: 12, day: 17, hour: 0, minute: 0, value: 600),
+            point(year: 2026, month: 12, day: 18, hour: 8, minute: 0, value: 100),
+        ]
+        let result = TodayDeepeningPhase16.energyRolling7(
+            points: points, now: now, calendar: calendar)
+        XCTAssertEqual(result.segments.map(\.recordedDays), [3, 3])
+        XCTAssertEqual(result.segments.map(\.pointCount), [3, 3])
+        XCTAssertEqual(result.segments.map(\.medianValue), [550, 450])
+        XCTAssertEqual(result.windowPoints, 6)
+        XCTAssertEqual(result.outsideWindowPoints, 0)
+        XCTAssertEqual(result.todayPoints, 1)
+        XCTAssertEqual(result.futurePoints, 0)
+        XCTAssertTrue(result.segments[0].lineText.contains("中位数 550 千卡"))
+        XCTAssertTrue(result.summaryLine.contains("能量近7天对照"))
+        XCTAssertTrue(result.summaryLine.contains("近7天高约 100 千卡"))
+        XCTAssertFalse(result.summaryLine.contains("两段有记录天数不同"))
+        XCTAssertTrue(result.summaryLine.contains("不证明身体变化"))
+    }
+
+    // MARK: - 段边界
+
+    func testSegmentBoundaries() {
+        // 12-03 23:59 窗口之前、12-04 00:00 此前7天
+        // 首日、12-10 23:59 此前末日、12-11 00:00
+        // 近7天首日零点锚点、12-17 23:59 近7天末日、
+        // 12-18 00:00 今天、12-18 20:00 未来（晚于 now）；
+        // 两段各 2 天中位同为 8000
+        let points = [
+            point(year: 2026, month: 12, day: 3, hour: 23, minute: 59, value: 6000),
+            point(year: 2026, month: 12, day: 4, hour: 0, minute: 0, value: 8000),
+            point(year: 2026, month: 12, day: 10, hour: 23, minute: 59, value: 8000),
+            point(year: 2026, month: 12, day: 11, hour: 0, minute: 0, value: 8000),
+            point(year: 2026, month: 12, day: 17, hour: 23, minute: 59, value: 8000),
+            point(year: 2026, month: 12, day: 18, hour: 0, minute: 0, value: 2000),
+            point(year: 2026, month: 12, day: 18, hour: 20, minute: 0, value: 2000),
+        ]
+        let result = TodayDeepeningPhase16.stepsRolling7(
+            points: points, now: now, calendar: calendar)
+        XCTAssertEqual(result.segments.map(\.recordedDays), [2, 2])
+        XCTAssertEqual(result.segments.map(\.pointCount), [2, 2])
+        XCTAssertEqual(result.segments.map(\.medianValue), [8000, 8000])
+        XCTAssertEqual(result.windowPoints, 4)
+        XCTAssertEqual(result.outsideWindowPoints, 1)
+        XCTAssertEqual(result.todayPoints, 1)
+        XCTAssertEqual(result.futurePoints, 1)
+        XCTAssertTrue(result.summaryLine.contains("两段中位数相同（8000 步）"))
+        XCTAssertFalse(result.summaryLine.contains("两段有记录天数不同"))
+    }
+
+    // MARK: - 锚点-only、单段与空态
+
+    func testAnchorOnlySingleSegmentAndEmpty() {
+        // 真实页面形状：只有零点日汇总锚点，按归日所在段
+        // 计入；只有近7天有记录时此前段点名不能对照、
+        // 不报相差
+        let anchored = [
+            point(year: 2026, month: 12, day: 14, hour: 0, minute: 0, value: 9000),
+            point(year: 2026, month: 12, day: 17, hour: 0, minute: 0, value: 11000),
+        ]
+        let steps = TodayDeepeningPhase16.stepsRolling7(
+            points: anchored, now: now, calendar: calendar)
+        XCTAssertEqual(steps.windowPoints, 2)
+        XCTAssertEqual(steps.segments.map(\.recordedDays), [2, 0])
+        XCTAssertEqual(steps.segments.map(\.medianValue), [10000, nil])
+        XCTAssertTrue(steps.segments[1].lineText.contains("暂不能判断该段步数"))
+        XCTAssertTrue(steps.summaryLine.contains("日汇总点按归日所在段计入"))
+        XCTAssertTrue(steps.summaryLine.contains("此前7天暂无步数记录"))
+        XCTAssertTrue(steps.summaryLine.contains("两段不能对照"))
+        XCTAssertFalse(steps.summaryLine.contains("高约"))
+        XCTAssertFalse(steps.summaryLine.contains("低约"))
+
+        let empty = TodayDeepeningPhase16.energyRolling7(
+            points: [], now: now, calendar: calendar)
+        XCTAssertEqual(empty.windowPoints, 0)
+        XCTAssertEqual(empty.outsideWindowPoints, 0)
+        XCTAssertEqual(empty.todayPoints, 0)
+        XCTAssertEqual(empty.futurePoints, 0)
+        XCTAssertEqual(empty.segments.map(\.medianValue), [nil, nil])
+        XCTAssertTrue(empty.summaryLine.contains("暂无活动能量记录"))
+        XCTAssertTrue(empty.summaryLine.contains("没有记录不等于没活动"))
+    }
+}
