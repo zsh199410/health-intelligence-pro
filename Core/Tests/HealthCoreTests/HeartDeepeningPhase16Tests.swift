@@ -62,7 +62,7 @@ final class HeartDeepeningPhase16Tests: XCTestCase {
             .contains("中位数 77 次/分"))
         XCTAssertTrue(result.prior.lineText(label: "此前7天")
             .contains("中位数 70 次/分"))
-        XCTAssertTrue(result.summaryLine.contains("不按自然周切分")
+        XCTAssertTrue(result.summaryLine.contains("不按自然周切分"))
         XCTAssertTrue(result.summaryLine.contains("每段只有 7 天")))
         XCTAssertTrue(result.summaryLine.contains("日汇总点按归日计入"))
         XCTAssertTrue(result.summaryLine.contains("近7天高约 7 次/分"))
