@@ -446,6 +446,36 @@ struct ECGCenterView: View {
                     Text("一月至十二月逐月列，不同年份的同月合并，今天还没过完完整日不计入；90 天读窗只覆盖窗口内月份，窗外月份自然缺失、不是没有记录。逐月条数与有测天数，只描述测量习惯，不评价该不该测；各月在窗口内的天数不同，条数和占比不直接比多少，看有测天数占窗口内该月天数，某月没测只说明没测，不代表心脏正常。有不适请及时就医，不要等月份。")
                 }
                 .accessibilityIdentifier("ecg-measurement-month-calendar")
+                Section {
+                    let rolling = ECGClassificationRolling30.summarize(records: health.ecgs)
+                    Text(rolling.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(rolling.segments) { segment in
+                        Text(segment.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(segment.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类近30天对照 · 近60个完整日")
+                } footer: {
+                    Text("近30个完整日与此前30个完整日滚动对照，不按自然月切分，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；两段条数不同时占比易被单次测量左右，某类某段没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-rolling30")
+                Section {
+                    let rolling = ECGMeasurementRolling30.summarize(records: health.ecgs)
+                    Text(rolling.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(rolling.segments) { segment in
+                        Text(segment.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(segment.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量近30天对照 · 近60个完整日")
+                } footer: {
+                    Text("近30个完整日与此前30个完整日滚动对照，不按自然月切分，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
+                }
+                .accessibilityIdentifier("ecg-measurement-rolling30")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
