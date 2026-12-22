@@ -239,6 +239,7 @@ struct StressView: View {
                 stressPhase11Section
                 stressPhase12Section
                 stressPhase13Section
+                stressPhase14Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -1354,6 +1355,47 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
                     .accessibilityIdentifier("stress-recovery-weekday-calendar")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 负荷月份 · 恢复月份（Build 141）
+
+    private var stressPhase14Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let strain = StressDeepeningPhase14.strainMonthCalendar(
+            days: history.days, now: Date())
+        let recovery = StressDeepeningPhase14.recoveryMonthCalendar(
+            days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "负荷与恢复的月份",
+                              subtitle: "近 365 个完整日按一月至十二月列，不同年份的同一个月合并 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷月份", systemImage: "calendar")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-strain-month-calendar")
+                    Divider()
+                    Label("恢复月份", systemImage: "calendar.badge.checkmark")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-recovery-month-calendar")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
