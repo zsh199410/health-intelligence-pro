@@ -106,7 +106,7 @@ final class PanoramaDeepeningPhase19Tests: XCTestCase {
         XCTAssertTrue(result.summaryLine.contains("56 天对照窗都在"))
         XCTAssertTrue(result.summaryLine.contains("不是健康分数"))
         XCTAssertTrue(result.summaryLine.contains(
-            "每段 28 天，占比仍可能被连续一两周的记录左右"))
+            "每段 28 天，占比仍可能被连续一周左右的记录左右"))
         // 覆盖：两段甲/乙合起来天天有记录，
         // 记录天数均 28 天。
         let coverage = PanoramaDeepeningPhase19
