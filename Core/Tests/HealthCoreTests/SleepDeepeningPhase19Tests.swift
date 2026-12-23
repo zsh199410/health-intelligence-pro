@@ -39,7 +39,8 @@ final class SleepDeepeningPhase19Tests: XCTestCase {
 
     func testDurationRolling28() {
         // 近28天 4 夜 [480,510,450,540] 中位 495、范围 450 至 540；
-        // 此前28天 3 夜 [420,450,480] 中位 450、范围 420 至 480；
+        // 此前28天 2 夜 [420,480] 中位 450、范围 420 至 480
+        // （11-18 两夜同醒来日，按主睡眠口径同日只取最长 480）；
         // 近28天高 45 分钟，夜数不同提示。
         // 10-22 窗口之前、今天醒来、未来各 1 夜单列。
         var samples: [SleepInterval] = []
@@ -57,8 +58,8 @@ final class SleepDeepeningPhase19Tests: XCTestCase {
             samples, endingAt: now, calendar: calendar)
         XCTAssertEqual(report.rolling.segments.map(\.label),
                        ["近28天", "此前28天"])
-        XCTAssertEqual(report.rolling.segments.map(\.nights), [4, 3])
-        XCTAssertEqual(report.rolling.totalNights, 7)
+        XCTAssertEqual(report.rolling.segments.map(\.nights), [4, 2])
+        XCTAssertEqual(report.rolling.totalNights, 6)
         XCTAssertEqual(report.rolling.segments[0].medianMinutes ?? -1, 495)
         XCTAssertEqual(report.rolling.segments[0].minMinutes ?? -1, 450)
         XCTAssertEqual(report.rolling.segments[0].maxMinutes ?? -1, 540)
@@ -69,7 +70,7 @@ final class SleepDeepeningPhase19Tests: XCTestCase {
         XCTAssertTrue(report.rolling.segments[0].durationLineText.contains("8 小时 15 分钟"))
         XCTAssertTrue(report.rolling.segments[0].durationLineText.contains(
             "范围 7 小时 30 分钟至9 小时 0 分钟"))
-        XCTAssertTrue(report.rolling.durationSummaryLine.contains("近 56 个完整日共 7 夜"))
+        XCTAssertTrue(report.rolling.durationSummaryLine.contains("近 56 个完整日共 6 夜"))
         XCTAssertTrue(report.rolling.durationSummaryLine.contains("今天不进窗口"))
         XCTAssertTrue(report.rolling.durationSummaryLine.contains(
             "每段 28 天（约四周），比 21 天窗稍稳、比 30 天窗更贴近最近"))
