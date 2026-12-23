@@ -506,6 +506,36 @@ struct ECGCenterView: View {
                     Text("近7个完整日与此前7个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照不同，窗口更短，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段只有 7 天，占比更易被单次测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
                 }
                 .accessibilityIdentifier("ecg-measurement-rolling7")
+                Section {
+                    let rolling = ECGClassificationRolling14.summarize(records: health.ecgs)
+                    Text(rolling.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(rolling.segments) { segment in
+                        Text(segment.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(segment.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类近14天对照 · 近28个完整日")
+                } footer: {
+                    Text("近14个完整日与此前14个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照不同，窗口介于近7天与近30天之间，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段 14 天，比 7 天窗稍稳、比 30 天窗更贴近最近，占比仍可能被连续几次测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-rolling14")
+                Section {
+                    let rolling = ECGMeasurementRolling14.summarize(records: health.ecgs)
+                    Text(rolling.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(rolling.segments) { segment in
+                        Text(segment.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(segment.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量近14天对照 · 近28个完整日")
+                } footer: {
+                    Text("近14个完整日与此前14个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照不同，窗口介于近7天与近30天之间，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段 14 天，比 7 天窗稍稳、比 30 天窗更贴近最近，占比仍可能被连续几次测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
+                }
+                .accessibilityIdentifier("ecg-measurement-rolling14")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
