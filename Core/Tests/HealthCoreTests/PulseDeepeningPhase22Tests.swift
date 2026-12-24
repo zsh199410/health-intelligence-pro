@@ -95,7 +95,7 @@ final class PulseDeepeningPhase22Tests: XCTestCase {
                 && $0.contains("自然周分的周历")
                 && $0.contains("十五期近30天、十六期近7天、十七期近14天、")
                 && $0.contains("十八期近21天、十九期近28天、二十期近35天、"
-                && $0.contains("二十一期近42天对照口径不同"))
+                               + "二十一期近42天对照口径不同")
                 && $0.contains("49天约七周")
                 && $0.contains("比42天通常记录更多、")
                 && $0.contains("稍稳一些")
