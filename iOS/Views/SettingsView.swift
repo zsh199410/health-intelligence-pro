@@ -332,6 +332,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 184 设置二十二期：导出/覆盖近49天对照，只陈述不自动改动。
+    private var exportRolling49: SettingsDeepeningPhase22.ExportRolling49 {
+        SettingsDeepeningPhase22.exportRolling49(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageRolling49: SettingsDeepeningPhase22.CoverageRolling49 {
+        SettingsDeepeningPhase22.coverageRolling49(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -385,6 +398,7 @@ struct SettingsView: View {
                 phase19Section
                 phase20Section
                 phase21Section
+                phase22Section
                 Section("实验功能") {
                     NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
                 }
@@ -1110,6 +1124,35 @@ struct SettingsView: View {
             Text(coverageRolling42.summaryLine)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-coverage-rolling42")
+        }
+    }
+
+    // MARK: - 导出与覆盖近49天对照（设置二十二期）
+
+    @ViewBuilder
+    private var phase22Section: some View {
+        Section("导出近49天对照") {
+            ForEach(exportRolling49.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportRolling49.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-rolling49")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖近49天对照") {
+            ForEach(coverageRolling49.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageRolling49.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-rolling49")
         }
     }
 
