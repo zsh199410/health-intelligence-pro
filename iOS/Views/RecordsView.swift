@@ -189,6 +189,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase19.journalRolling28(entries: journal.entries, now: Date())
     }
 
+    private var symptomRolling35: RecordsDeepeningPhase20.Rolling {
+        RecordsDeepeningPhase20.symptomRolling35(entries: journal.entries, now: Date())
+    }
+
+    private var journalRolling35: RecordsDeepeningPhase20.Rolling {
+        RecordsDeepeningPhase20.journalRolling35(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -686,6 +694,28 @@ struct RecordsView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase19")
+                }
+                Section("记录二十期") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("症状近35天对照").font(.headline)
+                        Text(symptomRolling35.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(symptomRolling35.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志近35天对照").font(.headline)
+                        Text(journalRolling35.summaryLine)
+                            .foregroundStyle(HealthTheme.muted)
+                        ForEach(journalRolling35.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase20")
                 }
                 ForEach(MetricGroup.allCases) { group in
                     if !visibleMetrics(in: group).isEmpty {
