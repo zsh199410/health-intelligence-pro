@@ -247,6 +247,7 @@ struct StressView: View {
                 stressPhase19Section
                 stressPhase20Section
                 stressPhase21Section
+                stressPhase22Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -1690,6 +1691,47 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling42")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 负荷近49天对照 · 恢复近49天对照（Build 181）
+
+    private var stressPhase22Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let strain = StressDeepeningPhase22.strainRolling49(
+            days: history.days, now: Date())
+        let recovery = StressDeepeningPhase22.recoveryRolling49(
+            days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 8) {
+            V3SectionHeadline(title: "负荷与恢复的近49天对照",
+                              subtitle: "近49个完整日与此前49个完整日滚动对照，今天不进窗口 · 49天窗约七周、比42天稍稳、比30天记录更多但略不贴近最近 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("负荷近49天对照", systemImage: "calendar")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-strain-rolling49")
+                    Divider()
+                    Label("恢复近49天对照", systemImage: "calendar.badge.checkmark")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-recovery-rolling49")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
