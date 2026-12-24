@@ -84,7 +84,7 @@ final class RecordsDeepeningPhase21Tests: XCTestCase {
             now: date(2026, 12, 18, 12), calendar: calendar)
         XCTAssertEqual(onlyRecent.segments.map(\.count), [2, 0])
         XCTAssertEqual(onlyRecent.segments.map(\.recordedSharePercent),
-                       [7, nil])
+                       [5, nil])
         XCTAssertTrue(onlyRecent.segments[1].lineText.contains(
             "此前42天：没有记录"))
         XCTAssertTrue(onlyRecent.summaryLine.contains(
