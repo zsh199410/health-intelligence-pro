@@ -626,6 +626,36 @@ struct ECGCenterView: View {
                     Text("近35个完整日与此前35个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照不同，窗口长于近28天与近30天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 70 天对照窗，两段都在读窗内。每段 35 天约五周，比 28 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续两三周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
                 }
                 .accessibilityIdentifier("ecg-measurement-rolling35")
+                Section {
+                    let rolling = ECGClassificationRolling42.summarize(records: health.ecgs)
+                    Text(rolling.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(rolling.segments) { segment in
+                        Text(segment.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(segment.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类近42天对照 · 近84个完整日")
+                } footer: {
+                    Text("近42个完整日与此前42个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照不同，窗口长于近28天、近30天与近35天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 84 天对照窗，两段都在读窗内。每段 42 天约六周，比 35 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续三四周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
+                }
+                .accessibilityIdentifier("ecg-classification-rolling42")
+                Section {
+                    let rolling = ECGMeasurementRolling42.summarize(records: health.ecgs)
+                    Text(rolling.summaryLine)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ForEach(rolling.segments) { segment in
+                        Text(segment.lineText)
+                            .font(.subheadline)
+                            .foregroundStyle(segment.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量近42天对照 · 近84个完整日")
+                } footer: {
+                    Text("近42个完整日与此前42个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照不同，窗口长于近28天、近30天与近35天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 84 天对照窗，两段都在读窗内。每段 42 天约六周，比 35 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续三四周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
+                }
+                .accessibilityIdentifier("ecg-measurement-rolling42")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {
