@@ -142,6 +142,7 @@ struct HeartView: View {
                     heartDeepeningPhase21Card
                     heartDeepeningPhase22Card
                     heartDeepeningPhase23Card
+                    heartDeepeningPhase24Card
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -1351,6 +1352,60 @@ struct HeartView: View {
             }
         }
         .accessibilityIdentifier("heart-deepening-phase23-card")
+    }
+
+    /// 二十四期：近 63 个完整日与此前 63 个完整日滚动对照，
+    /// 不按自然周切分、与十五期近30天、十六期近7天、
+    /// 十七期近14天、十八期近21天、十九期近28天、二十期近35天、二十一期近42天、二十二期近49天、二十三期近56天对照区分，
+    /// 63 天窗约九周、长于 28 天、30 天、35 天、42 天、49 天与 56 天、比 56 天稍稳、
+    /// 比 30 天记录更多但更不贴近最近；日汇总点按归日所在段计入。任一段无记录明说
+    /// 不能对照，不填零、不套外部阈值。
+    private var heartDeepeningPhase24Card: some View {
+        let heartRateRolling = HeartRateRolling63.summarize(
+            points: health.trends["heartRate"] ?? [])
+        let oxygenRolling = OxygenRolling63.summarize(
+            points: health.trends["oxygenSaturation"] ?? [])
+        let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
+            || health.trendFailedMetricIDs.contains("oxygenSaturation")
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("心率与血氧近63天对照",
+                      systemImage: "arrow.left.arrow.right")
+                    .font(.headline).foregroundStyle(HealthTheme.ink)
+                Text("心率近63天对照")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(heartRateRolling.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(heartRateRolling.recent.lineText(label: "近63天"))
+                    .font(.caption)
+                    .foregroundStyle(heartRateRolling.recent.recordedDays > 0
+                                     ? HealthTheme.ink : HealthTheme.muted)
+                Text(heartRateRolling.prior.lineText(label: "此前63天"))
+                    .font(.caption)
+                    .foregroundStyle(heartRateRolling.prior.recordedDays > 0
+                                     ? HealthTheme.ink : HealthTheme.muted)
+                Divider()
+                Text("血氧近63天对照")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                Text(oxygenRolling.summaryLine)
+                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(oxygenRolling.recent.lineText(label: "近63天"))
+                    .font(.caption)
+                    .foregroundStyle(oxygenRolling.recent.recordedDays > 0
+                                     ? HealthTheme.ink : HealthTheme.muted)
+                Text(oxygenRolling.prior.lineText(label: "此前63天"))
+                    .font(.caption)
+                    .foregroundStyle(oxygenRolling.prior.recordedDays > 0
+                                     ? HealthTheme.ink : HealthTheme.muted)
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-deepening-phase24-card")
     }
 
     /// 日均心率分布带（30 天）+ 恢复心率小结（随扩载为 90 天记录）：只用已加载的日值趋势，
