@@ -187,9 +187,9 @@ final class PanoramaDeepeningPhase24Tests: XCTestCase {
                 categories: anchored, now: now, calendar: calendar)
         XCTAssertEqual(completeness.segments.map(\.categoryDays),
                        [6, 0])
-        // 近段 6/126≈5%，此前段 nil。
+        // 近段 6/63≈10%（1 类 × 63 天），此前段 nil。
         XCTAssertEqual(completeness.segments.map(\.completenessPercent),
-                       [5, nil])
+                       [10, nil])
         XCTAssertNil(completeness.differencePoints)
         XCTAssertEqual(completeness.windowPoints, 6)
         XCTAssertTrue(completeness.segments[1].line.contains(
