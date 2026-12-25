@@ -2311,6 +2311,39 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent77")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("完整度近84天对照").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCompletenessRecent84.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaCompletenessRecent84.segments,
+                            id: \.segment) { segment in
+                        Text(segment.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-completeness-recent84")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("覆盖近84天对照").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    Text(panoramaCoverageRecent84.summaryLine)
+                        .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(panoramaCoverageRecent84.segments,
+                            id: \.segment) { segment in
+                        Text(segment.line)
+                            .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("近84天对照为滚动口径：近 84 个完整日与紧挨着的此前 84 个完整日两段对照，今天不进窗口，不按自然周切分，与周历、近7天对照、近14天对照、近21天对照、近28天对照、近30天对照、近35天对照、近42天对照、近49天对照、近56天对照、近63天对照、近70天对照、近77天对照口径不同；每段 84 天约十二周，比 77 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续九十周的记录左右，只看个大概；五类体征只读近 400 天、主睡眠只读近 186 天，168 天对照窗都在读取窗内；日汇总点按归日所在段计入；任一段没有记录时不能对照、不填零；没有记录不等于当时身体异常，缺失不等于正常。")
+                        .font(.caption).foregroundStyle(HealthTheme.v3Muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier(
+                    "today-panorama-coverage-recent84")
                 Text("迷你趋势为\(panoramaRange.title)每日中位数，缺测的日子不补；偏离是和自己的个人基线比，只提示变化，不作诊断，也没有合成总分。")
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
             }
@@ -2759,6 +2792,28 @@ struct TodayView: View {
     private var panoramaCoverageRecent77:
         PanoramaDeepeningPhase26.CoverageComparison {
         PanoramaDeepeningPhase26.coverageRecent77Comparison(
+            categories: panoramaCategories, now: .now)
+    }
+
+    /// Build 205 全景二十七期：完整度近84天对照与
+    /// 覆盖近84天对照（近 84 个完整日与此前 84 个
+    /// 完整日滚动对照，不按自然周切分，与周历、
+    /// 近7天对照、近14天对照、近21天对照、近28天
+    /// 对照、近30天对照、近35天对照、近42天对照、
+    /// 近49天对照、近56天对照、近63天对照、近70天
+    /// 对照、近77天对照口径不同；每段 84 天约十二周，
+    /// 比 77 天窗稍稳，占比仍可能被连续九十周的
+    /// 记录左右）。168 天窗都在读取窗内，任一段
+    /// 无记录不能对照、不填零。
+    private var panoramaCompletenessRecent84:
+        PanoramaDeepeningPhase27.CompletenessComparison {
+        PanoramaDeepeningPhase27.completenessRecent84Comparison(
+            categories: panoramaCategories, now: .now)
+    }
+
+    private var panoramaCoverageRecent84:
+        PanoramaDeepeningPhase27.CoverageComparison {
+        PanoramaDeepeningPhase27.coverageRecent84Comparison(
             categories: panoramaCategories, now: .now)
     }
 
