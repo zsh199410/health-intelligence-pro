@@ -1019,6 +1019,19 @@ struct TodayView: View {
         let energyRolling70 = TodayDeepeningPhase25.energyRolling70(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
+        /// Build 203 今日二十六期：步数近77天对照 +
+        /// 能量近77天对照。复用步数与活动能量趋势
+        /// （已扩载 800 天，Core 内切近 154 个完整日）；
+        /// 日汇总零点锚点按归日所在段计入，滚动窗口
+        /// 不按自然周切分，窗口长于近28天、近30天、
+        /// 近35天、近42天、近49天、近56天、近63天与近70天，
+        /// 任一段无记录不能对照。
+        let stepsRolling77 = TodayDeepeningPhase26.stepsRolling77(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energyRolling77 = TodayDeepeningPhase26.energyRolling77(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
             Text("步数星期几与能量星期几").font(.headline).foregroundStyle(HealthTheme.v3Ink)
             Label("步数星期几", systemImage: "calendar")
@@ -1326,6 +1339,30 @@ struct TodayView: View {
             Text(energyRolling70.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling70.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Text("步数近77天对照与能量近77天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-phase26")
+            Label("步数近77天对照", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-rolling77")
+            Text(stepsRolling77.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(stepsRolling77.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量近77天对照", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-rolling77")
+            Text(energyRolling77.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energyRolling77.segments) { segment in
                 Text(segment.lineText)
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
