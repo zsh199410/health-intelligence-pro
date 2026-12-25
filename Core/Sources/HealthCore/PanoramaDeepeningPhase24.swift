@@ -159,7 +159,7 @@ public enum PanoramaDeepeningPhase24 {
                 + "不代表身体状态；完整度只说明记录齐不齐，"
                 + "不是健康分数，完整度低只说明记录少、"
                 + "不等于身体差，缺失不等于正常；每段 63 天，占比仍可能被连续"
-                + "五周左右的记录左右，只看个大概。"
+                + "六周左右的记录左右，只看个大概。"
         }
         return CompletenessComparison(
             segments: segments,
