@@ -1,0 +1,380 @@
+import Foundation
+
+/// Build 150 身体全景十六期：完整度近7天对照与
+/// 覆盖近7天对照。
+/// 新口径（滚动对照）：近 7 个完整日
+/// [今日-7 天, 今日) 与紧挨着的此前 7 个完整日
+/// [今日-14 天, 今日-7 天) 两段对照，今天不进
+/// 窗口。与七期周历（8 个完整自然周+本周至今
+/// 单列）、十五期近30天对照（近 30 个完整日与
+/// 此前 30 个完整日）明确区分：本期不按自然周
+/// 切分、窗口更短，只看最近两段等长短窗；每段
+/// 只有 7 天，占比更易被单日记录左右，只看个
+/// 大概。五类体征只读近 400 天、主睡眠只读
+/// 近 186 天，14 天对照窗都在读取窗内，汇总与
+/// 页面仍明示读窗。零点锚定的日汇总点归日日期
+/// 明确，按归日所在段正常计入（与十一期时段口径
+/// 单列排除不同）。任一段无记录时明说不能对照、
+/// 该段百分比为 nil 不填零。两者都只描述记录
+/// 齐不齐、覆盖到几天，不是健康分数；两段相差
+/// 只提示记录习惯与佩戴差异，不代表身体状态，
+/// 完整度低只说明记录少不等于身体差，缺失不
+/// 等于正常，读取失败单独成态、不进分母。
+public enum PanoramaDeepeningPhase16 {
+
+    public typealias CategoryInput = PanoramaDeepening.CategoryInput
+
+    /// 每段天数：近 7 个完整日与此前 7 个完整日。
+    public static let segmentDays = 7
+
+    /// 对照段（近段在前、此前段在后）。
+    public enum Segment: CaseIterable, Equatable, Hashable {
+        case recent
+        case prior
+
+        public var label: String {
+            switch self {
+            case .recent: return "近7天"
+            case .prior: return "此前7天"
+            }
+        }
+    }
+
+    // MARK: - 完整度近7天对照（两段类·天占比）
+
+    public struct CompletenessSegment: Equatable {
+        public let segment: Segment
+        /// 该段天数（恒为 7）。
+        public let daysInWindow: Int
+        /// 该段各类有记录天数之和（类·天，同类同日多点算一天）。
+        public let categoryDays: Int
+        /// 应有类·天（可统计类数 × 7）。
+        public let possibleCategoryDays: Int
+        /// 该段完整度百分比；无可统计指标、或该段暂无
+        /// 记录（不能对照）时为 nil，不填零。
+        public let completenessPercent: Int?
+        public let line: String
+    }
+
+    public struct CompletenessComparison: Equatable {
+        /// 固定顺序：近7天、此前7天。
+        public let segments: [CompletenessSegment]
+        /// 两段内计入的记录点数（含零点锚定的日汇总点）。
+        public let windowPoints: Int
+        /// 两段外的记录点数（早于 14 天窗、今天与未来，已排除）。
+        public let outsideWindowPoints: Int
+        /// 本轮读取失败的指标名（不进分母）。
+        public let readFailedCategoryNames: [String]
+        /// 近段减此前段的完整度差（未四舍五入百分点）；
+        /// 任一段无记录或无可统计指标时为 nil（不能对照）。
+        public let differencePoints: Double?
+        public let summaryLine: String
+    }
+
+    /// 近 7 个完整日与此前 7 个完整日逐段算完整度
+    /// （类·天占比），相差用未四舍五入值、渲染一位
+    /// 小数个百分点，只描述不判哪段更好。
+    public static func completenessRecent7Comparison(
+        categories: [CategoryInput], now: Date,
+        calendar: Calendar = .current) -> CompletenessComparison {
+        let scan = scanPoints(categories: categories, now: now,
+                              calendar: calendar)
+        let segments = Segment.allCases.map { segment
+            -> CompletenessSegment in
+            let days = scan.categoryDays[segment] ?? 0
+            let possible = scan.usableCount * segmentDays
+            let percentValue = (scan.usableCount > 0 && days > 0)
+                ? percent(days, possible) : nil
+            let line: String
+            if scan.usableCount == 0 {
+                line = "\(segment.label)：本轮没有可统计的指标，"
+                    + "暂不能判断完整度（不等于没有记录）"
+            } else if days == 0 {
+                line = "\(segment.label)：这 7 个完整日里暂无记录，"
+                    + "暂不能判断完整度（不填零，"
+                    + "不等于没有记录）"
+            } else {
+                line = "\(segment.label)：完整度 \(percentValue ?? 0)%"
+                    + "（记录 \(days)/\(possible) 类·天）"
+            }
+            return CompletenessSegment(
+                segment: segment, daysInWindow: segmentDays,
+                categoryDays: days,
+                possibleCategoryDays: possible,
+                completenessPercent: percentValue, line: line)
+        }
+        let recentDays = scan.categoryDays[.recent] ?? 0
+        let priorDays = scan.categoryDays[.prior] ?? 0
+        let possible = scan.usableCount * segmentDays
+        let difference: Double? = (scan.usableCount > 0
+                                   && recentDays > 0 && priorDays > 0)
+            ? (Double(recentDays) - Double(priorDays))
+                / Double(possible) * 100 : nil
+        let summary: String
+        if scan.usableCount == 0 {
+            summary = "完整度近7天对照：本轮指标读取失败，"
+                + "暂不能判断两段记录齐不齐"
+                + "（不等于没有记录）。"
+        } else if recentDays == 0 && priorDays == 0 {
+            summary = "完整度近7天对照：近 14 个完整日里"
+                + "暂无记录，两段都暂不能判断、不能对照"
+                + "（不填零）；这不等于没有记录。完整度只"
+                + "说明记录齐不齐，不是健康分数。"
+        } else if recentDays == 0 || priorDays == 0 {
+            let emptyLabel = recentDays == 0 ? "近7天" : "此前7天"
+            summary = "完整度近7天对照：\(emptyLabel)暂无记录，"
+                + "两段不能对照（无记录一段不填零，"
+                + "不等于没有记录）。完整度只说明记录齐不齐，"
+                + "不是健康分数，完整度低只说明记录少、"
+                + "不等于身体差。"
+        } else {
+            let recentPercent = segments[0].completenessPercent ?? 0
+            let priorPercent = segments[1].completenessPercent ?? 0
+            let diff = difference ?? 0
+            let direction = diff > 0 ? "高" : (diff < 0 ? "低" : "相同")
+            var text = "完整度近7天对照：近7天完整度 "
+                + "\(recentPercent)%（记录 \(recentDays)/\(possible) "
+                + "类·天），此前7天 \(priorPercent)%"
+                + "（记录 \(priorDays)/\(possible) 类·天）"
+            if diff == 0 {
+                text += "，两段相同，相差 0.0 个百分点"
+            } else {
+                text += "，近7天比此前7天\(direction)，相差 "
+                    + "\(oneDecimal(abs(diff))) 个百分点"
+            }
+            summary = text + "。五类体征只读近 400 天、"
+                + "主睡眠只读近 186 天，14 天对照窗都在"
+                + "读取窗内；相差只提示记录习惯与佩戴差异，"
+                + "不代表身体状态；完整度只说明记录齐不齐，"
+                + "不是健康分数，完整度低只说明记录少、"
+                + "不等于身体差，缺失不等于正常；每段只有"
+                + " 7 天，占比更易被单日记录左右，只看个大概。"
+        }
+        return CompletenessComparison(
+            segments: segments,
+            windowPoints: scan.windowPoints,
+            outsideWindowPoints: scan.outsideWindowPoints,
+            readFailedCategoryNames: scan.failedNames,
+            differencePoints: difference,
+            summaryLine: summary)
+    }
+
+    // MARK: - 覆盖近7天对照（两段至少一类记录天数）
+
+    public struct CoverageSegment: Equatable {
+        public let segment: Segment
+        /// 该段天数（恒为 7）。
+        public let daysInWindow: Int
+        /// 该段至少有一类记录的天数。
+        public let recordedDays: Int
+        /// 至少一类记录天数占该段 7 天百分比；无可
+        /// 统计指标、或该段暂无记录（不能对照）时为
+        /// nil，不填零。
+        public let recordedPercent: Int?
+        /// 该段至少有一天记录的指标类数。
+        public let coveredCategories: Int
+        /// 可统计指标类数（读取失败不进分母）。
+        public let usableCategories: Int
+        /// 该段一天记录都没有的指标名。
+        public let uncoveredNames: [String]
+        public let line: String
+    }
+
+    public struct CoverageComparison: Equatable {
+        /// 固定顺序：近7天、此前7天。
+        public let segments: [CoverageSegment]
+        public let windowPoints: Int
+        public let outsideWindowPoints: Int
+        public let readFailedCategoryNames: [String]
+        /// 近段减此前段的记录天数占比差（未四舍五入
+        /// 百分点）；任一段无记录或无可统计指标时为
+        /// nil（不能对照）。
+        public let differencePoints: Double?
+        public let summaryLine: String
+    }
+
+    /// 近 7 个完整日与此前 7 个完整日逐段看至少
+    /// 一类记录的天数与占比，并列该段覆盖到几类。
+    /// 任一段无记录时明说不能对照，不报占比 0%。
+    public static func coverageRecent7Comparison(
+        categories: [CategoryInput], now: Date,
+        calendar: Calendar = .current) -> CoverageComparison {
+        let scan = scanPoints(categories: categories, now: now,
+                              calendar: calendar)
+        let segments = Segment.allCases.map { segment
+            -> CoverageSegment in
+            let recorded = scan.recordedDays[segment] ?? 0
+            let coveredNames = scan.coveredNames[segment] ?? []
+            let uncovered = scan.usableNames.filter {
+                !coveredNames.contains($0)
+            }
+            let percentValue = (scan.usableCount > 0 && recorded > 0)
+                ? percent(recorded, segmentDays) : nil
+            let line: String
+            if scan.usableCount == 0 {
+                line = "\(segment.label)：本轮没有可统计的指标，"
+                    + "暂不能判断覆盖（不等于没有记录）"
+            } else if recorded == 0 {
+                line = "\(segment.label)：这 7 个完整日里暂无记录，"
+                    + "暂不能判断覆盖到几天（不填零，"
+                    + "不等于没有记录）"
+            } else {
+                var text = "\(segment.label)：至少一类记录 "
+                    + "\(recorded)/\(segmentDays) 天"
+                    + "（\(percentValue ?? 0)%），覆盖 "
+                    + "\(coveredNames.count)/\(scan.usableCount) 类"
+                if !uncovered.isEmpty {
+                    text += "；\(uncovered.joined(separator: "、"))"
+                        + "该段暂无记录（缺失不等于正常）"
+                }
+                line = text
+            }
+            return CoverageSegment(
+                segment: segment, daysInWindow: segmentDays,
+                recordedDays: recorded,
+                recordedPercent: percentValue,
+                coveredCategories: coveredNames.count,
+                usableCategories: scan.usableCount,
+                uncoveredNames: uncovered, line: line)
+        }
+        let recentRecorded = scan.recordedDays[.recent] ?? 0
+        let priorRecorded = scan.recordedDays[.prior] ?? 0
+        let difference: Double? = (scan.usableCount > 0
+                                   && recentRecorded > 0
+                                   && priorRecorded > 0)
+            ? (Double(recentRecorded) - Double(priorRecorded))
+                / Double(segmentDays) * 100 : nil
+        let summary: String
+        if scan.usableCount == 0 {
+            summary = "覆盖近7天对照：本轮指标读取失败，"
+                + "暂不能判断两段覆盖到几天"
+                + "（不等于没有记录）。"
+        } else if recentRecorded == 0 && priorRecorded == 0 {
+            summary = "覆盖近7天对照：近 14 个完整日里"
+                + "暂无记录，两段都暂不能判断、不能对照"
+                + "（不填零）；这不等于没有记录。覆盖只"
+                + "说明记录到几天，不是健康分数。"
+        } else if recentRecorded == 0 || priorRecorded == 0 {
+            let emptyLabel = recentRecorded == 0 ? "近7天" : "此前7天"
+            summary = "覆盖近7天对照：\(emptyLabel)暂无记录，"
+                + "两段不能对照（无记录一段不填零，"
+                + "不等于没有记录）。覆盖只说明记录到几天，"
+                + "不是健康分数，缺失不等于正常。"
+        } else {
+            let recentPercent = segments[0].recordedPercent ?? 0
+            let priorPercent = segments[1].recordedPercent ?? 0
+            let diff = difference ?? 0
+            let direction = diff > 0 ? "多" : (diff < 0 ? "少" : "相同")
+            var text = "覆盖近7天对照：近7天至少一类记录 "
+                + "\(recentRecorded)/\(segmentDays) 天"
+                + "（\(recentPercent)%），此前7天 "
+                + "\(priorRecorded)/\(segmentDays) 天"
+                + "（\(priorPercent)%）"
+            if diff == 0 {
+                text += "，两段相同，相差 0.0 个百分点"
+            } else {
+                text += "，近7天比此前7天\(direction)，相差 "
+                    + "\(oneDecimal(abs(diff))) 个百分点"
+            }
+            summary = text + "。五类体征只读近 400 天、"
+                + "主睡眠只读近 186 天，14 天对照窗都在"
+                + "读取窗内；相差只提示记录习惯与佩戴差异，"
+                + "不代表身体状态；覆盖只说明记录到几天，"
+                + "不是健康分数，某段没覆盖到只说明那段"
+                + "没记录到，不等于身体异常，缺失不等于正常；"
+                + "每段只有 7 天，占比更易被单日记录左右，"
+                + "只看个大概。"
+        }
+        return CoverageComparison(
+            segments: segments,
+            windowPoints: scan.windowPoints,
+            outsideWindowPoints: scan.outsideWindowPoints,
+            readFailedCategoryNames: scan.failedNames,
+            differencePoints: difference,
+            summaryLine: summary)
+    }
+
+    // MARK: - 内部计算
+
+    private struct Scan {
+        let usableCount: Int
+        let usableNames: [String]
+        let failedNames: [String]
+        let windowPoints: Int
+        let outsideWindowPoints: Int
+        /// 逐段类·天（同类同日只算一天）。
+        let categoryDays: [Segment: Int]
+        /// 逐段至少一类记录的天数。
+        let recordedDays: [Segment: Int]
+        /// 逐段有记录的指标名（按输入顺序）。
+        let coveredNames: [Segment: [String]]
+    }
+
+    /// 扫一遍全部记录点：近段 [今日-7 天, 今日)、
+    /// 此前段 [今日-14 天, 今日-7 天)，今天与未来、
+    /// 14 天窗外单列；零点锚定的日汇总点按归日所在
+    /// 段正常计入；非有限值剔除不计数。
+    private static func scanPoints(categories: [CategoryInput],
+                                   now: Date,
+                                   calendar: Calendar) -> Scan {
+        let today = calendar.startOfDay(for: now)
+        let recentStart = calendar.date(byAdding: .day,
+                                        value: -segmentDays,
+                                        to: today) ?? today
+        let windowStart = calendar.date(byAdding: .day,
+                                        value: -2 * segmentDays,
+                                        to: today) ?? today
+        let usable = categories.filter { !$0.readFailed }
+        var windowPoints = 0
+        var outside = 0
+        var categoryDays: [Segment: Int] = [:]
+        var recordedDayKeys: [Segment: Set<String>] = [:]
+        var coveredNames: [Segment: [String]] = [:]
+        for category in usable {
+            var seen: Set<String> = []
+            var segmentsSeen: Set<Segment> = []
+            for point in category.points where point.value.isFinite {
+                let day = calendar.startOfDay(for: point.recordedAt)
+                guard day >= windowStart && day < today else {
+                    outside += 1
+                    continue
+                }
+                windowPoints += 1
+                let segment: Segment = day >= recentStart
+                    ? .recent : .prior
+                segmentsSeen.insert(segment)
+                let dayKey = "\(day.timeIntervalSince1970)"
+                recordedDayKeys[segment, default: []].insert(dayKey)
+                let key = "\(segment.label)|\(dayKey)"
+                if seen.insert(key).inserted {
+                    categoryDays[segment, default: 0] += 1
+                }
+            }
+            for segment in Segment.allCases
+            where segmentsSeen.contains(segment) {
+                coveredNames[segment, default: []].append(category.name)
+            }
+        }
+        return Scan(
+            usableCount: usable.count,
+            usableNames: usable.map(\.name),
+            failedNames: categories.filter(\.readFailed).map(\.name),
+            windowPoints: windowPoints,
+            outsideWindowPoints: outside,
+            categoryDays: categoryDays,
+            recordedDays: recordedDayKeys.mapValues(\.count),
+            coveredNames: coveredNames)
+    }
+
+    private static func percent(_ numerator: Int,
+                                _ denominator: Int) -> Int? {
+        denominator > 0
+            ? Int((Double(numerator) / Double(denominator) * 100).rounded())
+            : nil
+    }
+
+    /// 百分点差渲染一位小数（相差本身用未四舍五入值）。
+    private static func oneDecimal(_ value: Double) -> String {
+        String(format: "%.1f", value)
+    }
+}

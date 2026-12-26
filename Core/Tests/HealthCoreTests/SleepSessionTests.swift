@@ -76,4 +76,51 @@ final class SleepSessionTests: XCTestCase {
                                 end: Date(timeIntervalSince1970: 1_700_000_000), stage: .core)
         XCTAssertNil(SleepSession.window(from: [bad]))
     }
+
+    // MARK: - Main sleep vs nap (P0-3 F2)
+
+    private var shanghai: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        return calendar
+    }
+
+    private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        shanghai.date(from: DateComponents(year: 2026, month: 12, day: day,
+                                           hour: hour, minute: minute))!
+    }
+
+    func testNapDoesNotDisplaceMainNightSleep() throws {
+        // Night 23:12 -> 07:00 (468 min) plus a 40 min afternoon nap.
+        let night = SleepInterval(start: at(12, 23, 12), end: at(13, 7), stage: .core)
+        let nap = SleepInterval(start: at(13, 14, 20), end: at(13, 15), stage: .core)
+        let result = try XCTUnwrap(SleepSession.mainSleep(from: [nap, night], calendar: shanghai))
+        XCTAssertEqual(result.main.asleepMinutes, 468)
+        XCTAssertEqual(result.main.window.upperBound, at(13, 7))
+        XCTAssertEqual(result.nap?.asleepMinutes, 40)
+    }
+
+    func testOnlyNapFallsBackToLatestSession() throws {
+        let nap = SleepInterval(start: at(13, 14, 20), end: at(13, 15), stage: .core)
+        let result = try XCTUnwrap(SleepSession.mainSleep(from: [nap], calendar: shanghai))
+        XCTAssertEqual(result.main.asleepMinutes, 40)
+        XCTAssertNil(result.nap)
+    }
+
+    func testMostRecentNightWinsOverPreviousNight() throws {
+        let previous = SleepInterval(start: at(11, 23), end: at(12, 7), stage: .core)
+        let recent = SleepInterval(start: at(12, 23, 30), end: at(13, 6, 30), stage: .core)
+        let result = try XCTUnwrap(SleepSession.mainSleep(from: [previous, recent], calendar: shanghai))
+        XCTAssertEqual(result.main.asleepMinutes, 420)
+        XCTAssertNil(result.nap)
+    }
+
+    func testMorningSecondSegmentIsNotLabelledNap() throws {
+        // Long night waking: 23:00-03:00 then 05:30-07:00 (gap > 2h).
+        let first = SleepInterval(start: at(12, 23), end: at(13, 3), stage: .core)
+        let second = SleepInterval(start: at(13, 5, 30), end: at(13, 7), stage: .core)
+        let result = try XCTUnwrap(SleepSession.mainSleep(from: [first, second], calendar: shanghai))
+        XCTAssertEqual(result.main.asleepMinutes, 240)
+        XCTAssertNil(result.nap)
+    }
 }

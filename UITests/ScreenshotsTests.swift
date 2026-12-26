@@ -36,15 +36,15 @@ final class ScreenshotsTests: XCTestCase {
 
     func testPPGIdleScreenshot() {
         launch(light: true, largeText: false)
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
         let settings = app.buttons["设置与隐私"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         XCTAssertTrue(app.navigationBars["设置与隐私"].waitForExistence(timeout: 10))
         let ppg = app.buttons["指尖脉搏信号采集"]
-        for _ in 0..<5 {
+        // Build 75: settings gained authorization/coverage/storage
+        // sections above this entry; allow more swipes to reach it.
+        for _ in 0..<12 {
             if ppg.exists && ppg.isHittable { break }
             app.swipeUp()
         }
@@ -64,9 +64,9 @@ final class ScreenshotsTests: XCTestCase {
         // diagram and the guide section, not only the scrolled tail.
         app.swipeDown()
         capture("ppg-idle", prefix: "light")
-        // The guide sheet opens from the "放置示意图" button below the
+        // The guide sheet opens from the "查看完整放置指南" button below the
         // status line; scroll it into view, open it and dismiss it.
-        let guideButton = app.buttons["放置示意图"]
+        let guideButton = app.buttons["查看完整放置指南"]
         for _ in 0..<5 {
             if guideButton.exists && guideButton.isHittable { break }
             app.swipeUp()
@@ -84,9 +84,7 @@ final class ScreenshotsTests: XCTestCase {
 
     func testECGCenterAndTrendLibraryOpenWithoutMeasurements() {
         launch(light: true, largeText: false)
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
 
         tapTab("心脏")
         let ecg = app.buttons["ecg-center-entry"]
@@ -103,16 +101,15 @@ final class ScreenshotsTests: XCTestCase {
 
     func testBuild26UpdateCenterOpens() {
         launch(light: true, largeText: false)
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
         let settings = app.buttons["设置与隐私"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         XCTAssertTrue(app.navigationBars["设置与隐私"].waitForExistence(timeout: 10))
         // The About section sits below the fold in the settings Form.
         let entry = app.buttons["update-center-entry"]
-        for _ in 0..<5 {
+        // Build 75: longer settings Form (see above); swipe further.
+        for _ in 0..<12 {
             if entry.exists && entry.isHittable { break }
             app.swipeUp()
         }
@@ -122,20 +119,23 @@ final class ScreenshotsTests: XCTestCase {
         let check = app.buttons["update-center-check-button"]
         XCTAssertTrue(check.waitForExistence(timeout: 10))
         check.tap()
-        XCTAssertTrue(app.staticTexts["有新版本"].waitForExistence(timeout: 10))
-        let download = app.buttons["update-center-download-button"]
-        XCTAssertTrue(download.waitForExistence(timeout: 10))
-        download.tap()
-        XCTAssertTrue(app.staticTexts["完整性校验通过"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["分享至 LCsign"].exists)
+        // Real NAS check (Build 56): any terminal state is valid here;
+        // do not download the real IPA inside the screenshot test.
+        let deadline = Date().addingTimeInterval(30)
+        var terminal = false
+        while Date() < deadline && !terminal {
+            terminal = app.staticTexts["有新版本"].exists
+                || app.staticTexts["已是最新版"].exists
+                || app.staticTexts["检查未完成"].exists
+            if !terminal { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        XCTAssertTrue(terminal)
         capture("update-center", prefix: "light")
     }
 
     func testBuild26RecoveryPageOpens() {
         launch(light: true, largeText: false)
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
 
         tapTab("心脏")
         let entry = app.buttons["cardiovascular-recovery-entry"]
@@ -152,9 +152,7 @@ final class ScreenshotsTests: XCTestCase {
 
     func testBuild26SleepHistoryOpens() {
         launch(light: true, largeText: false)
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
 
         tapTab("睡眠")
         XCTAssertTrue(app.navigationBars["睡眠健康"].waitForExistence(timeout: 10))
@@ -184,9 +182,7 @@ final class ScreenshotsTests: XCTestCase {
 
     func testBuild27RecoveryPageOpens() {
         launch(light: true, largeText: false)
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
 
         tapTab("心脏")
         let entry = app.buttons["autonomic-recovery-entry"]
@@ -202,9 +198,7 @@ final class ScreenshotsTests: XCTestCase {
         // (no HealthKit data), so open the page through the screenshot
         // launch argument instead of tapping the module card.
         launch(light: true, largeText: false, extraArguments: ["-openEnergyPageForScreenshots"])
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
         XCTAssertTrue(app.navigationBars["身体能量"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["精力与疲劳，是你自己的记录"].waitForExistence(timeout: 10))
         capture("energy", prefix: "light")
@@ -217,9 +211,7 @@ final class ScreenshotsTests: XCTestCase {
         // data without error), so the score button must exist; a missing
         // button is a failure, not a vacuous pass.
         launch(light: true, largeText: false, extraArguments: ["-openEnergyPageForScreenshots"])
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
         XCTAssertTrue(app.navigationBars["身体能量"].waitForExistence(timeout: 10))
         let scoreButton = app.buttons["精力5分"]
         XCTAssertTrue(scoreButton.waitForExistence(timeout: 10))
@@ -234,9 +226,7 @@ final class ScreenshotsTests: XCTestCase {
         // shown always comes from the store, never from optimistic
         // local state.
         launch(light: true, largeText: false, extraArguments: ["-openEnergyPageForScreenshots"])
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
         XCTAssertTrue(app.navigationBars["身体能量"].waitForExistence(timeout: 10))
         let scoreButton = app.buttons["精力5分"]
         XCTAssertTrue(scoreButton.waitForExistence(timeout: 10))
@@ -252,9 +242,7 @@ final class ScreenshotsTests: XCTestCase {
 
     func testBuild27SleepGoalOpens() {
         launch(light: true, largeText: false)
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
 
         tapTab("睡眠")
         XCTAssertTrue(app.staticTexts["睡眠目标与短缺"].waitForExistence(timeout: 10))
@@ -266,9 +254,7 @@ final class ScreenshotsTests: XCTestCase {
         // (no HealthKit data), so open the page through the screenshot
         // launch argument instead of tapping the module card.
         launch(light: true, largeText: false, extraArguments: ["-openTrainingLoadPageForScreenshots"])
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
         XCTAssertTrue(app.navigationBars["运动负荷"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["训练负荷来自真实训练与你的主观用力评分（RPE）"].waitForExistence(timeout: 10))
         capture("training-load", prefix: "light")
@@ -288,9 +274,7 @@ final class ScreenshotsTests: XCTestCase {
 
     func testBuild27LargeTextRecoveryPageOpens() {
         launch(light: true, largeText: true)
-        let skip = app.buttons["跳过"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10))
-        skip.tap()
+        skipOnboarding()
 
         tapTab("心脏")
         let entry = app.buttons["autonomic-recovery-entry"]
@@ -305,8 +289,47 @@ final class ScreenshotsTests: XCTestCase {
         capture("recovery-baseline", prefix: "large-text")
     }
 
+    /// Dismiss a system permission alert (Health/camera) or the app's
+    /// own 提示 alert if one is covering the welcome sheet. Returns
+    /// true when an alert was handled. Assertions afterwards still
+    /// decide the outcome — this only removes interruptions.
+    @discardableResult
+    private func dismissInterruptionIfPresent() -> Bool {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for name in ["允许", "Allow", "好", "OK"] {
+            let button = springboard.buttons[name]
+            if button.exists && button.isHittable { button.tap(); return true }
+        }
+        let ok = app.buttons["好的"]
+        if ok.exists && ok.isHittable { ok.tap(); return true }
+        return false
+    }
+
+    /// Wait for the welcome 跳过 button, clearing interruptions, and
+    /// tap it once hittable. First launch on a cold simulator can take
+    /// well over 10s to present the sheet.
+    private func skipOnboarding() {
+        let skip = app.buttons["跳过"]
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline {
+            if skip.exists && skip.isHittable { skip.tap(); return }
+            dismissInterruptionIfPresent()
+            if skip.waitForExistence(timeout: 2) && skip.isHittable {
+                skip.tap(); return
+            }
+        }
+        XCTAssertTrue(skip.exists && skip.isHittable, "welcome 跳过 button never became hittable")
+        skip.tap()
+    }
+
     private func launch(light: Bool, largeText: Bool, extraArguments: [String] = []) {
         app = XCUIApplication()
+        addUIInterruptionMonitor(withDescription: "系统权限弹窗") { alert in
+            for name in ["允许", "Allow", "好", "OK"] where alert.buttons[name].exists {
+                alert.buttons[name].tap(); return true
+            }
+            return false
+        }
         // Force the app process into light/dark via launch argument.
         // XCUIDevice.shared.appearance is an async simulator-level change
         // that did not reach the app in CI (#43/#48: dark and large-text
@@ -325,9 +348,15 @@ final class ScreenshotsTests: XCTestCase {
 
     private func captureAllPages(prefix: String) {
         // 1/7 welcome (first-launch screen).
-        XCTAssertTrue(app.staticTexts["读懂健康，从真实数据开始"].waitForExistence(timeout: 10))
+        let welcomeDeadline = Date().addingTimeInterval(30)
+        while app.staticTexts["读懂健康，从真实数据开始"].exists == false
+                && Date() < welcomeDeadline {
+            dismissInterruptionIfPresent()
+            _ = app.staticTexts["读懂健康，从真实数据开始"].waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(app.staticTexts["读懂健康，从真实数据开始"].exists)
         capture("welcome", prefix: prefix)
-        app.buttons["跳过"].tap()
+        skipOnboarding()
 
         // 2/7 today.
         XCTAssertTrue(app.staticTexts["读懂身体的每一天"].waitForExistence(timeout: 10))

@@ -71,7 +71,7 @@ public struct RecoveryLoadReport: Sendable {
                 workouts: [RatedWorkout], confirmedWorkoutDays: Set<Date>) {
         self.calendar = calendar
         self.asOf = asOf
-        let target = targetMinutes.flatMap { $0.isFinite && $0 > 0 && $0 <= 1440 ? $0 : nil }
+        let target = SleepTargetPolicy.validated(targetMinutes)
         sleepTargetMinutes = target
         let today = calendar.startOfDay(for: asOf)
         let firstDay = calendar.date(byAdding: .day, value: -period.rawValue, to: today)!
