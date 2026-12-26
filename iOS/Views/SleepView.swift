@@ -145,6 +145,8 @@ struct SleepView: View {
                     deepRolling77Section
                     durationRolling84Section
                     deepRolling84Section
+                    durationRolling91Section
+                    deepRolling91Section
                     activityWeeklySection
                     vitalsTrendSection
                     sleepCalendarSection
@@ -2180,6 +2182,59 @@ struct SleepView: View {
             }
         }
         .accessibilityIdentifier("sleep-deep-rolling84")
+    }
+
+    // MARK: Build 211 睡眠深化二十八期：时长近91天对照 / 深睡占比近91天对照
+    @ViewBuilder private var durationRolling91Section: some View {
+        SectionHeadline(title: "时长近91天对照", subtitle: "近91个完整日与此前91个完整日主睡眠 · 按醒来日分段")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase28 {
+                    ForEach(report.rolling.segments, id: \.label) { segment in
+                        Text(segment.durationLineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.rolling.durationSummaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取时长近91天对照")
+                }
+                Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照、近49天对照、近56天对照、近63天对照、近70天对照、近77天对照、近84天对照口径不同；每段 91 天（约十三周），比 84 天窗稍稳、比 30 天窗记录更多但更不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与深睡占睡着时长比例构成，不是苹果评分。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-duration-rolling91")
+    }
+
+    @ViewBuilder private var deepRolling91Section: some View {
+        SectionHeadline(title: "深睡占比近91天对照", subtitle: "近91个完整日与此前91个完整日主睡眠 · 深睡占睡着时长")
+        HealthCard {
+            VStack(alignment: .leading, spacing: 9) {
+                if let report = health.sleepPhase28 {
+                    ForEach(report.rolling.segments, id: \.label) { segment in
+                        Text(segment.deepLineText)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(report.rolling.deepSummaryLine)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if health.sleepCalendarFailed {
+                    Text("睡眠历史读取失败，下拉刷新后重试。")
+                        .font(.subheadline)
+                } else {
+                    ProgressView("读取深睡占比近91天对照")
+                }
+                Text("深睡占比为每夜深睡时长占睡着时长的比例，只统计有分期记录的夜；没有分期记录不等于没有深睡，没记录不等于没睡，没有记录不等于没睡好。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        .accessibilityIdentifier("sleep-deep-rolling91")
     }
 
     @ViewBuilder private var activityWeeklySection: some View {
