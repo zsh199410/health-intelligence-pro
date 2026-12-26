@@ -52,7 +52,7 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {
                     pageHeading
                     if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8; todayPhase9; todayPhase10; todayPhase11; todayPhase12; todayPhase13 }
                     stateContent
@@ -66,9 +66,9 @@ struct TodayView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { Task { await health.refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                    Button { Task { await health.refresh() } } label: { Image(systemName: "arrow.clockwise").frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel("刷新健康数据").disabled(health.isLoading)
-                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                    Button { showSettings = true } label: { Image(systemName: "gearshape").frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel("设置与隐私")
                 }
             }
@@ -148,7 +148,12 @@ struct TodayView: View {
     }
 
     private var pageHeading: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
+            Capsule()
+                .fill(LinearGradient(colors: [HealthTheme.v3BrandText, HealthTheme.recovery],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(width: 36, height: 4)
+                .accessibilityHidden(true)
             Text("读懂身体的每一天")
                 .font(.largeTitle.bold())
                 .foregroundStyle(HealthTheme.v3Ink)
@@ -181,7 +186,7 @@ struct TodayView: View {
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             Picker("顶部指标", selection: $heroMetric) {
                 ForEach(HeroMetric.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
@@ -191,15 +196,19 @@ struct TodayView: View {
             heroContent
             sparkline
         }
-        .padding(20)
+        .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            LinearGradient(colors: [heroColor.opacity(0.28), heroColor.opacity(0.08)],
+            LinearGradient(colors: [heroColor.opacity(0.32), heroColor.opacity(0.14), heroColor.opacity(0.05)],
                            startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(heroColor.opacity(0.35), lineWidth: 0.8))
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(colors: [heroColor.opacity(0.55), heroColor.opacity(0.15)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 1))
+        .shadow(color: heroColor.opacity(0.18), radius: 18, x: 0, y: 8)
         .animation(reduceMotion ? nil : HealthTheme.settleSpring, value: heroMetric)
         .accessibilityIdentifier("today-hero")
     }
@@ -235,13 +244,14 @@ struct TodayView: View {
     private func heroBadge(_ badge: String) -> some View {
         Text(badge).font(.caption.weight(.semibold))
             .foregroundStyle(HealthTheme.v3Ink)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(heroColor.opacity(0.22), in: Capsule())
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(heroColor.opacity(0.26), in: Capsule())
+            .overlay(Capsule().strokeBorder(heroColor.opacity(0.35), lineWidth: 0.8))
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private func heroHeadline(value: String, badge: String, line: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             // At accessibility text sizes the badge drops below the value
             // instead of squeezing the headline into truncation.
             if typeSize.isAccessibilitySize {
@@ -257,13 +267,14 @@ struct TodayView: View {
                 }
             }
             Text(line).font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
+                .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
 
     private func heroValue(_ value: String) -> some View {
-        Text(value).font(.largeTitle.bold()).monospacedDigit()
+        Text(value).font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit()
             .foregroundStyle(HealthTheme.v3Ink)
             .lineLimit(2).minimumScaleFactor(0.7)
             .fixedSize(horizontal: false, vertical: true)
@@ -291,14 +302,20 @@ struct TodayView: View {
                         path.addLine(to: CGPoint(x: last.x, y: geo.size.height))
                         path.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [heroColor.opacity(0.22), heroColor.opacity(0.02)],
+                    .fill(LinearGradient(colors: [heroColor.opacity(0.28), heroColor.opacity(0.02)],
                                          startPoint: .top, endPoint: .bottom))
                     Path { path in
                         guard let first = coords.first else { return }
                         path.move(to: first)
                         coords.dropFirst().forEach { path.addLine(to: $0) }
                     }
-                    .stroke(heroColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .stroke(heroColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    if let last = coords.last {
+                        Circle().fill(heroColor)
+                            .frame(width: 7, height: 7)
+                            .overlay(Circle().strokeBorder(Color(.systemBackground), lineWidth: 2))
+                            .position(last)
+                    }
                 }
             }
             .frame(height: sparklineHeight)
@@ -329,16 +346,23 @@ struct TodayView: View {
             habitRing(title: "日光/呼吸", text: "暂无", fraction: nil, detail: nil,
                       color: HealthTheme.stress)
         }
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-habit-rings")
     }
 
     private func habitRing(title: String, text: String, fraction: Double?, detail: String?, color: Color) -> some View {
         VStack(spacing: 6) {
             ZStack {
-                Circle().stroke(color.opacity(0.18), lineWidth: 7)
+                Circle().stroke(color.opacity(0.16), lineWidth: 8)
                 if let fraction {
                     Circle().trim(from: 0, to: max(min(fraction, 1), 0))
-                        .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
                 Text(text).font(.caption2.weight(.semibold)).monospacedDigit()
@@ -347,7 +371,8 @@ struct TodayView: View {
                     .padding(.horizontal, 6)
             }
             .frame(width: habitRingSize, height: habitRingSize)
-            Text(title).font(.caption).foregroundStyle(HealthTheme.v3Muted)
+            .animation(reduceMotion ? nil : HealthTheme.settleSpring, value: fraction)
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail {
@@ -391,7 +416,7 @@ struct TodayView: View {
             (title: "睡眠", recordedAt: health.sleepWindow?.upperBound),
         ], now: Date())
         return VStack(alignment: .leading, spacing: 12) {
-            Text("今日目标与本周活动").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("今日目标与本周活动").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Text(TodayDeepening.goalNote).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
                 .fixedSize(horizontal: false, vertical: true)
             Label("步数周对比", systemImage: "figure.walk")
@@ -420,6 +445,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-deepening")
     }
 
@@ -438,7 +467,7 @@ struct TodayView: View {
             (title: "活动能量", points: health.trends["activeEnergy"] ?? []),
         ], now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("本周达成与连续记录").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("本周达成与连续记录").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("周目标达成率", systemImage: "target")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-weekly-goals")
@@ -458,6 +487,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase2")
     }
 
@@ -472,7 +505,7 @@ struct TodayView: View {
             points: health.trends["stepCount"] ?? [],
             goal: Double(goalSteps), now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("活动时段与步数周历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("活动时段与步数周历").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("活动时段分布", systemImage: "clock")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-activity-distribution")
@@ -493,6 +526,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase3")
     }
 
@@ -508,7 +545,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             goal: Double(goalActiveEnergyKcal), now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("能量周历与活动日规律").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("能量周历与活动日规律").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("能量周历", systemImage: "flame")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-energy-weekly-calendar")
@@ -529,6 +566,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase4")
     }
 
@@ -544,7 +585,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数季节趋势与能量年龄分布").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数季节趋势与能量年龄分布").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数季节趋势", systemImage: "figure.walk")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-seasonal-trend")
@@ -570,6 +611,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase5")
     }
 
@@ -585,7 +630,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数年龄分布与能量季节趋势").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数年龄分布与能量季节趋势").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数年龄分布", systemImage: "clock.arrow.circlepath")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-age-distribution")
@@ -611,6 +656,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase6")
     }
 
@@ -626,7 +675,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数周历与能量周历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数周历与能量周历").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数周历", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-weekly-calendar")
@@ -652,6 +701,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase7")
     }
 
@@ -667,7 +720,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数月历与能量月历").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数月历与能量月历").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数月历", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-monthly-calendar")
@@ -693,6 +746,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase8")
     }
 
@@ -708,7 +765,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数季度与能量季度").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数季度与能量季度").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数季度", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-quarterly-calendar")
@@ -734,6 +791,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase9")
     }
 
@@ -750,7 +811,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数年度与能量年度").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数年度与能量年度").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数年度", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-annual-calendar")
@@ -776,6 +837,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase10")
     }
 
@@ -793,7 +858,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数时段与能量时段").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数时段与能量时段").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数时段", systemImage: "clock")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-daypart-calendar")
@@ -819,6 +884,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase11")
     }
 
@@ -835,7 +904,7 @@ struct TodayView: View {
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数工作日周末与能量工作日周末").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数工作日周末与能量工作日周末").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数工作日周末", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-weekday-weekend-calendar")
@@ -861,6 +930,10 @@ struct TodayView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase12")
     }
 
@@ -1045,8 +1118,22 @@ struct TodayView: View {
         let energyRolling84 = TodayDeepeningPhase27.energyRolling84(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
+        /// 步数近91天对照与能量近91天对照（今日二十八期）：
+        /// 近 91 个完整日与紧挨着的此前 91 个完整日对照，
+        /// 今天不进窗口；复用步数与活动能量趋势
+        /// （已扩载 800 天，Core 内切近 182 个完整日）；
+        /// 日汇总零点锚点按归日所在段计入，滚动窗口
+        /// 不按自然周切分，窗口长于近28天、近30天、
+        /// 近35天、近42天、近49天、近56天、近63天、
+        /// 近70天、近77天与近84天，任一段无记录不能对照。
+        let stepsRolling91 = TodayDeepeningPhase28.stepsRolling91(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energyRolling91 = TodayDeepeningPhase28.energyRolling91(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("步数星期几与能量星期几").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数星期几与能量星期几").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
             Label("步数星期几", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-steps-weekday-calendar")
@@ -1069,7 +1156,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数月份与能量月份").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数月份与能量月份").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase14")
             Label("步数月份", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1093,7 +1180,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近30天对照与能量近30天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近30天对照与能量近30天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase15")
             Label("步数近30天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1117,7 +1204,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近7天对照与能量近7天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近7天对照与能量近7天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase16")
             Label("步数近7天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1141,7 +1228,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近14天对照与能量近14天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近14天对照与能量近14天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase17")
             Label("步数近14天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1165,7 +1252,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近21天对照与能量近21天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近21天对照与能量近21天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase18")
             Label("步数近21天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1189,7 +1276,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近28天对照与能量近28天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近28天对照与能量近28天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase19")
             Label("步数近28天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1213,7 +1300,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近35天对照与能量近35天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近35天对照与能量近35天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase20")
             Label("步数近35天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1237,7 +1324,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近42天对照与能量近42天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近42天对照与能量近42天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase21")
             Label("步数近42天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1261,7 +1348,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近49天对照与能量近49天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近49天对照与能量近49天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase22")
             Label("步数近49天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1285,7 +1372,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近56天对照与能量近56天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近56天对照与能量近56天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase23")
             Label("步数近56天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1309,7 +1396,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近63天对照与能量近63天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近63天对照与能量近63天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase24")
             Label("步数近63天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1333,7 +1420,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近70天对照与能量近70天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近70天对照与能量近70天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase25")
             Label("步数近70天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1357,7 +1444,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近77天对照与能量近77天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近77天对照与能量近77天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase26")
             Label("步数近77天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1381,7 +1468,7 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
-            Text("步数近84天对照与能量近84天对照").font(.headline).foregroundStyle(HealthTheme.v3Ink)
+            Text("步数近84天对照与能量近84天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase27")
             Label("步数近84天对照", systemImage: "calendar")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
@@ -1404,10 +1491,38 @@ struct TodayView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Divider()
+            Text("步数近91天对照与能量近91天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-phase28")
+            Label("步数近91天对照", systemImage: "calendar")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-steps-rolling91")
+            Text(stepsRolling91.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(stepsRolling91.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            Label("能量近91天对照", systemImage: "flame")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-energy-rolling91")
+            Text(energyRolling91.summaryLine).font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energyRolling91.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8))
+        .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("today-phase13")
     }
 
@@ -3092,7 +3207,7 @@ struct TodayView: View {
     }
 
     private var modulesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             V3SectionHeadline(title: "今日模块", subtitle: "点按查看详情；圆环为数据覆盖，不是健康评分")
             ForEach(modules) { module in
                 if module.id == .sleep {
@@ -3147,7 +3262,7 @@ struct TodayView: View {
     }
 
     private var vitalsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             V3SectionHeadline(title: "核心生命体征", subtitle: "数据直接来自 Apple 健康")
             if typeSize.isAccessibilitySize {
                 ForEach(primary, id: \.self) { id in vitalTile(id: id) }
@@ -3183,7 +3298,7 @@ struct TodayView: View {
     }
 
     private var insightsSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             V3SectionHeadline(title: "今日洞察", subtitle: "可追溯的本地解释，不使用虚构评分")
             ForEach(health.insights) { insight in
                 InsightCard(insight: insight)
@@ -3195,6 +3310,10 @@ struct TodayView: View {
         Text("本产品用于健康记录与趋势理解，不提供急救监护或疾病诊断。出现胸痛、严重呼吸困难等症状，应立即寻求急救。")
             .font(.footnote)
             .foregroundStyle(HealthTheme.v3Muted)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 4)
+            .padding(.bottom, 8)
     }
 
     // MARK: - Module data (real readings only, no fabricated scores)

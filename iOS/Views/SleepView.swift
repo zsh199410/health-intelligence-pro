@@ -21,23 +21,42 @@ struct SleepView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("睡眠，是身体的修复时间")
-                        .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .center, spacing: 10) {
+                        Image(systemName: "moon.zzz.fill")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(HealthTheme.sleep)
+                            .frame(width: 40, height: 40)
+                            .background(HealthTheme.sleep.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .accessibilityHidden(true)
+                        Text("睡眠，是身体的修复时间")
+                            .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                     if let summary = health.sleep, let window = health.sleepWindow {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("最近一夜主睡眠").font(.headline)
-                            Text("\(summary.totalAsleepMinutes / 60) 小时 \(summary.totalAsleepMinutes % 60) 分钟")
-                                .font(.largeTitle.bold()).monospacedDigit()
-                                .lineLimit(2).minimumScaleFactor(0.7)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text("\(window.lowerBound.formatted(dateStyle)) 至 \(window.upperBound.formatted(dateStyle))")
-                                .font(.subheadline).foregroundStyle(HealthTheme.muted)
-                            if let nap = health.napSleep, let napWindow = health.napWindow {
-                                Text("午睡 \(nap.totalAsleepMinutes) 分钟 · \(napWindow.lowerBound.formatted(dateStyle)) 至 \(napWindow.upperBound.formatted(dateStyle))（不计入主睡眠）")
+                        HealthCard {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("最近一夜主睡眠")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(HealthTheme.muted)
+                                Text("\(summary.totalAsleepMinutes / 60) 小时 \(summary.totalAsleepMinutes % 60) 分钟")
+                                    .font(.largeTitle.bold()).monospacedDigit()
+                                    .foregroundStyle(HealthTheme.ink)
+                                    .lineLimit(2).minimumScaleFactor(0.7)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Label("\(window.lowerBound.formatted(dateStyle)) 至 \(window.upperBound.formatted(dateStyle))",
+                                      systemImage: "moon.stars")
                                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if let nap = health.napSleep, let napWindow = health.napWindow {
+                                    Label("午睡 \(nap.totalAsleepMinutes) 分钟 · \(napWindow.lowerBound.formatted(dateStyle)) 至 \(napWindow.upperBound.formatted(dateStyle))（不计入主睡眠）",
+                                          systemImage: "sun.max")
+                                        .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
                             }
+                            .accessibilityElement(children: .combine)
                         }
                         HealthCard {
                             VStack(alignment: .leading, spacing: 12) {
@@ -49,6 +68,7 @@ struct SleepView: View {
                                         y: .value("分期", segment.stage.displayName)
                                     )
                                     .foregroundStyle(HealthTheme.stageColor(segment.stage))
+                                    .cornerRadius(3)
                                     .accessibilityLabel(segment.stage.displayName)
                                     .accessibilityValue("\(segment.start.formatted(dateStyle)) 至 \(segment.end.formatted(dateStyle))")
                                 }
@@ -60,9 +80,20 @@ struct SleepView: View {
                                     }
                                 }
                                 .frame(height: plotHeight)
-                                ForEach(stages, id: \.self) { stage in
-                                    LabeledContent(stage.displayName, value: "\(summary.minutesByStage[stage] ?? 0) 分钟")
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ForEach(stages, id: \.self) { stage in
+                                        HStack(spacing: 8) {
+                                            Circle().fill(HealthTheme.stageColor(stage))
+                                                .frame(width: 9, height: 9)
+                                                .accessibilityHidden(true)
+                                            Text(stage.displayName).font(.subheadline)
+                                            Spacer()
+                                            Text("\(summary.minutesByStage[stage] ?? 0) 分钟")
+                                                .font(.subheadline.weight(.semibold)).monospacedDigit()
+                                                .foregroundStyle(HealthTheme.ink)
+                                        }
                                         .accessibilityElement(children: .combine)
+                                    }
                                 }
                                 Text("空白时段缺少分期记录。重叠区间只计算一次，多来源分期冲突可能影响结果。")
                                     .font(.footnote).foregroundStyle(HealthTheme.muted)
@@ -71,7 +102,7 @@ struct SleepView: View {
                         stageShareSection(summary)
                         referenceScoreSection(summary)
                         sleepDebtSection
-                        Text("夜间生命体征").font(.headline)
+                        Text("夜间生命体征").font(.headline).foregroundStyle(HealthTheme.ink)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
                             ForEach(["oxygenSaturation", "respiratoryRate", "sleepingWristTemperature", "appleSleepingBreathingDisturbances"], id: \.self) { id in
                                 if let metric = HealthCatalog.byID[id] {
@@ -189,12 +220,13 @@ struct SleepView: View {
 
     private func stageShareSection(_ summary: SleepSummary) -> some View {
         HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("阶段占比").font(.headline)
                 ForEach(SleepInsights.stageShares(summary: summary)) { row in
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Circle().fill(HealthTheme.stageColor(row.stage)).frame(width: 8, height: 8)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 8) {
+                            Circle().fill(HealthTheme.stageColor(row.stage)).frame(width: 9, height: 9)
+                                .accessibilityHidden(true)
                             Text(row.stage.displayName).font(.subheadline)
                             Spacer()
                             Text("\(row.minutes) 分钟 · \(row.shareText)")
@@ -202,11 +234,11 @@ struct SleepView: View {
                         }
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(HealthTheme.muted.opacity(0.15))
+                                Capsule().fill(HealthTheme.muted.opacity(0.12))
                                 Capsule().fill(HealthTheme.stageColor(row.stage))
                                     .frame(width: geo.size.width * CGFloat(min(max(row.share, 0), 1)))
                             }
-                        }.frame(height: 6)
+                        }.frame(height: 8)
                         if let delta = row.deltaText {
                             Text(delta + "（参考区间只作对照，个体差异很大）")
                                 .font(.caption).foregroundStyle(HealthTheme.muted)
@@ -228,12 +260,25 @@ struct SleepView: View {
             targetMinutes: hasSleepTarget ? Int(sleepTargetMinutes) : 480,
             regularityChangeMinutes: change)
         return HealthCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 16) {
                     Text("睡眠参考分").font(.headline)
                     Spacer()
-                    Text("\(score.total)").font(.title.bold()).monospacedDigit()
-                    Text("/ 100").font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    ZStack {
+                        Circle().stroke(HealthTheme.muted.opacity(0.15), lineWidth: 8)
+                        Circle()
+                            .trim(from: 0, to: CGFloat(min(max(score.total, 0), 100)) / 100)
+                            .stroke(HealthTheme.sleep,
+                                    style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        VStack(spacing: 0) {
+                            Text("\(score.total)").font(.title.bold()).monospacedDigit()
+                                .foregroundStyle(HealthTheme.ink)
+                            Text("/ 100").font(.caption).foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .frame(width: 84, height: 84)
+                    .accessibilityElement(children: .combine)
                 }
                 Text(score.compositionLine)
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
@@ -258,12 +303,14 @@ struct SleepView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("睡眠债与今晚建议").font(.headline)
                     Text(debt.summaryLine).font(.subheadline)
-                    Divider()
+                        .fixedSize(horizontal: false, vertical: true)
+                    Divider().opacity(0.6)
                     Text(plan.summaryLine).font(.subheadline.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(plan.lines, id: \.self) { line in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("·").foregroundStyle(HealthTheme.muted)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Circle().fill(HealthTheme.sleep).frame(width: 5, height: 5)
+                                .accessibilityHidden(true)
                             Text(line).font(.subheadline)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -337,12 +384,23 @@ struct SleepView: View {
                 Text("睡眠期间心率").font(.headline)
                 if points.count >= 2 {
                     Chart(points) { point in
+                        AreaMark(x: .value("时间", point.recordedAt),
+                                 yStart: .value("基线", points.map(\.value).min() ?? 0),
+                                 yEnd: .value("心率", point.value))
+                            .foregroundStyle(LinearGradient(
+                                colors: [HealthTheme.sleep.opacity(0.22),
+                                         HealthTheme.sleep.opacity(0.02)],
+                                startPoint: .top, endPoint: .bottom))
+                            .interpolationMethod(.catmullRom)
                         LineMark(x: .value("时间", point.recordedAt),
                                  y: .value("心率", point.value))
                             .foregroundStyle(HealthTheme.sleep)
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                            .interpolationMethod(.catmullRom)
                         PointMark(x: .value("时间", point.recordedAt),
                                   y: .value("心率", point.value))
                             .foregroundStyle(HealthTheme.sleep)
+                            .symbolSize(18)
                     }
                     .frame(height: heartChartHeight)
                     .chartYAxisLabel("次/分")
@@ -440,10 +498,10 @@ struct SleepView: View {
         }
         .frame(maxWidth: .infinity, minHeight: calendarCellHeight)
         .background(cell.asleepMinutes == nil ? Color.clear : HealthTheme.sleep.opacity(0.10),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(isToday ? HealthTheme.sleep : Color.clear, lineWidth: 1.2))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(isToday ? HealthTheme.sleep : Color.clear, lineWidth: 1.5))
         .accessibilityElement(children: .ignore)
         .accessibilityHidden(cell.date == nil)
         .accessibilityLabel(calendarCellLabel(cell, isToday: isToday))
@@ -602,12 +660,15 @@ struct SleepView: View {
             EmptyHealthState(title: "健康数据不可用", detail: "此设备无法读取 Apple 健康数据。", symbol: "moon.zzz.fill")
         } else if health.isLoading {
             ProgressView("正在读取睡眠记录")
+                .frame(maxWidth: .infinity, minHeight: 160)
         } else if health.sleepReadFailed {
             EmptyHealthState(title: "睡眠数据读取失败", detail: "请解锁设备后下拉刷新。", symbol: "exclamationmark.triangle")
         } else if !health.hasRequestedAccess && health.lastRefreshedAt == nil {
             EmptyHealthState(title: "连接 Apple 健康", detail: "连接后可查看最近一次睡眠的时长、分期和夜间体征。", symbol: "moon.zzz.fill")
             Button("请求健康访问") { Task { await health.connectAndRefresh() } }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .frame(maxWidth: .infinity)
         } else {
             EmptyHealthState(title: "暂无可读取的睡眠记录", detail: "最近 36 小时内未读取到睡眠分期。可在 Apple 健康中检查睡眠记录与共享权限。", symbol: "moon.zzz.fill")
         }
@@ -643,7 +704,7 @@ struct SleepView: View {
                 BarMark(x: .value("日期", day.date, unit: .day),
                     y: .value("睡眠分钟", day.asleepMinutes),
                     width: .fixed(24))
-                .cornerRadius(7)
+                .cornerRadius(8)
                 .foregroundStyle(day.isAnomalous ? HealthTheme.v3Risk
                     : (day.hasRecord ? HealthTheme.sleep : HealthTheme.muted.opacity(0.25)))
             }
@@ -691,7 +752,8 @@ struct SleepView: View {
         if !recorded.isEmpty {
             let average = recorded.reduce(0) { $0 + $1.asleepMinutes } / recorded.count
             HStack(spacing: 7) {
-                Circle().fill(HealthTheme.sleep).frame(width: 8, height: 8)
+                Circle().fill(HealthTheme.sleep).frame(width: 9, height: 9)
+                    .accessibilityHidden(true)
                 Text("有记录 \(recorded.count) 天 · 平均 \(average / 60)小时\(average % 60)分钟")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Spacer()
@@ -703,7 +765,7 @@ struct SleepView: View {
         HStack(alignment: .firstTextBaseline) {
             Text(day.date.formatted(.dateTime.month().day().weekday(.abbreviated)
                 .locale(Locale(identifier: "zh_CN"))))
-                .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                .font(.subheadline).monospacedDigit().foregroundStyle(HealthTheme.muted)
             Spacer()
             Text(sleepHistoryDayText(day))
                 .font(.body.weight(.semibold)).monospacedDigit()
