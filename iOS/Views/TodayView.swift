@@ -3165,9 +3165,6 @@ struct TodayView: View {
             categories: panoramaCategories, now: .now)
     }
 
-            categories: panoramaCategories, now: .now)
-    }
-
     /// Build 220 全景三十期：完整度近105天对照与
     /// 覆盖近105天对照（近 105 个完整日与此前 105 个
     /// 完整日滚动对照，不按自然周切分，与周历、
@@ -3190,6 +3187,9 @@ struct TodayView: View {
     private var panoramaCoverageRecent105:
         PanoramaDeepeningPhase30.CoverageComparison {
         PanoramaDeepeningPhase30.coverageRecent105Comparison(
+            categories: panoramaCategories, now: .now)
+    }
+
     private var sleepTrendPoints: [TrendPoint] {
         health.sleepHistory
             .filter { $0.hasRecord && !$0.isAnomalous }
