@@ -6,7 +6,7 @@ struct HeartView: View {
     @EnvironmentObject private var health: HealthViewModel
     private let metricIDs = ["heartRate", "restingHeartRate", "hrv", "walkingHeartRateAverage",
                              "systolic", "diastolic", "atrialFibrillationBurden", "heartRateRecoveryOneMinute", "vo2Max"]
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
     private var ecgEntrySubtitle: String {
         let stats = ECGHistoryStatistics.summarize(records: health.ecgs)
         guard let latest = stats.latest else {
@@ -20,16 +20,21 @@ struct HeartView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 14) {
                         Image(systemName: "heart.fill").font(.title)
                             .foregroundStyle(HealthTheme.coral)
-                            .frame(width: 58, height: 58)
-                            .background(HealthTheme.coral.opacity(0.1), in: RoundedRectangle(cornerRadius: 18))
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("心脏健康").font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                            .frame(width: 64, height: 64)
+                            .background(HealthTheme.coral.opacity(0.12), in: RoundedRectangle(cornerRadius: 20))
+                            .overlay(RoundedRectangle(cornerRadius: 20)
+                                .stroke(HealthTheme.coral.opacity(0.18), lineWidth: 1))
+                            .shadow(color: HealthTheme.coral.opacity(0.18), radius: 12, y: 6)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("心脏健康").font(.title.bold()).foregroundStyle(HealthTheme.ink)
                                 .accessibilityAddTraits(.isHeader)
                             Text("理解变化，不由单次数值推断疾病")
                                 .fixedSize(horizontal: false, vertical: true)
+                                .lineSpacing(3)
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
                         }
                     }
@@ -37,16 +42,24 @@ struct HeartView: View {
                         ECGCenterView()
                     } label: {
                         HealthCard {
-                            HStack {
+                            HStack(alignment: .center, spacing: 12) {
+                                Image(systemName: "waveform.path.ecg")
+                                    .font(.title2)
+                                    .foregroundStyle(HealthTheme.coral)
+                                    .frame(width: 44, height: 44)
+                                    .background(HealthTheme.coral.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Label("心电中心", systemImage: "waveform.path.ecg")
-                                        .font(.headline)
+                                    Text("心电中心").font(.headline)
+                                        .foregroundStyle(HealthTheme.ink)
                                     Text(ecgEntrySubtitle)
-                                        .font(.caption).foregroundStyle(HealthTheme.muted)
+                                        .font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
                                 }
-                                Spacer()
+                                Spacer(minLength: 4)
                                 Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(HealthTheme.muted)
+                                    .accessibilityHidden(true)
                             }
                         }
                     }
@@ -60,15 +73,20 @@ struct HeartView: View {
                                 Image(systemName: "waveform")
                                     .font(.title2)
                                     .foregroundStyle(HealthTheme.teal)
+                                    .frame(width: 44, height: 44)
+                                    .background(HealthTheme.teal.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("把脉中心").font(.headline)
                                         .foregroundStyle(HealthTheme.ink)
                                     Text("极简把脉 · 详细结果与保养方案")
-                                        .font(.caption).foregroundStyle(HealthTheme.muted)
+                                        .font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
                                 }
                                 Spacer(minLength: 4)
                                 Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(HealthTheme.muted)
+                                    .accessibilityHidden(true)
                             }
                         }
                     }
@@ -79,12 +97,20 @@ struct HeartView: View {
                         CardiovascularRecoveryView()
                     } label: {
                         HealthCard {
-                            HStack {
-                                Label("心血管恢复", systemImage: "heart.circle")
-                                    .font(.headline)
-                                Spacer()
+                            HStack(alignment: .center, spacing: 12) {
+                                Image(systemName: "heart.circle")
+                                    .font(.title2)
+                                    .foregroundStyle(HealthTheme.coral)
+                                    .frame(width: 44, height: 44)
+                                    .background(HealthTheme.coral.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                                    .accessibilityHidden(true)
+                                Text("心血管恢复").font(.headline)
+                                    .foregroundStyle(HealthTheme.ink)
+                                Spacer(minLength: 4)
                                 Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(HealthTheme.muted)
+                                    .accessibilityHidden(true)
                             }
                         }
                     }
@@ -94,23 +120,33 @@ struct HeartView: View {
                         AutonomicRecoveryView()
                     } label: {
                         HealthCard {
-                            HStack {
-                                Label("恢复基线", systemImage: "waveform.path.ecg")
-                                    .font(.headline)
-                                Spacer()
+                            HStack(alignment: .center, spacing: 12) {
+                                Image(systemName: "waveform.path.ecg")
+                                    .font(.title2)
+                                    .foregroundStyle(HealthTheme.teal)
+                                    .frame(width: 44, height: 44)
+                                    .background(HealthTheme.teal.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                                    .accessibilityHidden(true)
+                                Text("恢复基线").font(.headline)
+                                    .foregroundStyle(HealthTheme.ink)
+                                Spacer(minLength: 4)
                                 Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(HealthTheme.muted)
+                                    .accessibilityHidden(true)
                             }
                         }
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("autonomic-recovery-entry")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 8) {
                             Label("高血压通知基线", systemImage: "bell.badge")
                                 .font(.headline).foregroundStyle(HealthTheme.ink)
                             Text(HypertensionBaseline.status().headline)
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
+                                .font(.title3.bold()).foregroundStyle(HealthTheme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .lineSpacing(3)
                             Text(HypertensionBaseline.status().detailText)
                                 .font(.subheadline).foregroundStyle(HealthTheme.muted)
                             Text("2026 年 11 月 16 日已开通；HealthKit 不提供基线进度，以上按开通日期估算，实际以手表系统为准。")
@@ -148,7 +184,7 @@ struct HeartView: View {
                     heartDeepeningPhase27Card
                     heartDeepeningPhase28Card
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
-                    LazyVGrid(columns: columns, spacing: 12) {
+                    LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(metricIDs, id: \.self) { id in
                             if let metric = HealthCatalog.byID[id] {
                                 NavigationLink { MetricDetailView(metric: metric) } label: {
@@ -166,21 +202,25 @@ struct HeartView: View {
                             VStack(spacing: 14) {
                                 ForEach(health.heartEvents) { event in
                                     HStack(spacing: 12) {
-                                        Image(systemName: "bell.badge.fill").foregroundStyle(HealthTheme.amber)
+                                        Image(systemName: "bell.badge.fill")
+                                            .foregroundStyle(HealthTheme.amber)
+                                            .frame(width: 36, height: 36)
+                                            .background(HealthTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                                            .accessibilityHidden(true)
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(event.type).font(.subheadline.weight(.medium))
-                                            Text(ChineseDateTime.full(event.date)).font(.caption).foregroundStyle(HealthTheme.muted)
+                                            Text(ChineseDateTime.full(event.date)).font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
                                         }
                                         Spacer()
                                     }
-                                    if event.id != health.heartEvents.last?.id { Divider() }
+                                    if event.id != health.heartEvents.last?.id { Divider().opacity(0.55) }
                                 }
                             }
                         }
                     }
                     Text("本页仅展示授权的历史记录。无法自行启动苹果系统 ECG 采集，也不对 ECG 进行疾病诊断。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
-                }.padding(18)
+                }.padding(20)
             }
             .background(HealthTheme.canvas.ignoresSafeArea())
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
@@ -228,7 +268,7 @@ struct HeartView: View {
         let trendFailed = ["heartRate", "restingHeartRate", "oxygenSaturation", "respiratoryRate"]
             .contains { health.trendFailedMetricIDs.contains($0) }
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率停留与夜间体征趋势", systemImage: "waveform.path.ecg.rectangle")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("日均心率落区停留（近 30 天）")
@@ -236,41 +276,49 @@ struct HeartView: View {
                 Text(dwell.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if dwell.recordedDays > 0 {
                     ForEach(dwell.zones) { zone in
                         HStack(spacing: 10) {
                             Text(zone.label)
-                                .font(.caption).foregroundStyle(HealthTheme.muted)
-                                .frame(width: 76, alignment: .leading)
+                                .font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
+                                .frame(minWidth: 76, alignment: .leading)
                             GeometryReader { proxy in
-                                Capsule()
-                                    .fill(HealthTheme.teal.opacity(zone.dayCount > 0 ? 0.75 : 0.15))
-                                    .frame(width: max(4, proxy.size.width * zone.share), height: 8)
+                                ZStack(alignment: .leading) {
+                                    Capsule()
+                                        .fill(HealthTheme.muted.opacity(0.12))
+                                    Capsule()
+                                        .fill(HealthTheme.teal.opacity(zone.dayCount > 0 ? 0.75 : 0.15))
+                                        .frame(width: max(10, proxy.size.width * zone.share))
+                                }
                             }
-                            .frame(height: 8)
+                            .frame(height: 10)
                             Text(zone.lineText)
-                                .font(.caption).foregroundStyle(HealthTheme.ink)
-                                .frame(width: 150, alignment: .trailing)
+                                .font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.ink)
+                                .frame(minWidth: 150, alignment: .trailing)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("日均心率\(zone.label)次每分，\(zone.lineText)")
                     }
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("静息心率趋势")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(resting.lineText)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                Divider()
+                    .lineSpacing(3)
+                Divider().opacity(0.55)
                 Text("血氧与呼吸（日均 + 最近一夜）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(night.oxygen.lineText)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(night.respiratory.lineText)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if trendFailed {
                     Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
                         .font(.footnote).foregroundStyle(HealthTheme.amber)
@@ -290,7 +338,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRateRecoveryOneMinute")
             || health.trendFailedMetricIDs.contains("restingHeartRate")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("恢复心率趋势与静息周历", systemImage: "heart.text.square")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("恢复心率趋势（近 90 天）")
@@ -298,16 +346,18 @@ struct HeartView: View {
                 Text(recoveryTrend.lineText)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                Divider()
+                    .lineSpacing(3)
+                Divider().opacity(0.55)
                 Text("静息心率周历（最近 8 周）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(restingCalendar.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if restingCalendar.weeksWithData > 0 {
                     ForEach(restingCalendar.weeks.reversed()) { week in
                         Text(week.lineText(calendar: .current))
-                            .font(.caption)
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(week.recordedDays > 0
                                              ? HealthTheme.ink : HealthTheme.muted)
                     }
@@ -333,7 +383,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("区间停留周历与血氧周历", systemImage: "calendar.badge.clock")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率区间停留周历（最近 8 周）")
@@ -341,24 +391,26 @@ struct HeartView: View {
                 Text(zoneCalendar.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if zoneCalendar.weeksWithData > 0 {
                     ForEach(zoneCalendar.weeks.reversed()) { week in
                         Text(week.lineText(calendar: .current))
-                            .font(.caption)
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(week.recordedDays > 0
                                              ? HealthTheme.ink : HealthTheme.muted)
                     }
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧周历与最近一夜（最近 8 周）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenCalendar.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if oxygenCalendar.weeksWithData > 0 {
                     ForEach(oxygenCalendar.weeks.reversed()) { week in
                         Text(week.lineText(calendar: .current))
-                            .font(.caption)
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(week.recordedDays > 0
                                              ? HealthTheme.ink : HealthTheme.muted)
                     }
@@ -384,7 +436,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("respiratoryRate")
             || health.trendFailedMetricIDs.contains("sleepingWristTemperature")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("呼吸周历与腕温趋势", systemImage: "lungs")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("呼吸周历与最近一夜（最近 8 周）")
@@ -392,20 +444,22 @@ struct HeartView: View {
                 Text(respiratoryCalendar.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if respiratoryCalendar.weeksWithData > 0 {
                     ForEach(respiratoryCalendar.weeks.reversed()) { week in
                         Text(week.lineText(calendar: .current))
-                            .font(.caption)
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(week.recordedDays > 0
                                              ? HealthTheme.ink : HealthTheme.muted)
                     }
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("睡眠腕温趋势（近 28 个完整日）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(wristTrend.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if trendFailed {
                     Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
                         .font(.footnote).foregroundStyle(HealthTheme.amber)
@@ -425,7 +479,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率季节趋势与血氧周历", systemImage: "calendar")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率季节趋势（最近五季）")
@@ -433,21 +487,23 @@ struct HeartView: View {
                 Text(seasonal.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(seasonal.seasons.reversed()) { season in
                     Text(season.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(season.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧完整周周历（最近 8 个完整周）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenWeeks.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenWeeks.weeks.reversed()) { week in
                     Text(week.lineText(calendar: .current))
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(week.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -471,7 +527,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧年龄分布", systemImage: "clock.arrow.circlepath")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率年龄分布（近 400 天）")
@@ -479,21 +535,23 @@ struct HeartView: View {
                 Text(heartRateAge.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateAge.buckets) { bucket in
                     Text(bucket.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(bucket.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧年龄分布（近 400 天）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenAge.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenAge.buckets) { bucket in
                     Text(bucket.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(bucket.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -517,7 +575,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧周历", systemImage: "calendar.badge.clock")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率周历（最近 8 个完整周 + 本周至今）")
@@ -525,21 +583,23 @@ struct HeartView: View {
                 Text(heartRateWeeks.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateWeeks.weeks.reversed()) { week in
                     Text(week.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(week.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧周历（最近 8 个完整周 + 本周至今）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenWeeks.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenWeeks.weeks.reversed()) { week in
                     Text(week.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(week.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -563,7 +623,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧月历", systemImage: "calendar")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率月历（最近 6 个完整月 + 本月至今）")
@@ -571,21 +631,23 @@ struct HeartView: View {
                 Text(heartRateMonths.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateMonths.months.reversed()) { month in
                     Text(month.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(month.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧月历（最近 6 个完整月 + 本月至今）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenMonths.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenMonths.months.reversed()) { month in
                     Text(month.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(month.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -609,7 +671,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧季度", systemImage: "calendar.badge.clock")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率季度（最近 3 个完整季度 + 本季度至今）")
@@ -617,21 +679,23 @@ struct HeartView: View {
                 Text(heartRateQuarters.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateQuarters.quarters.reversed()) { quarter in
                     Text(quarter.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(quarter.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧季度（最近 3 个完整季度 + 本季度至今）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenQuarters.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenQuarters.quarters.reversed()) { quarter in
                     Text(quarter.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(quarter.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -656,7 +720,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧年度", systemImage: "calendar.badge.clock")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率年度（上一完整自然年 + 本年至今）")
@@ -664,21 +728,23 @@ struct HeartView: View {
                 Text(heartRateYears.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateYears.years.reversed()) { year in
                     Text(year.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(year.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧年度（上一完整自然年 + 本年至今）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenYears.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenYears.years.reversed()) { year in
                     Text(year.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(year.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -703,7 +769,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧时段", systemImage: "clock.badge")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率时段（近 90 个完整日，晨/午/晚/夜）")
@@ -711,21 +777,23 @@ struct HeartView: View {
                 Text(heartRateDayparts.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateDayparts.dayparts) { daypart in
                     Text(daypart.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(daypart.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧时段（近 90 个完整日，晨/午/晚/夜）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenDayparts.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenDayparts.dayparts) { daypart in
                     Text(daypart.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(daypart.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -749,7 +817,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧工作日周末", systemImage: "calendar.badge.clock")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率工作日周末（近 90 个完整日）")
@@ -757,21 +825,23 @@ struct HeartView: View {
                 Text(heartRateSides.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateSides.sides) { side in
                     Text(side.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(side.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧工作日周末（近 90 个完整日）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenSides.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenSides.sides) { side in
                     Text(side.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(side.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -795,7 +865,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧星期几", systemImage: "calendar.badge.clock")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率星期几（近 90 个完整日）")
@@ -803,21 +873,23 @@ struct HeartView: View {
                 Text(heartRateDays.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateDays.days) { day in
                     Text(day.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(day.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧星期几（近 90 个完整日）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenDays.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenDays.days) { day in
                     Text(day.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(day.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -842,7 +914,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧月份", systemImage: "calendar.badge.clock")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text("心率月份（近 365 个完整日）")
@@ -850,21 +922,23 @@ struct HeartView: View {
                 Text(heartRateMonths.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(heartRateMonths.months) { month in
                     Text(month.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(month.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧月份（近 365 个完整日）")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenMonths.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 ForEach(oxygenMonths.months) { month in
                     Text(month.lineText)
-                        .font(.caption)
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(month.recordedDays > 0
                                          ? HealthTheme.ink : HealthTheme.muted)
                 }
@@ -888,7 +962,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近30天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -897,26 +971,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近30天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前30天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近30天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近30天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前30天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -940,7 +1016,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近7天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -949,26 +1025,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近7天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前7天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近7天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近7天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前7天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -994,7 +1072,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近14天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1003,26 +1081,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近14天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前14天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近14天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近14天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前14天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1048,7 +1128,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近21天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1057,26 +1137,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近21天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前21天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近21天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近21天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前21天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1102,7 +1184,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近28天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1111,26 +1193,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近28天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前28天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近28天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近28天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前28天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1156,7 +1240,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近35天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1165,26 +1249,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近35天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前35天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近35天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近35天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前35天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1210,7 +1296,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近42天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1219,26 +1305,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近42天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前42天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近42天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近42天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前42天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1264,7 +1352,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近49天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1273,26 +1361,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近49天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前49天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近49天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近49天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前49天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1318,7 +1408,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近56天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1327,26 +1417,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近56天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前56天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近56天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近56天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前56天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1372,7 +1464,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近63天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1381,26 +1473,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近63天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前63天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近63天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近63天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前63天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1426,7 +1520,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近70天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1435,26 +1529,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近70天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前70天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近70天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近70天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前70天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1480,7 +1576,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近77天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1489,26 +1585,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近77天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前77天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近77天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近77天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前77天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1534,7 +1632,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近84天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1543,26 +1641,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近84天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前84天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近84天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近84天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前84天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1588,7 +1688,7 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("oxygenSaturation")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("心率与血氧近91天对照",
                       systemImage: "arrow.left.arrow.right")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
@@ -1597,26 +1697,28 @@ struct HeartView: View {
                 Text(heartRateRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(heartRateRolling.recent.lineText(label: "近91天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(heartRateRolling.prior.lineText(label: "此前91天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(heartRateRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
-                Divider()
+                Divider().opacity(0.55)
                 Text("血氧近91天对照")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(oxygenRolling.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 Text(oxygenRolling.recent.lineText(label: "近91天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.recent.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 Text(oxygenRolling.prior.lineText(label: "此前91天"))
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(oxygenRolling.prior.recordedDays > 0
                                      ? HealthTheme.ink : HealthTheme.muted)
                 if trendFailed {
@@ -1643,38 +1745,44 @@ struct HeartView: View {
         let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
             || health.trendFailedMetricIDs.contains("heartRateRecoveryOneMinute")
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Label("日均心率分布与恢复心率", systemImage: "chart.bar.fill")
                     .font(.headline).foregroundStyle(HealthTheme.ink)
                 Text(bands.summaryLine)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if bands.recordedDays > 0 {
                     ForEach(bands.bands) { band in
                         HStack(spacing: 10) {
                             Text(band.label)
-                                .font(.caption).foregroundStyle(HealthTheme.muted)
-                                .frame(width: 76, alignment: .leading)
+                                .font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
+                                .frame(minWidth: 76, alignment: .leading)
                             GeometryReader { proxy in
-                                Capsule()
-                                    .fill(HealthTheme.coral.opacity(band.dayCount > 0 ? 0.75 : 0.15))
-                                    .frame(width: max(4, proxy.size.width * band.share), height: 8)
+                                ZStack(alignment: .leading) {
+                                    Capsule()
+                                        .fill(HealthTheme.muted.opacity(0.12))
+                                    Capsule()
+                                        .fill(HealthTheme.coral.opacity(band.dayCount > 0 ? 0.75 : 0.15))
+                                        .frame(width: max(10, proxy.size.width * band.share))
+                                }
                             }
-                            .frame(height: 8)
+                            .frame(height: 10)
                             Text(band.lineText)
-                                .font(.caption).foregroundStyle(HealthTheme.ink)
-                                .frame(width: 92, alignment: .trailing)
+                                .font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.ink)
+                                .frame(minWidth: 92, alignment: .trailing)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("日均心率\(band.label)次每分，\(band.lineText)")
                     }
                 }
-                Divider()
+                Divider().opacity(0.55)
                 Text("运动后 1 分钟恢复心率")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
                 Text(recovery.lineText)
                     .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(3)
                 if trendFailed {
                     Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
                         .font(.footnote).foregroundStyle(HealthTheme.amber)
@@ -1708,14 +1816,14 @@ struct ECGDetailView: View {
                         LabeledContent("记录来源", value: ecg.source ?? "未提供")
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Apple 系统分类").font(.caption).foregroundStyle(HealthTheme.muted)
-                                Text(ecg.classification).font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                                Text("Apple 系统分类").font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
+                                Text(ecg.classification).font(.title2.bold().monospacedDigit()).foregroundStyle(HealthTheme.ink)
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("平均心率").font(.caption).foregroundStyle(HealthTheme.muted)
+                                Text("平均心率").font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
                                 Text(ecg.averageHeartRate.map { String(Int($0.rounded())) + " 次/分" } ?? "未提供")
-                                    .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                                    .font(.title2.bold().monospacedDigit()).foregroundStyle(HealthTheme.ink)
                             }
                         }
                         if let avg = ecg.averageHeartRate, let pulse = latestPulseRate,
@@ -1728,7 +1836,7 @@ struct ECGDetailView: View {
                                 .accessibilityIdentifier("ecg-pulse-difference")
                         }
                         Text(ecg.recordedAt.formatted(.dateTime.year().month().day().hour().minute().second().locale(Locale(identifier: "zh_CN"))))
-                            .font(.caption).foregroundStyle(HealthTheme.muted)
+                            .font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
                         if let seconds = ecg.duration {
                             LabeledContent("记录时长", value: "\(seconds.formatted(.number.precision(.fractionLength(1)))) 秒")
                         }
@@ -1750,7 +1858,7 @@ struct ECGDetailView: View {
                 }
                 if let trace, trace.samples.count >= 2 {
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 12) {
                             NavigationLink {
                                 ECGResearchRulerView(record: ecg, trace: trace)
                             } label: {
@@ -1774,7 +1882,7 @@ struct ECGDetailView: View {
                 }
                 Text("心电波形来自 Apple 健康中已保存的 ECG 记录；本应用不能发起新检测。任何异常应由有资质的医疗专业人员结合症状判断。")
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
-            }.padding(18)
+            }.padding(20)
         }
         .background(HealthTheme.canvas.ignoresSafeArea())
         .navigationTitle("ECG 详情")
@@ -1825,7 +1933,7 @@ private struct ECGTracePlot: View {
                 Slider(value: $offset, in: 0...(duration - window))
                     .accessibilityLabel("波形起始秒数")
                 Text("显示 \(start, specifier: "%.1f") 至 \(start + window, specifier: "%.1f") 秒 · 双指缩放、拖动平移")
-                    .font(.caption)
+                    .font(.caption.monospacedDigit())
             }
         }
         if visible.isEmpty {
@@ -1841,6 +1949,7 @@ private struct ECGTracePlot: View {
                             LineMark(x: .value("时间 / 秒", point.seconds),
                                      y: .value("电压 / mV", point.millivolts),
                                      series: .value("连续片段", segment.id))
+                                .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                         }
                     }
                 }
@@ -1860,7 +1969,7 @@ private struct ECGTracePlot: View {
             }.onEnded { _ in dragStartOffset = nil })
         }
         Text("原始采样 \(trace.samples.count) 点 · 时间间断 \(trace.gapCount) 处")
-            .font(.caption).foregroundStyle(HealthTheme.muted)
+            .font(.caption.monospacedDigit()).foregroundStyle(HealthTheme.muted)
     }
 }
 
@@ -2010,10 +2119,11 @@ struct MetricDetailView: View {
                                                  y: .value(metric.name, point.value),
                                                  series: .value("连续记录", index))
                                             .interpolationMethod(.linear)
+                                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                                             .foregroundStyle(HealthTheme.teal)
                                         PointMark(x: .value("日期", point.recordedAt),
                                                   y: .value(metric.name, point.value))
-                                            .symbolSize(13).foregroundStyle(HealthTheme.jade)
+                                            .symbolSize(36).foregroundStyle(HealthTheme.jade)
                                     }
                                 }
                             }.frame(height: 225)
@@ -2021,7 +2131,7 @@ struct MetricDetailView: View {
                                 .chartYAxisLabel(metric.unitText.isEmpty ? "数值" : metric.unitText)
                                 .accessibilityHidden(true)
                             DisclosureGroup("逐日数值", isExpanded: $dailyListExpanded) {
-                                VStack(alignment: .leading, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 12) {
                                     ForEach(dailySections) { section in
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(dailySectionTitle(for: section))
@@ -2086,7 +2196,7 @@ struct MetricDetailView: View {
                 }
                 Text("未授权、系统未测量、或所在地区不支持，均可能造成无数据。请勿据此推断身体正常。")
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
-            }.padding(18)
+            }.padding(20)
         }
         .background(HealthTheme.canvas.ignoresSafeArea())
         .navigationTitle(metric.name)
