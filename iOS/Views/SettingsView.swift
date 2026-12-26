@@ -427,18 +427,41 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 14) {
                         Image(systemName: "lock.shield.fill")
                             .foregroundStyle(HealthTheme.teal).font(.title2)
                             .accessibilityHidden(true)
-                            .frame(width: 48, height: 48)
-                            .background(HealthTheme.teal.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("你的健康数据，由你控制").font(.headline)
+                            .frame(width: 56, height: 56)
+                            .background(HealthTheme.teal.opacity(0.14), in: RoundedRectangle(cornerRadius: 18))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 18)
+                                    .stroke(HealthTheme.teal.opacity(0.25), lineWidth: 1)
+                            }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("你的健康数据，由你控制")
+                                .font(.title3.weight(.bold))
+                                .fixedSize(horizontal: false, vertical: true)
                             Text("默认本机处理；把脉诊断报告按你授权回传自有 NAS，不含广告跟踪。")
-                                .font(.caption).foregroundStyle(HealthTheme.muted)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                    }.padding(.vertical, 5)
+                    }
+                    .padding(16)
+                    .background(
+                        LinearGradient(
+                            colors: [HealthTheme.teal.opacity(0.16),
+                                     HealthTheme.teal.opacity(0.05)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 20))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 20)
+                            .stroke(HealthTheme.teal.opacity(0.25), lineWidth: 1)
+                    }
+                    .shadow(color: HealthTheme.teal.opacity(0.18), radius: 12, y: 5)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 6, trailing: 0))
+                    .listRowSeparator(.hidden)
+                    .accessibilityElement(children: .combine)
                 }
                 Section("外观") {
                     Picker("主题", selection: $themePreference) {
@@ -484,20 +507,60 @@ struct SettingsView: View {
                 phase27Section
                 phase28Section
                 Section("实验功能") {
-                    NavigationLink("指尖脉搏信号采集") { PPGCaptureView() }
+                    NavigationLink {
+                        PPGCaptureView()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "waveform.path.ecg")
+                                .foregroundStyle(HealthTheme.teal)
+                                .frame(width: 32, height: 32)
+                                .background(HealthTheme.teal.opacity(0.12),
+                                            in: RoundedRectangle(cornerRadius: 10))
+                                .accessibilityHidden(true)
+                            Text("指尖脉搏信号采集")
+                        }
+                    }
                 }
                 storageSection
                 Section("我的健康档案") {
                     LabeledContent("健康日志", value: "\(journal.entries.count) 条")
                     Button("清空 App 内全部健康日志", role: .destructive) { showDeleteConfirmation = true }
+                        .buttonStyle(.bordered)
                         .disabled(journal.entries.isEmpty)
                     Text("清理只影响本应用私有日志，不会删除 Apple 健康中的测量数据。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
                 Section("隐私与安全") {
-                    Label("健康指标按需访问，不连接第三方服务器", systemImage: "network.slash")
-                    Label("日志写入 App 私有目录并启用文件保护", systemImage: "iphone.gen3.radiowaves.left.and.right")
-                    Label("PDF 仅在主动生成后交由系统分享", systemImage: "square.and.arrow.up")
+                    HStack(spacing: 12) {
+                        Image(systemName: "network.slash")
+                            .foregroundStyle(HealthTheme.teal)
+                            .frame(width: 32, height: 32)
+                            .background(HealthTheme.teal.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 10))
+                            .accessibilityHidden(true)
+                        Text("健康指标按需访问，不连接第三方服务器")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 12) {
+                        Image(systemName: "iphone.gen3.radiowaves.left.and.right")
+                            .foregroundStyle(HealthTheme.teal)
+                            .frame(width: 32, height: 32)
+                            .background(HealthTheme.teal.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 10))
+                            .accessibilityHidden(true)
+                        Text("日志写入 App 私有目录并启用文件保护")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(HealthTheme.teal)
+                            .frame(width: 32, height: 32)
+                            .background(HealthTheme.teal.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 10))
+                            .accessibilityHidden(true)
+                        Text("PDF 仅在主动生成后交由系统分享")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text("手表版采用独立 HealthKit 授权；从手表向手机只传递刷新时间，不传输原始医疗读数。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
@@ -511,13 +574,29 @@ struct SettingsView: View {
                     NavigationLink {
                         UpdateCenterView()
                     } label: {
-                        Label("检查更新", systemImage: "arrow.down.circle")
+                        HStack(spacing: 12) {
+                            Image(systemName: "arrow.down.circle")
+                                .foregroundStyle(HealthTheme.teal)
+                                .frame(width: 32, height: 32)
+                                .background(HealthTheme.teal.opacity(0.12),
+                                            in: RoundedRectangle(cornerRadius: 10))
+                                .accessibilityHidden(true)
+                            Text("检查更新")
+                        }
                     }
                     .accessibilityIdentifier("update-center-entry")
                     NavigationLink {
                         VersionHistoryView(currentBuild: currentBuildNumber)
                     } label: {
-                        Label("版本历史", systemImage: "clock.arrow.circlepath")
+                        HStack(spacing: 12) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .foregroundStyle(HealthTheme.teal)
+                                .frame(width: 32, height: 32)
+                                .background(HealthTheme.teal.opacity(0.12),
+                                            in: RoundedRectangle(cornerRadius: 10))
+                                .accessibilityHidden(true)
+                            Text("版本历史")
+                        }
                     }
                     .accessibilityIdentifier("settings-version-history-entry")
                     LabeledContent("健康数据", value: "HealthKit")
@@ -528,7 +607,13 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(HealthTheme.canvas.ignoresSafeArea())
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
+            .listSectionSpacing(18)
+            .listRowSeparatorTint(HealthTheme.muted.opacity(0.25))
+            .environment(\.defaultMinListRowHeight, 52)
+            .lineSpacing(3)
+            .tint(HealthTheme.teal)
             .navigationTitle("设置与隐私")
+            .navigationBarTitleDisplayMode(.large)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
             .confirmationDialog("确定清空本机日志？", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
                 Button("永久清空本机健康日志", role: .destructive) { journal.removeAll() }
@@ -586,6 +671,7 @@ struct SettingsView: View {
                     goalSteps = CustomGoals.defaultSteps
                     goalActiveEnergyKcal = CustomGoals.defaultActiveEnergyKcal
                 }
+                .buttonStyle(.bordered)
                 .accessibilityIdentifier("settings-goals-reset")
             }
             Text(customGoals.summaryText)
@@ -632,18 +718,19 @@ struct SettingsView: View {
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-retention-summary")
             ForEach(DataRetentionPolicy.rows, id: \.title) { row in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(row.title)
+                        Text(row.title).font(.headline)
                         Spacer()
                         Text(row.retention)
-                            .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(HealthTheme.teal)
                             .multilineTextAlignment(.trailing)
                     }
                     Text(row.detail)
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -660,28 +747,41 @@ struct SettingsView: View {
         }
         Section("数据保留自检") {
             Text(retentionSelfCheck.summaryText)
-                .font(.body)
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings-retention-self-check-summary")
             ForEach(retentionSelfCheck.rows, id: \.title) { row in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         Image(systemName: row.needsAttention
                               ? "exclamationmark.triangle.fill"
                               : "checkmark.circle.fill")
                             .foregroundStyle(row.needsAttention
                                              ? HealthTheme.amber : HealthTheme.teal)
+                            .frame(width: 34, height: 34)
+                            .background(
+                                (row.needsAttention
+                                 ? HealthTheme.amber : HealthTheme.teal).opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 10))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke((row.needsAttention
+                                             ? HealthTheme.amber
+                                             : HealthTheme.teal).opacity(0.22),
+                                            lineWidth: 1)
+                            }
                             .accessibilityHidden(true)
-                        Text(row.title).font(.body)
+                        Text(row.title).font(.headline)
                         Spacer()
                         Text(row.statusText)
-                            .font(.subheadline)
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HealthTheme.muted)
                             .multilineTextAlignment(.trailing)
                     }
                     Text(row.detail)
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -1426,18 +1526,30 @@ struct SettingsView: View {
                     cameraStatus: cameraStatus).enumerated()),
                 id: \.offset
             ) { _, row in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
                         Image(systemName: row.needsAttention
                               ? "exclamationmark.triangle.fill"
                               : "checkmark.circle.fill")
                             .foregroundStyle(row.needsAttention
                                              ? HealthTheme.amber : HealthTheme.teal)
+                            .frame(width: 34, height: 34)
+                            .background(
+                                (row.needsAttention
+                                 ? HealthTheme.amber : HealthTheme.teal).opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 10))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke((row.needsAttention
+                                             ? HealthTheme.amber
+                                             : HealthTheme.teal).opacity(0.22),
+                                            lineWidth: 1)
+                            }
                             .accessibilityHidden(true)
-                        Text(row.title).font(.body)
+                        Text(row.title).font(.headline)
                         Spacer()
                         Text(row.statusText)
-                            .font(.subheadline)
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(HealthTheme.muted)
                             .multilineTextAlignment(.trailing)
                     }
@@ -1445,10 +1557,11 @@ struct SettingsView: View {
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                     authorizationActionButton(row.action)
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
             }
             Button("重新读取健康记录") { Task { await health.refresh() } }
+                .buttonStyle(.bordered)
                 .disabled(health.isLoading)
                 .accessibilityIdentifier("settings-refresh-health")
             Text("出于隐私保护，HealthKit 不允许第三方 App 精确判断读取权限是否被拒绝；没有记录不等于测量正常。")
@@ -1479,7 +1592,8 @@ struct SettingsView: View {
     private var coverageSection: some View {
         Section("数据覆盖一览") {
             Text(coverage.summaryText)
-                .font(.body)
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings-coverage-summary")
             if let freshest = coverage.freshestRecordedAt {
                 LabeledContent("最近一条记录", value: ChineseDateTime.full(freshest))
@@ -1494,7 +1608,15 @@ struct SettingsView: View {
             NavigationLink {
                 MetricCoverageListView(summary: coverage)
             } label: {
-                Label("逐项查看覆盖情况", systemImage: "list.bullet.rectangle")
+                HStack(spacing: 12) {
+                    Image(systemName: "list.bullet.rectangle")
+                        .foregroundStyle(HealthTheme.teal)
+                        .frame(width: 32, height: 32)
+                        .background(HealthTheme.teal.opacity(0.12),
+                                    in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityHidden(true)
+                    Text("逐项查看覆盖情况")
+                }
             }
             .accessibilityIdentifier("settings-coverage-detail-entry")
             Text("「暂无记录」可能是手表未产生该项数据，也可能是未授权读取，系统不允许 App 区分；「读取失败」是本轮查询出错，与无记录不是一回事。")
@@ -1512,10 +1634,11 @@ struct SettingsView: View {
                     LabeledContent(entry.name, value: entry.sizeText)
                 }
                 LabeledContent("合计", value: summary.totalText)
-                    .font(.body.weight(.semibold))
+                    .font(.headline)
                 Button("清理临时文件（\(summary.cleanableText)）", role: .destructive) {
                     showCleanConfirmation = true
                 }
+                .buttonStyle(.bordered)
                 .disabled(summary.cleanableBytes == 0)
                 .accessibilityIdentifier("settings-clean-temporary")
             } else {
@@ -1583,17 +1706,22 @@ private struct MetricCoverageListView: View {
         List {
             Section {
                 Text(summary.summaryText)
-                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section("逐项状态") {
                 ForEach(summary.entries, id: \.metricID) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(entry.name)
+                            Text(entry.name).font(.headline)
                             Spacer()
                             Text(entry.status.title)
-                                .font(.subheadline)
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(color(for: entry.status))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(color(for: entry.status).opacity(0.12),
+                                            in: Capsule())
                         }
                         if let recordedAt = entry.recordedAt {
                             Text("最近记录：\(ChineseDateTime.full(recordedAt))")
@@ -1606,6 +1734,11 @@ private struct MetricCoverageListView: View {
         }
         .scrollContentBackground(.hidden)
         .background(HealthTheme.canvas.ignoresSafeArea())
+        .listSectionSpacing(18)
+        .listRowSeparatorTint(HealthTheme.muted.opacity(0.25))
+        .environment(\.defaultMinListRowHeight, 52)
+        .lineSpacing(3)
+        .tint(HealthTheme.teal)
         .navigationTitle("数据覆盖")
     }
 
@@ -1626,30 +1759,40 @@ private struct VersionHistoryView: View {
         List {
             Section {
                 Text(VersionHistory.currentText(build: currentBuild))
-                    .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings-version-history-current")
             }
             Section("已交付版本") {
                 ForEach(VersionHistory.entries, id: \.build) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
-                            Text("Build \(entry.build)").font(.body.weight(.semibold))
+                            Text("Build \(entry.build)").font(.headline)
                             if entry.build == currentBuild {
                                 Text("当前")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(HealthTheme.teal)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(HealthTheme.teal.opacity(0.14),
+                                                in: Capsule())
                             }
                         }
                         Text(entry.highlights)
                             .font(.footnote).foregroundStyle(HealthTheme.muted)
                     }
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                 }
             }
         }
         .scrollContentBackground(.hidden)
         .background(HealthTheme.canvas.ignoresSafeArea())
+        .listSectionSpacing(18)
+        .listRowSeparatorTint(HealthTheme.muted.opacity(0.25))
+        .environment(\.defaultMinListRowHeight, 52)
+        .lineSpacing(3)
+        .tint(HealthTheme.teal)
         .navigationTitle("版本历史")
     }
 }
