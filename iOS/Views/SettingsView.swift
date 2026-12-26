@@ -423,6 +423,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 219 设置二十九期：导出/覆盖近98天对照，只陈述不自动改动。
+    private var exportRolling98: SettingsDeepeningPhase29.ExportRolling98 {
+        SettingsDeepeningPhase29.exportRolling98(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageRolling98: SettingsDeepeningPhase29.CoverageRolling98 {
+        SettingsDeepeningPhase29.coverageRolling98(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -506,6 +519,7 @@ struct SettingsView: View {
                 phase26Section
                 phase27Section
                 phase28Section
+                phase29Section
                 Section("实验功能") {
                     NavigationLink {
                         PPGCaptureView()
@@ -1512,6 +1526,35 @@ struct SettingsView: View {
             Text(coverageRolling91.summaryLine)
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-coverage-rolling91")
+        }
+    }
+
+    // MARK: - 导出与覆盖近98天对照（设置二十九期）
+
+    @ViewBuilder
+    private var phase29Section: some View {
+        Section("导出近98天对照") {
+            ForEach(exportRolling98.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportRolling98.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-export-rolling98")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖近98天对照") {
+            ForEach(coverageRolling98.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageRolling98.summaryLine)
+                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                .accessibilityIdentifier("settings-coverage-rolling98")
         }
     }
 

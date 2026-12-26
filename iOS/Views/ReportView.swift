@@ -875,6 +875,34 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling91")
+                    SectionHeadline(title: "完整度近98天对照", subtitle: "近 98 个完整日与此前 98 个完整日类·天完整度 · 不是健康分数")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(completenessRolling98.summaryLine).font(.title3.weight(.bold))
+                            ForEach(completenessRolling98.segments, id: \.label) { segment in
+                                Text(segment.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessRolling98.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-rolling98")
+                    SectionHeadline(title: "归档近98天对照", subtitle: "近 98 个完整日与此前 98 个完整日核对构成 · 不判可归档")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(archiveRolling98.summaryLine).font(.title3.weight(.bold))
+                            ForEach(archiveRolling98.segments, id: \.label) { segment in
+                                Text(segment.line).font(.subheadline)
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveRolling98.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-rolling98")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         HealthCard {
@@ -1412,6 +1440,18 @@ struct ReportView: View {
 
     private var archiveRolling91: ReportDeepeningPhase28.ArchiveComparison {
         ReportDeepeningPhase28.archiveRolling91(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 219 报告二十九期
+
+    private var completenessRolling98: ReportDeepeningPhase29.CompletenessComparison {
+        ReportDeepeningPhase29.completenessRolling98(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveRolling98: ReportDeepeningPhase29.ArchiveComparison {
+        ReportDeepeningPhase29.archiveRolling98(
             monthlyTrendInputs, now: Date())
     }
 
