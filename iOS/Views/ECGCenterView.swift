@@ -30,7 +30,7 @@ struct ECGCenterView: View {
                             }
                             .accessibilityHidden(true)
                         Text(stats.summaryLine)
-                            .font(.headline)
+                            .font(.headline.bold())
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -52,7 +52,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("最近 90 天概览")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 }
                 Section {
@@ -62,7 +62,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("Apple 系统分类 · 共 \(stats.totalCount) 条")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("统计最近 90 个本地自然日内可读取的记录，每次测量计一条，占比为该分类条数除以总条数。分类是苹果系统对单次测量的标注，这里只计数，不作诊断。")
@@ -71,7 +71,7 @@ struct ECGCenterView: View {
                 Section {
                     let change = ECGClassificationChange.compare(records: health.ecgs)
                     Text(change.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(change.rows) { row in
                         LabeledContent(row.classification, value: row.lineText)
@@ -79,7 +79,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类构成变化 · 近 30 天对照前 30 天")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("只比苹果系统分类的条数与占比增减，不解释分类含义；条数少时占比波动大。")
@@ -88,14 +88,14 @@ struct ECGCenterView: View {
                 .accessibilityIdentifier("ecg-classification-change")
                 Section {
                     Text(ECGMeasurementCadence.summarize(records: health.ecgs).lineText)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     Text(ECGHeartRateHistory.summarize(records: health.ecgs).lineText)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                 } header: {
                     Text("测量节奏与心电心率 · 近 90 天")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("节奏只描述测量行为；心率是每次测量当下的平均，不代表全天水平，也不作诊断。")
@@ -105,7 +105,7 @@ struct ECGCenterView: View {
                 Section {
                     let weekly = ECGWeeklyCalendar.summarize(records: health.ecgs)
                     Text(weekly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(weekly.weeks.reversed()) { week in
                         Text(week.lineText(calendar: .current))
@@ -115,7 +115,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量节奏周历 · 最近 8 周")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("按自然周数条数；本周还没过完，单独标「本周至今」，不与整周比多少。没测的周只说明没测，不代表心脏正常。")
@@ -125,7 +125,7 @@ struct ECGCenterView: View {
                 Section {
                     let monthly = ECGMonthlyComparison.compare(records: health.ecgs)
                     Text(monthly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(monthly.rows) { row in
                         LabeledContent(row.classification, value: row.lineText)
@@ -133,7 +133,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类构成月对比 · 本月至今对照上月")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("本月还没过完，条数不能直接比多少；只比苹果系统分类的占比构成，不解释分类含义、不作诊断。")
@@ -143,7 +143,7 @@ struct ECGCenterView: View {
                 Section {
                     let distribution = ECGHeartRateDistribution.summarize(records: health.ecgs)
                     Text(distribution.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(distribution.bands) { band in
                         LabeledContent("\(band.label) 次/分", value: band.lineText)
@@ -152,7 +152,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("心电心率分布 · 近 90 天")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("每次测量当下平均心率的落带计数，带宽只是计数刻度，不代表正常或异常区间；只数分布，不判断快慢好坏、不作诊断。")
@@ -162,7 +162,7 @@ struct ECGCenterView: View {
                 Section {
                     let regularity = ECGIntervalRegularity.summarize(records: health.ecgs)
                     Text(regularity.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(regularity.buckets) { bucket in
                         LabeledContent(bucket.label, value: bucket.lineText)
@@ -171,7 +171,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量间隔规律 · 近 90 天")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("相邻两次测量的间隔按整天归档（1–3 天指满 1 天、不足 4 天，余类推）。间隔只描述测量节奏，不评价该不该测；有不适请及时就医，不要等测量节奏。")
@@ -181,7 +181,7 @@ struct ECGCenterView: View {
                 Section {
                     let seasonal = ECGClassificationSeasonalTrend.summarize(records: health.ecgs)
                     Text(seasonal.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(seasonal.seasons.reversed()) { season in
                         Text(season.lineText)
@@ -191,7 +191,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类季节趋势 · 最近五季")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("按自然季数苹果系统分类的条数与占比构成，只计数、不解释分类含义、不作诊断。本页只读近 90 天记录，更早的季节可能只有部分记录，「没有记录」不等于当时没测，更不代表心脏正常。")
@@ -201,7 +201,7 @@ struct ECGCenterView: View {
                 Section {
                     let timeOfDay = ECGMeasurementTimeOfDay.summarize(records: health.ecgs)
                     Text(timeOfDay.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(timeOfDay.periods) { period in
                         LabeledContent(period.label, value: period.lineText)
@@ -210,7 +210,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量时段规律 · 近 90 天")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("凌晨 0–6 时、上午 6–12 时、下午 12–18 时、晚上 18–24 时。时段只描述测量习惯，不评价该不该测；有不适请及时就医，不要等时段。")
@@ -220,7 +220,7 @@ struct ECGCenterView: View {
                 Section {
                     let weekly = ECGMeasurementWeeklyCalendar.summarize(records: health.ecgs)
                     Text(weekly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(weekly.weeks.reversed()) { week in
                         Text(week.lineText(calendar: .current))
@@ -230,7 +230,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量周历 · 8 个完整周与本周至今")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("按自然周数条数、有测天数与工作日/周末分布；本周还没过完，单独标「本周至今」，不与整周比。没测的周只说明没测，不代表心脏正常。")
@@ -240,7 +240,7 @@ struct ECGCenterView: View {
                 Section {
                     let age = ECGClassificationAgeDistribution.summarize(records: health.ecgs)
                     Text(age.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(age.rows) { row in
                         LabeledContent(row.classification, value: row.lineText)
@@ -248,7 +248,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类年龄分布 · 近 90 天")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("每个苹果系统分类最近一条距今多久、记录按年龄如何分布，只计数、不解释分类含义、不作诊断。年龄只说明记录新不新，某类久没出现不代表心脏正常。")
@@ -258,7 +258,7 @@ struct ECGCenterView: View {
                 Section {
                     let weekly = ECGClassificationWeeklyCalendar.summarize(records: health.ecgs)
                     Text(weekly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(weekly.weeks.reversed()) { week in
                         Text(week.lineText(calendar: .current))
@@ -268,7 +268,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类周历 · 8 个完整周与本周至今")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("按自然周数苹果系统分类的构成：条数、出现几类、最多的一类占多少，只计数、不解释分类含义、不作诊断。本周还没过完，单独标「本周至今」，不与整周比；某类一周没出现不代表心脏正常。")
@@ -278,7 +278,7 @@ struct ECGCenterView: View {
                 Section {
                     let age = ECGMeasurementAgeDistribution.summarize(records: health.ecgs)
                     Text(age.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(age.buckets) { bucket in
                         LabeledContent(bucket.label, value: bucket.lineText)
@@ -287,7 +287,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量年龄分布 · 近 90 天")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("全部记录按距今多久分档，只说明记录新不新，不代表身体好坏。本页只读近 90 天，90 天及以上档通常只有临界的少数记录；没有记录不代表心脏正常。")
@@ -297,7 +297,7 @@ struct ECGCenterView: View {
                 Section {
                     let ageWeekly = ECGClassificationAgeWeeklyCalendar.summarize(records: health.ecgs)
                     Text(ageWeekly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(ageWeekly.rows) { row in
                         LabeledContent(row.classification, value: row.lineText)
@@ -305,7 +305,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类年龄周历 · 近 90 天")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("每个苹果系统分类最近一条落在第几周，只计数、不解释分类含义、不作诊断。某类久没出现不代表心脏正常，也不代表它不会再出现。")
@@ -315,7 +315,7 @@ struct ECGCenterView: View {
                 Section {
                     let split = ECGMeasurementWeeklySplit.summarize(records: health.ecgs)
                     Text(split.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(split.weeks.reversed()) { week in
                         Text(week.lineText(calendar: .current))
@@ -325,7 +325,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量周历拆分 · 工作日与周末")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("逐周拆工作日与周末的条数和有测天数，只描述测量习惯，不证明工作或休息是原因。本周还没过完，单独标「本周至今」，不与整周比；没测的周只说明没测，不代表心脏正常。")
@@ -335,7 +335,7 @@ struct ECGCenterView: View {
                 Section {
                     let monthly = ECGClassificationMonthlyCalendar.summarize(records: health.ecgs)
                     Text(monthly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(monthly.months.reversed()) { month in
                         Text(month.lineText(calendar: .current))
@@ -345,7 +345,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类月历 · 前两个完整月与本月至今")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("逐月数苹果系统分类的构成：条数、出现几类、最多的一类占多少，只计数、不解释分类含义、不作诊断。本页只读近 90 天，最早那个完整月的月初几天可能不在数据里；本月还没过完，不与整月比，某类某月没出现不代表心脏正常。")
@@ -355,7 +355,7 @@ struct ECGCenterView: View {
                 Section {
                     let monthly = ECGMeasurementMonthlyCalendar.summarize(records: health.ecgs)
                     Text(monthly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(monthly.months.reversed()) { month in
                         Text(month.lineText(calendar: .current))
@@ -365,7 +365,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量月历 · 前两个完整月与本月至今")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("逐月条数、有测天数与工作日/周末、上下半月拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，最早那个完整月的月初几天可能不在数据里；本月还没过完，不与整月比，没测的月只说明没测，不代表心脏正常。")
@@ -375,7 +375,7 @@ struct ECGCenterView: View {
                 Section {
                     let quarterly = ECGClassificationQuarterlyCalendar.summarize(records: health.ecgs)
                     Text(quarterly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(quarterly.quarters.reversed()) { quarter in
                         Text(quarter.lineText(calendar: .current))
@@ -385,7 +385,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类季度 · 上一完整季度与本季至今")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("逐季数苹果系统分类的构成：条数、出现几类、最多的一类占多少与季内三月条数，只计数、不解释分类含义、不作诊断。本页只读近 90 天，上一完整季度只有季末一小段可能在数据里、条数会被明显低估，两季不比多少；本季还没过完，不与整季比，某类一季没出现不代表心脏正常。")
@@ -395,7 +395,7 @@ struct ECGCenterView: View {
                 Section {
                     let quarterly = ECGMeasurementQuarterlyCalendar.summarize(records: health.ecgs)
                     Text(quarterly.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(quarterly.quarters.reversed()) { quarter in
                         Text(quarter.lineText(calendar: .current))
@@ -405,7 +405,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量季度 · 上一完整季度与本季至今")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("逐季条数、有测天数与工作日/周末、季内三月拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，上一完整季度只有季末一小段可能在数据里、条数会被明显低估，两季不比多少；本季还没过完，不与整季比，没测的季只说明没测，不代表心脏正常。")
@@ -415,7 +415,7 @@ struct ECGCenterView: View {
                 Section {
                     let annual = ECGClassificationAnnualCalendar.summarize(records: health.ecgs)
                     Text(annual.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(annual.years.reversed()) { year in
                         Text(year.lineText(calendar: .current))
@@ -425,7 +425,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类年度 · 上一年与本年至今")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("逐年数苹果系统分类的构成：条数、出现几类、最多的一类占多少与年内四季条数，只计数、不解释分类含义、不作诊断。本页只读近 90 天，上一年基本落在读取窗外、条数会被明显低估甚至为零，两年不比多少；本年还没过完，不与整年比，某类一年没出现不代表心脏正常。")
@@ -435,7 +435,7 @@ struct ECGCenterView: View {
                 Section {
                     let annual = ECGMeasurementAnnualCalendar.summarize(records: health.ecgs)
                     Text(annual.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(annual.years.reversed()) { year in
                         Text(year.lineText(calendar: .current))
@@ -445,7 +445,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量年度 · 上一年与本年至今")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("逐年条数、有测天数与工作日/周末、年内四季拆分，只描述测量习惯，不评价该不该测。本页只读近 90 天，上一年基本落在读取窗外、条数会被明显低估甚至为零，两年不比多少；本年还没过完，不与整年比，没测的年只说明没测，不代表心脏正常。")
@@ -455,7 +455,7 @@ struct ECGCenterView: View {
                 Section {
                     let daypart = ECGClassificationDaypartCalendar.summarize(records: health.ecgs)
                     Text(daypart.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(daypart.segments) { segment in
                         Text(segment.lineText)
@@ -465,7 +465,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类时段 · 近 90 个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("晨间 6–12 时、午间 12–18 时、晚间 18–24 时、夜间 0–6 时，今天还没过完完整日不计入。逐时段数苹果系统分类的构成：条数、占全部比例、出现几类、最多的一类占该时段多少，只计数、不解释分类含义、不作诊断；时段差只提示记录构成与测量习惯，不证明身体变化，某类某个时段没出现不代表心脏正常。")
@@ -475,7 +475,7 @@ struct ECGCenterView: View {
                 Section {
                     let daypart = ECGMeasurementDaypartCalendar.summarize(records: health.ecgs)
                     Text(daypart.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(daypart.segments) { segment in
                         Text(segment.lineText)
@@ -485,7 +485,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量时段 · 近 90 个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("晨间 6–12 时、午间 12–18 时、晚间 18–24 时、夜间 0–6 时，今天还没过完完整日不计入。逐时段条数、有测天数与工作日/周末拆分，只描述测量习惯，不评价该不该测；某个时段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等时段。")
@@ -495,7 +495,7 @@ struct ECGCenterView: View {
                 Section {
                     let weekdayWeekend = ECGClassificationWeekdayWeekendCalendar.summarize(records: health.ecgs)
                     Text(weekdayWeekend.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(weekdayWeekend.sides) { side in
                         Text(side.lineText)
@@ -505,7 +505,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类工作日周末 · 近 90 个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("工作日为周一至周五、周末为周六与周日，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐边数苹果系统分类的构成：条数、占全部比例、出现几类、最多的一类占该边多少，只计数、不解释分类含义、不作诊断；两边天数不同，条数不直接比多少，某类某一边没出现不代表心脏正常。")
@@ -515,7 +515,7 @@ struct ECGCenterView: View {
                 Section {
                     let weekdayWeekend = ECGMeasurementWeekdayWeekendCalendar.summarize(records: health.ecgs)
                     Text(weekdayWeekend.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(weekdayWeekend.sides) { side in
                         Text(side.lineText)
@@ -525,7 +525,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量工作日周末 · 近 90 个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("工作日为周一至周五、周末为周六与周日，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐边条数与有测天数，只描述测量习惯，不评价该不该测；两边天数不同，条数不直接比多少，看有测天数占该边天数，某一边没测只说明没测，不代表心脏正常。有不适请及时就医，不要等工作日或周末。")
@@ -535,7 +535,7 @@ struct ECGCenterView: View {
                 Section {
                     let weekday = ECGClassificationWeekdayCalendar.summarize(records: health.ecgs)
                     Text(weekday.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(weekday.days) { day in
                         Text(day.lineText)
@@ -545,7 +545,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类星期几 · 近 90 个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("周一至周日逐天列，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐天数苹果系统分类的构成：条数、占全部比例、出现几类、最多的一类占该天多少，只计数、不解释分类含义、不作诊断；各星期在窗口内的天数不同，条数不直接比多少，某类某天没出现不代表心脏正常。")
@@ -555,7 +555,7 @@ struct ECGCenterView: View {
                 Section {
                     let weekday = ECGMeasurementWeekdayCalendar.summarize(records: health.ecgs)
                     Text(weekday.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(weekday.days) { day in
                         Text(day.lineText)
@@ -565,7 +565,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量星期几 · 近 90 个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("周一至周日逐天列，只按星期几分，法定节假日与调休不识别，今天还没过完完整日不计入。逐天条数与有测天数，只描述测量习惯，不评价该不该测；各星期在窗口内的天数不同，条数不直接比多少，看有测天数占窗口内该星期天数，某天没测只说明没测，不代表心脏正常。有不适请及时就医，不要等星期几。")
@@ -575,7 +575,7 @@ struct ECGCenterView: View {
                 Section {
                     let month = ECGClassificationMonthCalendar.summarize(records: health.ecgs)
                     Text(month.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(month.months) { entry in
                         Text(entry.lineText)
@@ -585,7 +585,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类月份 · 近 90 个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("一月至十二月逐月列，不同年份的同月合并，今天还没过完完整日不计入；90 天读窗只覆盖窗口内月份，窗外月份自然缺失、不是没有记录。逐月数苹果系统分类的构成：条数、占全部比例、出现几类、最多的一类占该月多少，只计数、不解释分类含义、不作诊断；各月在窗口内的天数不同，条数和占比不直接比多少，某类某月没出现不代表心脏正常。")
@@ -595,7 +595,7 @@ struct ECGCenterView: View {
                 Section {
                     let month = ECGMeasurementMonthCalendar.summarize(records: health.ecgs)
                     Text(month.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(month.months) { entry in
                         Text(entry.lineText)
@@ -605,7 +605,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量月份 · 近 90 个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("一月至十二月逐月列，不同年份的同月合并，今天还没过完完整日不计入；90 天读窗只覆盖窗口内月份，窗外月份自然缺失、不是没有记录。逐月条数与有测天数，只描述测量习惯，不评价该不该测；各月在窗口内的天数不同，条数和占比不直接比多少，看有测天数占窗口内该月天数，某月没测只说明没测，不代表心脏正常。有不适请及时就医，不要等月份。")
@@ -615,7 +615,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling30.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -625,7 +625,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近30天对照 · 近60个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近30个完整日与此前30个完整日滚动对照，不按自然月切分，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；两段条数不同时占比易被单次测量左右，某类某段没出现不代表心脏正常。")
@@ -635,7 +635,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling30.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -645,7 +645,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近30天对照 · 近60个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近30个完整日与此前30个完整日滚动对照，不按自然月切分，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -655,7 +655,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling7.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -665,7 +665,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近7天对照 · 近14个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近7个完整日与此前7个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照不同，窗口更短，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段只有 7 天，占比更易被单次测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -675,7 +675,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling7.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -685,7 +685,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近7天对照 · 近14个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近7个完整日与此前7个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照不同，窗口更短，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段只有 7 天，占比更易被单次测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -695,7 +695,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling14.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -705,7 +705,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近14天对照 · 近28个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近14个完整日与此前14个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照不同，窗口介于近7天与近30天之间，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段 14 天，比 7 天窗稍稳、比 30 天窗更贴近最近，占比仍可能被连续几次测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -715,7 +715,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling14.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -725,7 +725,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近14天对照 · 近28个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近14个完整日与此前14个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照不同，窗口介于近7天与近30天之间，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段 14 天，比 7 天窗稍稳、比 30 天窗更贴近最近，占比仍可能被连续几次测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -735,7 +735,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling21.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -745,7 +745,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近21天对照 · 近42个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近21个完整日与此前21个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照不同，窗口介于近14天与近30天之间，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段 21 天，比 14 天窗稍稳、比 30 天窗更贴近最近，占比仍可能被连续一周左右的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -755,7 +755,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling21.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -765,7 +765,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近21天对照 · 近42个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近21个完整日与此前21个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照不同，窗口介于近14天与近30天之间，今天还没过完完整日不计入；心电只读近 90 个完整日，两段都在读窗内。每段 21 天，比 14 天窗稍稳、比 30 天窗更贴近最近，占比仍可能被连续一周左右的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -775,7 +775,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling28.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -785,7 +785,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近28天对照 · 近56个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近28个完整日与此前28个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照不同，窗口介于近21天与近30天之间，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 56 天对照窗，两段都在读窗内。每段 28 天约四周，比 21 天窗稍稳、比 30 天窗更贴近最近，占比仍可能被连续一两周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -795,7 +795,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling28.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -805,7 +805,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近28天对照 · 近56个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近28个完整日与此前28个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照不同，窗口介于近21天与近30天之间，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 56 天对照窗，两段都在读窗内。每段 28 天约四周，比 21 天窗稍稳、比 30 天窗更贴近最近，占比仍可能被连续一两周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -815,7 +815,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling35.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -825,7 +825,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近35天对照 · 近70个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近35个完整日与此前35个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照不同，窗口长于近28天与近30天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 70 天对照窗，两段都在读窗内。每段 35 天约五周，比 28 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续两三周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -835,7 +835,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling35.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -845,7 +845,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近35天对照 · 近70个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近35个完整日与此前35个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照不同，窗口长于近28天与近30天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 70 天对照窗，两段都在读窗内。每段 35 天约五周，比 28 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续两三周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -855,7 +855,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling42.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -865,7 +865,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近42天对照 · 近84个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近42个完整日与此前42个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照不同，窗口长于近28天、近30天与近35天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 84 天对照窗，两段都在读窗内。每段 42 天约六周，比 35 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续三四周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -875,7 +875,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling42.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -885,7 +885,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近42天对照 · 近84个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近42个完整日与此前42个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照不同，窗口长于近28天、近30天与近35天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖 84 天对照窗，两段都在读窗内。每段 42 天约六周，比 35 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续三四周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -895,7 +895,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling49.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -905,7 +905,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近49天对照 · 近98个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近49个完整日与此前49个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照不同，窗口长于近28天、近30天、近35天与近42天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 98 天对照窗，此前49天最前面 8 天可能读不到，此前段可能低估。每段 49 天约七周，比 42 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续四五周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -915,7 +915,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling49.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -925,7 +925,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近49天对照 · 近98个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近49个完整日与此前49个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照不同，窗口长于近28天、近30天、近35天与近42天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 98 天对照窗，此前49天最前面 8 天可能读不到，此前段可能低估。每段 49 天约七周，比 42 天窗稍稳、比 30 天窗记录更多但略不贴近最近，占比仍可能被连续四五周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -935,7 +935,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling56.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -945,7 +945,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近56天对照 · 近112个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近56个完整日与此前56个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照不同，窗口长于近28天、近30天、近35天、近42天与近49天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 112 天对照窗，此前56天最前面 22 天可能读不到，此前段可能低估。每段 56 天约八周，比 49 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续五六周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -955,7 +955,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling56.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -965,7 +965,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近56天对照 · 近112个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近56个完整日与此前56个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照不同，窗口长于近28天、近30天、近35天、近42天与近49天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 112 天对照窗，此前56天最前面 22 天可能读不到，此前段可能低估。每段 56 天约八周，比 49 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续五六周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -975,7 +975,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling63.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -985,7 +985,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近63天对照 · 近126个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近63个完整日与此前63个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天与近56天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 126 天对照窗，此前63天最前面 36 天可能读不到，此前段可能低估。每段 63 天约九周，比 56 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续六七周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -995,7 +995,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling63.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1005,7 +1005,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近63天对照 · 近126个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近63个完整日与此前63个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天与近56天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 126 天对照窗，此前63天最前面 36 天可能读不到，此前段可能低估。每段 63 天约九周，比 56 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续六七周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -1015,7 +1015,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling70.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1025,7 +1025,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近70天对照 · 近140个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近70个完整日与此前70个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天与近63天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 140 天对照窗，此前70天最前面 50 天可能读不到，此前段可能低估。每段 70 天约十周，比 63 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续七八周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -1035,7 +1035,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling70.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1045,7 +1045,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近70天对照 · 近140个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近70个完整日与此前70个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天与近63天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 140 天对照窗，此前70天最前面 50 天可能读不到，此前段可能低估。每段 70 天约十周，比 63 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续七八周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -1055,7 +1055,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling77.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1065,7 +1065,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近77天对照 · 近154个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近77个完整日与此前77个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天与近70天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 154 天对照窗，此前77天最前面 64 天可能读不到，此前段可能低估。每段 77 天约十一周，比 70 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续八九周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -1075,7 +1075,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling77.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1085,7 +1085,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近77天对照 · 近154个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近77个完整日与此前77个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天与近70天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 154 天对照窗，此前77天最前面 64 天可能读不到，此前段可能低估。每段 77 天约十一周，比 70 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续八九周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -1095,7 +1095,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling84.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1105,7 +1105,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近84天对照 · 近168个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近84个完整日与此前84个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天与近77天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 168 天对照窗，此前84天最前面 78 天可能读不到，此前段可能低估。每段 84 天约十二周，比 77 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续九十周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -1115,7 +1115,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling84.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1125,7 +1125,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近84天对照 · 近168个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近84个完整日与此前84个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天与近77天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 168 天对照窗，此前84天最前面 78 天可能读不到，此前段可能低估。每段 84 天约十二周，比 77 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续九十周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -1135,7 +1135,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling91.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1145,7 +1145,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近91天对照 · 近182个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近91个完整日与此前91个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照、二十七期近84天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天、近77天与近84天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 182 天对照窗，此前91天最前面 92 天可能读不到，此前段可能低估。每段 91 天约十三周，比 84 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续十十一周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -1155,7 +1155,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling91.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1165,7 +1165,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近91天对照 · 近182个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近91个完整日与此前91个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照、二十七期近84天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天、近77天与近84天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 182 天对照窗，此前91天最前面 92 天可能读不到，此前段可能低估。每段 91 天约十三周，比 84 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续十十一周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -1175,7 +1175,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling98.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1185,7 +1185,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近98天对照 · 近196个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近98个完整日与此前98个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照、二十七期近84天对照、二十八期近91天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天、近77天、近84天与近91天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 196 天对照窗，此前98天最前面 106 天可能读不到，此前段可能低估。每段 98 天约十四周，比 91 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续十一十二周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -1195,7 +1195,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling98.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1205,7 +1205,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近98天对照 · 近196个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近98个完整日与此前98个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照、二十七期近84天对照、二十八期近91天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天、近77天、近84天与近91天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 196 天对照窗，此前98天最前面 106 天可能读不到，此前段可能低估。每段 98 天约十四周，比 91 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续十一十二周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -1215,7 +1215,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGClassificationRolling105.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1225,7 +1225,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("分类近105天对照 · 近210个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近105个完整日与此前105个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照、二十七期近84天对照、二十八期近91天对照、二十九期近98天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天、近77天、近84天、近91天与近98天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 210 天对照窗，此前105天最前面 120 天可能读不到，此前段可能低估。每段 105 天约十五周，比 98 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续十二十三周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
@@ -1235,7 +1235,7 @@ struct ECGCenterView: View {
                 Section {
                     let rolling = ECGMeasurementRolling105.summarize(records: health.ecgs)
                     Text(rolling.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                         .lineSpacing(3)
                     ForEach(rolling.segments) { segment in
                         Text(segment.lineText)
@@ -1245,7 +1245,7 @@ struct ECGCenterView: View {
                     }
                 } header: {
                     Text("测量近105天对照 · 近210个完整日")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.bold())
                         .foregroundStyle(.primary)
                 } footer: {
                     Text("近105个完整日与此前105个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照、二十七期近84天对照、二十八期近91天对照、二十九期近98天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天、近77天、近84天、近91天与近98天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 210 天对照窗，此前105天最前面 120 天可能读不到，此前段可能低估。每段 105 天约十五周，比 98 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续十二十三周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
@@ -1257,8 +1257,8 @@ struct ECGCenterView: View {
                         NavigationLink {
                             ECGDetailView(ecg: record)
                         } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(record.classification).font(.headline)
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text(record.classification).font(.headline.bold())
                                 Text(ChineseDateTime.full(record.recordedAt))
                                     .font(.subheadline.monospacedDigit())
                                     .foregroundStyle(.secondary)
@@ -1273,7 +1273,9 @@ struct ECGCenterView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .listSectionSpacing(18)
+        .listSectionSpacing(20)
+        .listRowSeparatorTint(Color.secondary.opacity(0.18))
+        .monospacedDigit()
         .tint(.red)
         .navigationTitle("心电中心")
         .refreshable { await health.refresh() }
