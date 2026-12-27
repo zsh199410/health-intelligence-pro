@@ -475,6 +475,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 239 设置三十三期：导出/覆盖近126天对照，只陈述不自动改动。
+    private var exportRolling126: SettingsDeepeningPhase33.ExportRolling126 {
+        SettingsDeepeningPhase33.exportRolling126(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageRolling126: SettingsDeepeningPhase33.CoverageRolling126 {
+        SettingsDeepeningPhase33.coverageRolling126(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -562,6 +575,7 @@ struct SettingsView: View {
                 phase30Section
                 phase31Section
                 phase32Section
+                phase33Section
                 Section("实验功能") {
                     NavigationLink {
                         PPGCaptureView()
@@ -1688,6 +1702,35 @@ struct SettingsView: View {
             Text(coverageRolling119.summaryLine)
                 .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling119")
+        }
+    }
+
+    // MARK: - 导出与覆盖近126天对照（设置三十三期）
+
+    @ViewBuilder
+    private var phase33Section: some View {
+        Section("导出近126天对照") {
+            ForEach(exportRolling126.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportRolling126.summaryLine)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
+                .accessibilityIdentifier("settings-export-rolling126")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖近126天对照") {
+            ForEach(coverageRolling126.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageRolling126.summaryLine)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
+                .accessibilityIdentifier("settings-coverage-rolling126")
         }
     }
 
