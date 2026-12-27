@@ -466,39 +466,39 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack(spacing: 14) {
+                    HStack(spacing: 16) {
                         Image(systemName: "lock.shield.fill")
-                            .foregroundStyle(HealthTheme.teal).font(.title2)
+                            .foregroundStyle(HealthTheme.teal).font(.title)
                             .accessibilityHidden(true)
-                            .frame(width: 56, height: 56)
-                            .background(HealthTheme.teal.opacity(0.14), in: RoundedRectangle(cornerRadius: 18))
+                            .frame(width: 60, height: 60)
+                            .background(HealthTheme.teal.opacity(0.16), in: RoundedRectangle(cornerRadius: 20))
                             .overlay {
-                                RoundedRectangle(cornerRadius: 18)
-                                    .stroke(HealthTheme.teal.opacity(0.25), lineWidth: 1)
+                                RoundedRectangle(cornerRadius: 20)
+                                    .stroke(HealthTheme.teal.opacity(0.28), lineWidth: 1)
                             }
-                        VStack(alignment: .leading, spacing: 5) {
+                        VStack(alignment: .leading, spacing: 6) {
                             Text("你的健康数据，由你控制")
-                                .font(.title3.weight(.bold))
+                                .font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text("默认本机处理；把脉诊断报告按你授权回传自有 NAS，不含广告跟踪。")
-                                .font(.footnote).foregroundStyle(HealthTheme.muted)
+                                .font(.footnote.weight(.medium)).foregroundStyle(HealthTheme.muted)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .padding(16)
+                    .padding(18)
                     .background(
                         LinearGradient(
-                            colors: [HealthTheme.teal.opacity(0.16),
-                                     HealthTheme.teal.opacity(0.05)],
+                            colors: [HealthTheme.teal.opacity(0.18),
+                                     HealthTheme.teal.opacity(0.06)],
                             startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: RoundedRectangle(cornerRadius: 20))
+                        in: RoundedRectangle(cornerRadius: 22))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 20)
-                            .stroke(HealthTheme.teal.opacity(0.25), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 22)
+                            .stroke(HealthTheme.teal.opacity(0.28), lineWidth: 1)
                     }
-                    .shadow(color: HealthTheme.teal.opacity(0.18), radius: 12, y: 5)
+                    .shadow(color: HealthTheme.teal.opacity(0.20), radius: 14, y: 6)
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 6, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
                     .listRowSeparator(.hidden)
                     .accessibilityElement(children: .combine)
                 }
@@ -555,9 +555,9 @@ struct SettingsView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "waveform.path.ecg")
                                 .foregroundStyle(HealthTheme.teal)
-                                .frame(width: 32, height: 32)
-                                .background(HealthTheme.teal.opacity(0.12),
-                                            in: RoundedRectangle(cornerRadius: 10))
+                                .frame(width: 34, height: 34)
+                                .background(HealthTheme.teal.opacity(0.14),
+                                            in: RoundedRectangle(cornerRadius: 11))
                                 .accessibilityHidden(true)
                             Text("指尖脉搏信号采集")
                         }
@@ -568,6 +568,7 @@ struct SettingsView: View {
                     LabeledContent("健康日志", value: "\(journal.entries.count) 条")
                     Button("清空 App 内全部健康日志", role: .destructive) { showDeleteConfirmation = true }
                         .buttonStyle(.bordered)
+                        .controlSize(.large)
                         .disabled(journal.entries.isEmpty)
                     Text("清理只影响本应用私有日志，不会删除 Apple 健康中的测量数据。")
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
@@ -576,9 +577,9 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "network.slash")
                             .foregroundStyle(HealthTheme.teal)
-                            .frame(width: 32, height: 32)
-                            .background(HealthTheme.teal.opacity(0.12),
-                                        in: RoundedRectangle(cornerRadius: 10))
+                            .frame(width: 34, height: 34)
+                            .background(HealthTheme.teal.opacity(0.14),
+                                        in: RoundedRectangle(cornerRadius: 11))
                             .accessibilityHidden(true)
                         Text("健康指标按需访问，不连接第三方服务器")
                             .fixedSize(horizontal: false, vertical: true)
@@ -586,9 +587,9 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "iphone.gen3.radiowaves.left.and.right")
                             .foregroundStyle(HealthTheme.teal)
-                            .frame(width: 32, height: 32)
-                            .background(HealthTheme.teal.opacity(0.12),
-                                        in: RoundedRectangle(cornerRadius: 10))
+                            .frame(width: 34, height: 34)
+                            .background(HealthTheme.teal.opacity(0.14),
+                                        in: RoundedRectangle(cornerRadius: 11))
                             .accessibilityHidden(true)
                         Text("日志写入 App 私有目录并启用文件保护")
                             .fixedSize(horizontal: false, vertical: true)
@@ -596,9 +597,9 @@ struct SettingsView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "square.and.arrow.up")
                             .foregroundStyle(HealthTheme.teal)
-                            .frame(width: 32, height: 32)
-                            .background(HealthTheme.teal.opacity(0.12),
-                                        in: RoundedRectangle(cornerRadius: 10))
+                            .frame(width: 34, height: 34)
+                            .background(HealthTheme.teal.opacity(0.14),
+                                        in: RoundedRectangle(cornerRadius: 11))
                             .accessibilityHidden(true)
                         Text("PDF 仅在主动生成后交由系统分享")
                             .fixedSize(horizontal: false, vertical: true)
@@ -619,9 +620,9 @@ struct SettingsView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "arrow.down.circle")
                                 .foregroundStyle(HealthTheme.teal)
-                                .frame(width: 32, height: 32)
-                                .background(HealthTheme.teal.opacity(0.12),
-                                            in: RoundedRectangle(cornerRadius: 10))
+                                .frame(width: 34, height: 34)
+                                .background(HealthTheme.teal.opacity(0.14),
+                                            in: RoundedRectangle(cornerRadius: 11))
                                 .accessibilityHidden(true)
                             Text("检查更新")
                         }
@@ -633,9 +634,9 @@ struct SettingsView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "clock.arrow.circlepath")
                                 .foregroundStyle(HealthTheme.teal)
-                                .frame(width: 32, height: 32)
-                                .background(HealthTheme.teal.opacity(0.12),
-                                            in: RoundedRectangle(cornerRadius: 10))
+                                .frame(width: 34, height: 34)
+                                .background(HealthTheme.teal.opacity(0.14),
+                                            in: RoundedRectangle(cornerRadius: 11))
                                 .accessibilityHidden(true)
                             Text("版本历史")
                         }
@@ -649,10 +650,10 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(HealthTheme.canvas.ignoresSafeArea())
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
-            .listSectionSpacing(20)
-            .listRowSeparatorTint(HealthTheme.muted.opacity(0.18))
-            .environment(\.defaultMinListRowHeight, 52)
-            .lineSpacing(3)
+            .listSectionSpacing(22)
+            .listRowSeparatorTint(HealthTheme.muted.opacity(0.15))
+            .environment(\.defaultMinListRowHeight, 54)
+            .lineSpacing(4)
             .monospacedDigit()
             .tint(HealthTheme.teal)
             .navigationTitle("设置与隐私")
@@ -715,6 +716,7 @@ struct SettingsView: View {
                     goalActiveEnergyKcal = CustomGoals.defaultActiveEnergyKcal
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.large)
                 .accessibilityIdentifier("settings-goals-reset")
             }
             Text(customGoals.summaryText)
@@ -761,19 +763,19 @@ struct SettingsView: View {
                 .font(.footnote).foregroundStyle(HealthTheme.muted)
                 .accessibilityIdentifier("settings-retention-summary")
             ForEach(DataRetentionPolicy.rows, id: \.title) { row in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(row.title).font(.headline.bold())
+                        Text(row.title).font(.system(.headline, design: .rounded, weight: .bold))
                         Spacer()
                         Text(row.retention)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .foregroundStyle(HealthTheme.teal)
                             .multilineTextAlignment(.trailing)
                     }
                     Text(row.detail)
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 5)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -790,41 +792,41 @@ struct SettingsView: View {
         }
         Section("数据保留自检") {
             Text(retentionSelfCheck.summaryText)
-                .font(.headline.bold())
+                .font(.system(.headline, design: .rounded, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings-retention-self-check-summary")
             ForEach(retentionSelfCheck.rows, id: \.title) { row in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: row.needsAttention
                               ? "exclamationmark.triangle.fill"
                               : "checkmark.circle.fill")
                             .foregroundStyle(row.needsAttention
                                              ? HealthTheme.amber : HealthTheme.teal)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 36, height: 36)
                             .background(
                                 (row.needsAttention
-                                 ? HealthTheme.amber : HealthTheme.teal).opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 10))
+                                 ? HealthTheme.amber : HealthTheme.teal).opacity(0.14),
+                                in: RoundedRectangle(cornerRadius: 11))
                             .overlay {
-                                RoundedRectangle(cornerRadius: 10)
+                                RoundedRectangle(cornerRadius: 11)
                                     .stroke((row.needsAttention
                                              ? HealthTheme.amber
-                                             : HealthTheme.teal).opacity(0.22),
+                                             : HealthTheme.teal).opacity(0.25),
                                             lineWidth: 1)
                             }
                             .accessibilityHidden(true)
-                        Text(row.title).font(.headline.bold())
+                        Text(row.title).font(.system(.headline, design: .rounded, weight: .bold))
                         Spacer()
                         Text(row.statusText)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .foregroundStyle(HealthTheme.muted)
                             .multilineTextAlignment(.trailing)
                     }
                     Text(row.detail)
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 5)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -862,7 +864,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportSeasonalTrend.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-seasonal-trend")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -903,7 +905,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageSeasonalTrend.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-seasonal-trend")
         }
     }
@@ -919,7 +921,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportWeeklyCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-weekly-calendar")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -934,7 +936,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageWeeklyCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-weekly-calendar")
         }
     }
@@ -951,7 +953,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportMonthlyCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-monthly-calendar")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -966,7 +968,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageMonthlyCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-monthly-calendar")
         }
     }
@@ -982,7 +984,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportQuarterlyCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-quarterly-calendar")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -997,7 +999,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageQuarterlyCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-quarterly-calendar")
         }
     }
@@ -1013,7 +1015,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportAnnualCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-annual-calendar")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1028,7 +1030,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageAnnualCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-annual-calendar")
         }
     }
@@ -1043,7 +1045,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportDaypartCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-daypart-calendar")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1057,7 +1059,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageDaypartCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-daypart-calendar")
         }
     }
@@ -1072,7 +1074,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportWeekdayWeekendCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-weekday-weekend-calendar")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1086,7 +1088,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageWeekdayWeekendCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-weekday-weekend-calendar")
         }
     }
@@ -1101,7 +1103,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportWeekdayCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-weekday-calendar")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1115,7 +1117,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageWeekdayCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-weekday-calendar")
         }
     }
@@ -1130,7 +1132,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportMonthCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-month-calendar")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1144,7 +1146,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageMonthCalendar.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-month-calendar")
         }
     }
@@ -1159,7 +1161,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling30.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling30")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1173,7 +1175,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling30.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling30")
         }
     }
@@ -1188,7 +1190,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling7.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling7")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1202,7 +1204,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling7.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling7")
         }
     }
@@ -1217,7 +1219,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling14.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling14")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1231,7 +1233,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling14.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling14")
         }
     }
@@ -1246,7 +1248,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling21.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling21")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1260,7 +1262,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling21.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling21")
         }
     }
@@ -1275,7 +1277,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling28.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling28")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1289,7 +1291,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling28.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling28")
         }
     }
@@ -1305,7 +1307,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling35.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling35")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1319,7 +1321,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling35.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling35")
         }
     }
@@ -1335,7 +1337,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling42.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling42")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1349,7 +1351,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling42.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling42")
         }
     }
@@ -1364,7 +1366,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling49.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling49")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1378,7 +1380,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling49.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling49")
         }
     }
@@ -1393,7 +1395,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling56.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling56")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1407,7 +1409,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling56.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling56")
         }
     }
@@ -1422,7 +1424,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling63.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling63")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1436,7 +1438,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling63.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling63")
         }
     }
@@ -1451,7 +1453,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling70.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling70")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1465,7 +1467,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling70.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling70")
         }
     }
@@ -1481,7 +1483,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling77.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling77")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1495,7 +1497,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling77.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling77")
         }
     }
@@ -1510,7 +1512,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling84.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling84")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1524,7 +1526,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling84.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling84")
         }
     }
@@ -1539,7 +1541,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling91.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling91")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1553,7 +1555,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling91.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling91")
         }
     }
@@ -1568,7 +1570,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling98.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling98")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1582,7 +1584,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling98.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling98")
         }
     }
@@ -1597,7 +1599,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling105.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling105")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1611,7 +1613,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling105.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling105")
         }
     }
@@ -1626,7 +1628,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(exportRolling112.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-export-rolling112")
             if !exportHistoryJSON.isEmpty
                 && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
@@ -1640,7 +1642,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(HealthTheme.muted)
             }
             Text(coverageRolling112.summaryLine)
-                .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling112")
         }
     }
@@ -1656,30 +1658,30 @@ struct SettingsView: View {
                     cameraStatus: cameraStatus).enumerated()),
                 id: \.offset
             ) { _, row in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: row.needsAttention
                               ? "exclamationmark.triangle.fill"
                               : "checkmark.circle.fill")
                             .foregroundStyle(row.needsAttention
                                              ? HealthTheme.amber : HealthTheme.teal)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 36, height: 36)
                             .background(
                                 (row.needsAttention
-                                 ? HealthTheme.amber : HealthTheme.teal).opacity(0.12),
-                                in: RoundedRectangle(cornerRadius: 10))
+                                 ? HealthTheme.amber : HealthTheme.teal).opacity(0.14),
+                                in: RoundedRectangle(cornerRadius: 11))
                             .overlay {
-                                RoundedRectangle(cornerRadius: 10)
+                                RoundedRectangle(cornerRadius: 11)
                                     .stroke((row.needsAttention
                                              ? HealthTheme.amber
-                                             : HealthTheme.teal).opacity(0.22),
+                                             : HealthTheme.teal).opacity(0.25),
                                             lineWidth: 1)
                             }
                             .accessibilityHidden(true)
-                        Text(row.title).font(.headline.bold())
+                        Text(row.title).font(.system(.headline, design: .rounded, weight: .bold))
                         Spacer()
                         Text(row.statusText)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .foregroundStyle(HealthTheme.muted)
                             .multilineTextAlignment(.trailing)
                     }
@@ -1687,11 +1689,12 @@ struct SettingsView: View {
                         .font(.footnote).foregroundStyle(HealthTheme.muted)
                     authorizationActionButton(row.action)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 5)
                 .accessibilityElement(children: .combine)
             }
             Button("重新读取健康记录") { Task { await health.refresh() } }
                 .buttonStyle(.bordered)
+                .controlSize(.large)
                 .disabled(health.isLoading)
                 .accessibilityIdentifier("settings-refresh-health")
             Text("出于隐私保护，HealthKit 不允许第三方 App 精确判断读取权限是否被拒绝；没有记录不等于测量正常。")
@@ -1722,7 +1725,7 @@ struct SettingsView: View {
     private var coverageSection: some View {
         Section("数据覆盖一览") {
             Text(coverage.summaryText)
-                .font(.headline.bold())
+                .font(.system(.headline, design: .rounded, weight: .bold))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("settings-coverage-summary")
             if let freshest = coverage.freshestRecordedAt {
@@ -1741,9 +1744,9 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "list.bullet.rectangle")
                         .foregroundStyle(HealthTheme.teal)
-                        .frame(width: 32, height: 32)
-                        .background(HealthTheme.teal.opacity(0.12),
-                                    in: RoundedRectangle(cornerRadius: 10))
+                        .frame(width: 34, height: 34)
+                        .background(HealthTheme.teal.opacity(0.14),
+                                    in: RoundedRectangle(cornerRadius: 11))
                         .accessibilityHidden(true)
                     Text("逐项查看覆盖情况")
                 }
@@ -1764,18 +1767,19 @@ struct SettingsView: View {
                     LabeledContent(entry.name, value: entry.sizeText)
                 }
                 LabeledContent("合计", value: summary.totalText)
-                    .font(.headline.bold())
+                    .font(.system(.headline, design: .rounded, weight: .bold))
                 Button("清理临时文件（\(summary.cleanableText)）", role: .destructive) {
                     showCleanConfirmation = true
                 }
                 .buttonStyle(.bordered)
+                .controlSize(.large)
                 .disabled(summary.cleanableBytes == 0)
                 .accessibilityIdentifier("settings-clean-temporary")
             } else {
                 HStack(spacing: 10) {
                     ProgressView()
                     Text("正在盘点本机存储…")
-                        .font(.subheadline).foregroundStyle(HealthTheme.muted)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.muted)
                 }
             }
             if let cleanupMessage {
@@ -1836,26 +1840,26 @@ private struct MetricCoverageListView: View {
         List {
             Section {
                 Text(summary.summaryText)
-                    .font(.headline.bold())
+                    .font(.system(.headline, design: .rounded, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section("逐项状态") {
                 ForEach(summary.entries, id: \.metricID) { entry in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 5) {
                         HStack {
-                            Text(entry.name).font(.headline.bold())
+                            Text(entry.name).font(.system(.headline, design: .rounded, weight: .bold))
                             Spacer()
                             Text(entry.status.title)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(color(for: entry.status))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(color(for: entry.status).opacity(0.12),
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(color(for: entry.status).opacity(0.14),
                                             in: Capsule())
                         }
                         if let recordedAt = entry.recordedAt {
                             Text("最近记录：\(ChineseDateTime.full(recordedAt))")
-                                .font(.caption).foregroundStyle(HealthTheme.muted)
+                                .font(.caption.weight(.medium)).foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -1864,10 +1868,10 @@ private struct MetricCoverageListView: View {
         }
         .scrollContentBackground(.hidden)
         .background(HealthTheme.canvas.ignoresSafeArea())
-        .listSectionSpacing(20)
-        .listRowSeparatorTint(HealthTheme.muted.opacity(0.18))
-        .environment(\.defaultMinListRowHeight, 52)
-        .lineSpacing(3)
+        .listSectionSpacing(22)
+        .listRowSeparatorTint(HealthTheme.muted.opacity(0.15))
+        .environment(\.defaultMinListRowHeight, 54)
+        .lineSpacing(4)
         .monospacedDigit()
         .tint(HealthTheme.teal)
         .navigationTitle("数据覆盖")
@@ -1890,39 +1894,39 @@ private struct VersionHistoryView: View {
         List {
             Section {
                 Text(VersionHistory.currentText(build: currentBuild))
-                    .font(.headline.bold())
+                    .font(.system(.headline, design: .rounded, weight: .bold))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("settings-version-history-current")
             }
             Section("已交付版本") {
                 ForEach(VersionHistory.entries, id: \.build) { entry in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 8) {
-                            Text("Build \(entry.build)").font(.headline.bold())
+                            Text("Build \(entry.build)").font(.system(.headline, design: .rounded, weight: .bold))
                             if entry.build == currentBuild {
                                 Text("当前")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(HealthTheme.teal)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(HealthTheme.teal.opacity(0.14),
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(HealthTheme.teal.opacity(0.16),
                                                 in: Capsule())
                             }
                         }
                         Text(entry.highlights)
                             .font(.footnote).foregroundStyle(HealthTheme.muted)
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 5)
                     .accessibilityElement(children: .combine)
                 }
             }
         }
         .scrollContentBackground(.hidden)
         .background(HealthTheme.canvas.ignoresSafeArea())
-        .listSectionSpacing(20)
-        .listRowSeparatorTint(HealthTheme.muted.opacity(0.18))
-        .environment(\.defaultMinListRowHeight, 52)
-        .lineSpacing(3)
+        .listSectionSpacing(22)
+        .listRowSeparatorTint(HealthTheme.muted.opacity(0.15))
+        .environment(\.defaultMinListRowHeight, 54)
+        .lineSpacing(4)
         .monospacedDigit()
         .tint(HealthTheme.teal)
         .navigationTitle("版本历史")
