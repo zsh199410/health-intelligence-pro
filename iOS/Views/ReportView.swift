@@ -960,6 +960,34 @@ struct ReportView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling112")
+                    SectionHeadline(title: "完整度近119天对照", subtitle: "近 119 个完整日与此前 119 个完整日类·天完整度 · 不是健康分数")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(completenessRolling119.summaryLine).font(.system(.title3, design: .rounded, weight: .bold))
+                            ForEach(completenessRolling119.segments, id: \.label) { segment in
+                                Text(segment.line).font(.subheadline.weight(.medium))
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(completenessRolling119.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-completeness-rolling119")
+                    SectionHeadline(title: "归档近119天对照", subtitle: "近 119 个完整日与此前 119 个完整日核对构成 · 不判可归档")
+                    HealthCard {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(archiveRolling119.summaryLine).font(.system(.title3, design: .rounded, weight: .bold))
+                            ForEach(archiveRolling119.segments, id: \.label) { segment in
+                                Text(segment.line).font(.subheadline.weight(.medium))
+                                    .foregroundStyle(HealthTheme.muted)
+                            }
+                            Text(archiveRolling119.note)
+                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("report-archive-rolling119")
                     SectionHeadline(title: "最近记录观察", subtitle: "以下观察依据最近一次刷新，可包含所选时段之前的记录")
                     if health.insights.isEmpty {
                         HealthCard {
@@ -1537,6 +1565,18 @@ struct ReportView: View {
 
     private var archiveRolling112: ReportDeepeningPhase31.ArchiveComparison {
         ReportDeepeningPhase31.archiveRolling112(
+            monthlyTrendInputs, now: Date())
+    }
+
+    // MARK: - Build 234 报告三十二期
+
+    private var completenessRolling119: ReportDeepeningPhase32.CompletenessComparison {
+        ReportDeepeningPhase32.completenessRolling119(
+            monthlyTrendInputs, now: Date())
+    }
+
+    private var archiveRolling119: ReportDeepeningPhase32.ArchiveComparison {
+        ReportDeepeningPhase32.archiveRolling119(
             monthlyTrendInputs, now: Date())
     }
 
