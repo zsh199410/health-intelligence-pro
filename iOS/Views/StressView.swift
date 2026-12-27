@@ -185,9 +185,10 @@ struct StressView: View {
     }
 
     private var pageHeading: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("压力，是身体的信号")
                 .font(HealthTheme.v3TitleFont)
+                .tracking(-0.4)
                 .foregroundStyle(HealthTheme.v3Ink)
             Text("最近 24 小时的已有记录")
                 .font(HealthTheme.v3BodyFont)
@@ -260,6 +261,7 @@ struct StressView: View {
                 stressPhase29Section
                 stressPhase30Section
                 stressPhase31Section
+                stressPhase32Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -289,7 +291,7 @@ struct StressView: View {
 
     private var hero: some View {
         V3Hero {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     V3Pill(title: "生理负荷信号估算", icon: "wind", tint: HealthTheme.v3StressText)
                     Spacer()
@@ -315,7 +317,7 @@ struct StressView: View {
                     .font(HealthTheme.v3BodyFont.weight(.semibold))
                     .foregroundStyle(HealthTheme.v3Ink)
                 ForEach(estimate.drivers, id: \.self) { driver in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("·").foregroundStyle(HealthTheme.v3Stress).accessibilityHidden(true)
                         Text(driver)
                             .fixedSize(horizontal: false, vertical: true)
@@ -337,7 +339,7 @@ struct StressView: View {
     private var heroRing: some View {
         StatusRing(
             progress: coverageProgress, color: HealthTheme.v3Stress,
-            center: "\(estimate.coveredInputs)/\(estimate.totalInputs)", caption: "项输入", size: 112, lineWidth: 11
+            center: "\(estimate.coveredInputs)/\(estimate.totalInputs)", caption: "项输入", size: 118, lineWidth: 12
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("数据覆盖")
@@ -345,13 +347,14 @@ struct StressView: View {
     }
 
     private var heroLevelText: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("当日生理负荷信号")
                 .font(HealthTheme.v3SectionFont)
                 .foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text(estimate.level.rawValue)
                 .font(HealthTheme.v3HeadlineFont)
+                .tracking(-0.4)
                 .foregroundStyle(levelColor(estimate.level))
                 .minimumScaleFactor(0.7)
                 .lineLimit(2)
@@ -391,8 +394,8 @@ struct StressView: View {
         VStack(alignment: .leading, spacing: 12) {
             V3SectionHeadline(title: "全天趋势", subtitle: "最近 24 小时 · 每小时生理负荷信号")
             V3Card {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6),
-                                         count: typeSize.isAccessibilitySize ? 4 : 6), spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                         count: typeSize.isAccessibilitySize ? 4 : 6), spacing: 16) {
                     ForEach(last24HourStarts, id: \.self) { hourStart in
                         trendCell(hourStart: hourStart)
                     }
@@ -409,7 +412,7 @@ struct StressView: View {
         let level = hourlyLevelByHour[hourStart]
         let input = hourInputByHour[hourStart]
         let isActivityHour = input?.isActiveHour ?? false
-        return VStack(spacing: 2) {
+        return VStack(spacing: 3) {
             Text(hourFormatter.string(from: hourStart) + "时")
                 .font(.caption2)
                 .foregroundStyle(HealthTheme.v3Muted)
@@ -432,9 +435,9 @@ struct StressView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12).fill(HealthTheme.v3Muted.opacity(0.06)))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(HealthTheme.v3Muted.opacity(0.12), lineWidth: 0.5))
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 13).fill(HealthTheme.v3Muted.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 13).stroke(HealthTheme.v3Muted.opacity(0.16), lineWidth: 0.5))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(hourFormatter.string(from: hourStart) + "时 " + (level.map { levelShortText($0) } ?? "无数据") + (isActivityHour ? " 活动" : ""))
     }
@@ -443,7 +446,7 @@ struct StressView: View {
         VStack(alignment: .leading, spacing: 12) {
             V3SectionHeadline(title: "构成指标", subtitle: "每项只在有真实值时显示数值与来源时间")
             if typeSize.isAccessibilitySize {
-                VStack(spacing: 16) {
+                VStack(spacing: 18) {
                     ForEach(constituentIDs, id: \.self) { id in
                         if let metric = HealthCatalog.byID[id] {
                             MetricCard(metric: metric, reading: health.readings[id], trendPoints: health.trends[id])
@@ -452,9 +455,9 @@ struct StressView: View {
                     }
                 }
             } else {
-            VStack(spacing: 16) {
+            VStack(spacing: 18) {
                 ForEach(constituentRows, id: \.self) { row in
-                    HStack(spacing: 16) {
+                    HStack(spacing: 18) {
                         ForEach(row, id: \.self) { id in
                             if let metric = HealthCatalog.byID[id] {
                                 MetricCard(metric: metric, reading: health.readings[id], trendPoints: health.trends[id])
@@ -618,6 +621,7 @@ struct StressView: View {
                 .foregroundStyle(HealthTheme.v3Muted)
             Text(summary.median.map { String(format: "%.0f", $0) } ?? "—")
                 .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                .tracking(-0.4)
                 .foregroundStyle(HealthTheme.v3Ink)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(analysisUnit)
@@ -652,13 +656,13 @@ struct StressView: View {
                 .foregroundStyle(HealthTheme.v3Muted)
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(points.suffix(60).enumerated()), id: \.offset) { _, point in
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(HealthTheme.v3Stress.opacity(0.88))
-                        .frame(height: max(4, 58 * point.value / maxValue))
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(HealthTheme.v3Stress.opacity(0.92))
+                        .frame(height: max(4, 62 * point.value / maxValue))
                         .frame(maxWidth: .infinity)
                 }
             }
-            .frame(height: 64, alignment: .bottom)
+            .frame(height: 68, alignment: .bottom)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(analysisMetricName)趋势")
             .accessibilityValue("共 \(points.count) 个记录点" + (summary.median.map { "，中位数 \(String(format: "%.0f", $0)) \(analysisUnit)" } ?? ""))
@@ -685,9 +689,9 @@ struct StressView: View {
                 ForEach(summary.weekdays, id: \.weekday) { day in
                     VStack(spacing: 3) {
                         if let median = day.median {
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(HealthTheme.v3Stress.opacity(0.88))
-                                .frame(height: max(4, 44 * median / maxMedian))
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(HealthTheme.v3Stress.opacity(0.92))
+                                .frame(height: max(4, 48 * median / maxMedian))
                             Text(String(format: "%.0f", median))
                                 .font(.caption2)
                                 .foregroundStyle(HealthTheme.v3Muted)
@@ -695,7 +699,7 @@ struct StressView: View {
                             Text("无")
                                 .font(.caption2)
                                 .foregroundStyle(HealthTheme.v3Muted)
-                                .frame(height: 44, alignment: .bottom)
+                                .frame(height: 48, alignment: .bottom)
                         }
                         Text(day.name)
                             .font(.caption2)
@@ -706,7 +710,7 @@ struct StressView: View {
                     .accessibilityLabel(day.name + (day.median.map { "，\(analysisMetricName)中位数 \(String(format: "%.0f", $0)) \(analysisUnit)，\(day.recordedDays) 天记录" } ?? "，无记录"))
                 }
             }
-            .frame(minHeight: 76, alignment: .bottom)
+            .frame(minHeight: 82, alignment: .bottom)
             if let tired = StressAnalysis.mostTiredWeekday(summary, lowerIsTired: analysisLowerIsTired),
                let value = tired.median {
                 Text("\(tired.name)相对最累：\(analysisMetricName)中位数 \(String(format: "%.0f", value)) \(analysisUnit)（\(tired.recordedDays) 天记录）。这是相对说法，不代表那天身体出了问题。")
@@ -733,7 +737,7 @@ struct StressView: View {
                 .font(HealthTheme.v3BodyFont.weight(.semibold))
                 .foregroundStyle(HealthTheme.v3Ink)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 6) {
-                ForEach(0..<leadingBlanks, id: \.self) { _ in Color.clear.frame(minHeight: 32).accessibilityHidden(true) }
+                ForEach(0..<leadingBlanks, id: \.self) { _ in Color.clear.frame(minHeight: 34).accessibilityHidden(true) }
                 ForEach(1...dayCount, id: \.self) { day in
                     let date = calendar.date(byAdding: .day, value: day - 1, to: monthStart) ?? monthStart
                     VStack(spacing: 1) {
@@ -742,9 +746,9 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                         Circle()
                             .fill(recorded.contains(date) ? HealthTheme.v3Stress : Color.clear)
-                            .frame(width: 8, height: 8)
+                            .frame(width: 9, height: 9)
                     }
-                    .frame(minHeight: 32)
+                    .frame(minHeight: 34)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(day) 日，" + (recorded.contains(date) ? "有\(analysisMetricName)记录" : "无记录"))
                 }
@@ -767,11 +771,11 @@ struct StressView: View {
                         .frame(minWidth: 44, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if let heartRate = bucket.heartRateMedian {
-                        RoundedRectangle(cornerRadius: 9)
+                        RoundedRectangle(cornerRadius: 10)
                             .fill(HealthTheme.v3Stress.opacity(0.35 + 0.65 * heartRate / maxHeartRate))
-                            .frame(height: 18)
+                            .frame(height: 20)
                             .frame(maxWidth: .infinity)
-                            .background(RoundedRectangle(cornerRadius: 9).fill(HealthTheme.v3Muted.opacity(0.08)))
+                            .background(RoundedRectangle(cornerRadius: 10).fill(HealthTheme.v3Muted.opacity(0.10)))
                         Text("心率中位数 \(String(format: "%.0f", heartRate)) 次/分")
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
@@ -853,8 +857,8 @@ struct StressView: View {
                 ForEach(Array(history.days.enumerated()), id: \.offset) { _, day in
                     Circle()
                         .fill(recoveryDotColor(day.verdict))
-                        .overlay(Circle().stroke(HealthTheme.v3Muted.opacity(0.35), lineWidth: 1))
-                        .frame(width: 14, height: 14)
+                        .overlay(Circle().stroke(HealthTheme.v3Muted.opacity(0.40), lineWidth: 1))
+                        .frame(width: 15, height: 15)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -1164,8 +1168,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-monthly-calendar")
                     Divider().opacity(0.45)
@@ -1174,8 +1178,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-monthly-calendar")
                 }
@@ -1205,8 +1209,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-quarterly-calendar")
                     Divider().opacity(0.45)
@@ -1215,8 +1219,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-quarterly-calendar")
                 }
@@ -1246,8 +1250,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-annual-calendar")
                     Divider().opacity(0.45)
@@ -1256,8 +1260,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-annual-calendar")
                 }
@@ -1287,8 +1291,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-daypart-calendar")
                     Divider().opacity(0.45)
@@ -1297,8 +1301,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-daypart-calendar")
                 }
@@ -1328,8 +1332,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-weekday-weekend-calendar")
                     Divider().opacity(0.45)
@@ -1338,8 +1342,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-weekday-weekend-calendar")
                 }
@@ -1369,8 +1373,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-weekday-calendar")
                     Divider().opacity(0.45)
@@ -1379,8 +1383,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-weekday-calendar")
                 }
@@ -1410,8 +1414,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-month-calendar")
                     Divider().opacity(0.45)
@@ -1420,8 +1424,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-month-calendar")
                 }
@@ -1451,8 +1455,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling30")
                     Divider().opacity(0.45)
@@ -1461,8 +1465,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling30")
                 }
@@ -1492,8 +1496,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling7")
                     Divider().opacity(0.45)
@@ -1502,8 +1506,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling7")
                 }
@@ -1533,8 +1537,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling14")
                     Divider().opacity(0.45)
@@ -1543,8 +1547,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling14")
                 }
@@ -1574,8 +1578,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling21")
                     Divider().opacity(0.45)
@@ -1584,8 +1588,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling21")
                 }
@@ -1615,8 +1619,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling28")
                     Divider().opacity(0.45)
@@ -1625,8 +1629,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling28")
                 }
@@ -1656,8 +1660,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling35")
                     Divider().opacity(0.45)
@@ -1666,8 +1670,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling35")
                 }
@@ -1697,8 +1701,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling42")
                     Divider().opacity(0.45)
@@ -1707,8 +1711,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling42")
                 }
@@ -1738,8 +1742,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling49")
                     Divider().opacity(0.45)
@@ -1748,8 +1752,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling49")
                 }
@@ -1779,8 +1783,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling56")
                     Divider().opacity(0.45)
@@ -1789,8 +1793,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling56")
                 }
@@ -1820,8 +1824,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling63")
                     Divider().opacity(0.45)
@@ -1830,8 +1834,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling63")
                 }
@@ -1861,8 +1865,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling70")
                     Divider().opacity(0.45)
@@ -1871,8 +1875,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling70")
                 }
@@ -1902,8 +1906,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling77")
                     Divider().opacity(0.45)
@@ -1912,8 +1916,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling77")
                 }
@@ -1943,8 +1947,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling84")
                     Divider().opacity(0.45)
@@ -1953,8 +1957,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling84")
                 }
@@ -1984,8 +1988,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling91")
                     Divider().opacity(0.45)
@@ -1994,8 +1998,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling91")
                 }
@@ -2025,8 +2029,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling98")
                     Divider().opacity(0.45)
@@ -2035,8 +2039,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling98")
                 }
@@ -2066,8 +2070,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling105")
                     Divider().opacity(0.45)
@@ -2076,8 +2080,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling105")
                 }
@@ -2107,8 +2111,8 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont)
-                            .foregroundStyle(HealthTheme.v3Muted)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling112")
                     Divider().opacity(0.45)
@@ -2117,10 +2121,51 @@ struct StressView: View {
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
+                            .font(HealthTheme.v3AuxFont.weight(.medium))
+                            .foregroundStyle(HealthTheme.v3Ink)
+                    }
+                    .accessibilityIdentifier("stress-recovery-rolling112")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 分布近119天对照 · 恢复近119天对照（Build 231）
+
+    private var stressPhase32Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let distribution = StressDeepeningPhase32.distributionRolling119(
+            days: history.days, now: Date())
+        let recovery = StressDeepeningPhase32.recoveryRolling119(
+            days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 12) {
+            V3SectionHeadline(title: "分布与恢复的近119天对照",
+                              subtitle: "近119个完整日与此前119个完整日滚动对照，今天不进窗口 · 119天窗约十七周、比112天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 14) {
+                    Label("分布近119天对照", systemImage: "calendar")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
-                    .accessibilityIdentifier("stress-recovery-rolling112")
+                    .accessibilityIdentifier("stress-distribution-rolling119")
+                    Divider().opacity(0.45)
+                    Label("恢复近119天对照", systemImage: "calendar.badge.checkmark")
+                        .font(HealthTheme.v3SectionFont)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont)
+                            .foregroundStyle(HealthTheme.v3Muted)
+                    }
+                    .accessibilityIdentifier("stress-recovery-rolling119")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
