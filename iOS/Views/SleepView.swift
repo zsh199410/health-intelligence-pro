@@ -5,10 +5,10 @@ import HealthCore
 struct SleepView: View {
     @EnvironmentObject private var health: HealthViewModel
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .body) private var plotHeight = 148.0
-    @ScaledMetric(relativeTo: .body) private var heartChartHeight = 120.0
-    @ScaledMetric(relativeTo: .body) private var historyChartHeight = 190.0
-    @ScaledMetric(relativeTo: .body) private var calendarCellHeight = 36.0
+    @ScaledMetric(relativeTo: .body) private var plotHeight = 156.0
+    @ScaledMetric(relativeTo: .body) private var heartChartHeight = 128.0
+    @ScaledMetric(relativeTo: .body) private var historyChartHeight = 198.0
+    @ScaledMetric(relativeTo: .body) private var calendarCellHeight = 38.0
     @State private var sleepTargetMinutes: Double = 480
     @State private var hasSleepTarget = false
     /// Build 76：月历月份偏移，0=本月，最多往回 5 个月。
@@ -20,19 +20,19 @@ struct SleepView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 22) {
+                    HStack(alignment: .center, spacing: 12) {
                         Image(systemName: "moon.zzz.fill")
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(HealthTheme.sleep)
-                            .frame(width: 44, height: 44)
-                            .background(HealthTheme.sleep.opacity(0.14),
-                                        in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .strokeBorder(HealthTheme.sleep.opacity(0.18), lineWidth: 1))
+                            .frame(width: 48, height: 48)
+                            .background(HealthTheme.sleep.opacity(0.16),
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(HealthTheme.sleep.opacity(0.22), lineWidth: 1))
                             .accessibilityHidden(true)
                         Text("睡眠，是身体的修复时间")
-                            .font(.title2.bold()).foregroundStyle(HealthTheme.ink)
+                            .font(.system(.title2, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                     }
@@ -40,11 +40,11 @@ struct SleepView: View {
                         HealthCard {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("最近一夜主睡眠")
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.system(.subheadline, design: .rounded).weight(.semibold))
                                     .foregroundStyle(HealthTheme.muted)
                                 Text("\(summary.totalAsleepMinutes / 60) 小时 \(summary.totalAsleepMinutes % 60) 分钟")
                                     .font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit()
-                                    .tracking(-0.4)
+                                    .tracking(-0.5)
                                     .foregroundStyle(HealthTheme.ink)
                                     .lineLimit(2).minimumScaleFactor(0.7)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -62,7 +62,7 @@ struct SleepView: View {
                             .accessibilityElement(children: .combine)
                         }
                         HealthCard {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 14) {
                                 Text("睡眠分期").font(.system(.headline, design: .rounded).weight(.bold))
                                 Chart(health.sleepSegments, id: \.start) { segment in
                                     BarMark(
@@ -71,7 +71,7 @@ struct SleepView: View {
                                         y: .value("分期", segment.stage.displayName)
                                     )
                                     .foregroundStyle(HealthTheme.stageColor(segment.stage))
-                                    .cornerRadius(4)
+                                    .cornerRadius(5)
                                     .accessibilityLabel(segment.stage.displayName)
                                     .accessibilityValue("\(segment.start.formatted(dateStyle)) 至 \(segment.end.formatted(dateStyle))")
                                 }
@@ -87,7 +87,7 @@ struct SleepView: View {
                                     ForEach(stages, id: \.self) { stage in
                                         HStack(spacing: 8) {
                                             Circle().fill(HealthTheme.stageColor(stage))
-                                                .frame(width: 10, height: 10)
+                                                .frame(width: 11, height: 11)
                                                 .accessibilityHidden(true)
                                             Text(stage.displayName).font(.subheadline)
                                             Spacer()
@@ -99,14 +99,14 @@ struct SleepView: View {
                                     }
                                 }
                                 Text("空白时段缺少分期记录。重叠区间只计算一次，多来源分期冲突可能影响结果。")
-                                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
                             }
                         }
                         stageShareSection(summary)
                         referenceScoreSection(summary)
                         sleepDebtSection
                         Text("夜间生命体征").font(.system(.headline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.ink)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 14) {
                             ForEach(["oxygenSaturation", "respiratoryRate", "sleepingWristTemperature", "appleSleepingBreathingDisturbances"], id: \.self) { id in
                                 if let metric = HealthCatalog.byID[id] {
                                     NavigationLink {
@@ -199,10 +199,10 @@ struct SleepView: View {
                         SleepTimingVariationView()
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                    .lineSpacing(2)
+                    .lineSpacing(3)
                     .monospacedDigit()
                     .padding(.horizontal, HealthTheme.pageMargin)
-                    .padding(.top, 12)
+                    .padding(.top, 14)
             }
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .background(HealthTheme.canvas.ignoresSafeArea())
@@ -235,12 +235,12 @@ struct SleepView: View {
 
     private func stageShareSection(_ summary: SleepSummary) -> some View {
         HealthCard {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text("阶段占比").font(.system(.headline, design: .rounded).weight(.bold))
                 ForEach(SleepInsights.stageShares(summary: summary)) { row in
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 8) {
-                            Circle().fill(HealthTheme.stageColor(row.stage)).frame(width: 10, height: 10)
+                            Circle().fill(HealthTheme.stageColor(row.stage)).frame(width: 11, height: 11)
                                 .accessibilityHidden(true)
                             Text(row.stage.displayName).font(.subheadline)
                             Spacer()
@@ -249,11 +249,11 @@ struct SleepView: View {
                         }
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(HealthTheme.muted.opacity(0.14))
+                                Capsule().fill(HealthTheme.muted.opacity(0.16))
                                 Capsule().fill(HealthTheme.stageColor(row.stage))
                                     .frame(width: geo.size.width * CGFloat(min(max(row.share, 0), 1)))
                             }
-                        }.frame(height: 9)
+                        }.frame(height: 10)
                         if let delta = row.deltaText {
                             Text(delta + "（参考区间只作对照，个体差异很大）")
                                 .font(.caption).foregroundStyle(HealthTheme.muted)
@@ -275,32 +275,32 @@ struct SleepView: View {
             targetMinutes: hasSleepTarget ? Int(sleepTargetMinutes) : 480,
             regularityChangeMinutes: change)
         return HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 16) {
                     Text("睡眠参考分").font(.system(.headline, design: .rounded).weight(.bold))
                     Spacer()
                     ZStack {
-                        Circle().stroke(HealthTheme.muted.opacity(0.18), lineWidth: 9)
+                        Circle().stroke(HealthTheme.muted.opacity(0.20), lineWidth: 10)
                         Circle()
                             .trim(from: 0, to: CGFloat(min(max(score.total, 0), 100)) / 100)
                             .stroke(HealthTheme.sleep,
-                                    style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                                    style: StrokeStyle(lineWidth: 10, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         VStack(spacing: 0) {
-                            Text("\(score.total)").font(.system(.title, design: .rounded).weight(.bold)).monospacedDigit()
+                            Text("\(score.total)").font(.system(.title, design: .rounded).weight(.bold)).tracking(-0.3).monospacedDigit()
                                 .foregroundStyle(HealthTheme.ink)
                             Text("/ 100").font(.caption).foregroundStyle(HealthTheme.muted)
                         }
                     }
-                    .frame(width: 88, height: 88)
+                    .frame(width: 92, height: 92)
                     .accessibilityElement(children: .combine)
                 }
                 Text(score.compositionLine)
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                 if change == nil {
                     Text("规律分需要至少两个相邻日的记录，本次按 0 计。")
-                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
                 }
             }
         }
@@ -319,19 +319,19 @@ struct SleepView: View {
                     Text("睡眠债与今晚建议").font(.system(.headline, design: .rounded).weight(.bold))
                     Text(debt.summaryLine).font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
-                    Divider().opacity(0.45)
-                    Text(plan.summaryLine).font(.subheadline.weight(.semibold))
+                    Divider().opacity(0.38)
+                    Text(plan.summaryLine).font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(plan.lines, id: \.self) { line in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Circle().fill(HealthTheme.sleep).frame(width: 6, height: 6)
+                            Circle().fill(HealthTheme.sleep).frame(width: 7, height: 7)
                                 .accessibilityHidden(true)
                             Text(line).font(.subheadline)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Text("只按有记录且数据正常的日子算；无记录不算欠债，睡过头也不抵债。")
-                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
                 }
             }
             .accessibilityIdentifier("sleep-debt")
@@ -340,7 +340,7 @@ struct SleepView: View {
 
     @ViewBuilder private var vitalsRangeSection: some View {
         HealthCard {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text("夜间体征与个人范围").font(.system(.headline, design: .rounded).weight(.bold))
                 ForEach(["oxygenSaturation", "respiratoryRate", "sleepingWristTemperature"], id: \.self) { id in
                     if let metric = HealthCatalog.byID[id] {
@@ -348,7 +348,7 @@ struct SleepView: View {
                     }
                 }
                 Text("个人范围取近 30 天记录的常见区间，只和自己比，不作正常或异常判定。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-vitals-range")
@@ -403,19 +403,19 @@ struct SleepView: View {
                                  yStart: .value("基线", points.map(\.value).min() ?? 0),
                                  yEnd: .value("心率", point.value))
                             .foregroundStyle(LinearGradient(
-                                colors: [HealthTheme.sleep.opacity(0.26),
-                                         HealthTheme.sleep.opacity(0.03)],
+                                colors: [HealthTheme.sleep.opacity(0.30),
+                                         HealthTheme.sleep.opacity(0.04)],
                                 startPoint: .top, endPoint: .bottom))
                             .interpolationMethod(.catmullRom)
                         LineMark(x: .value("时间", point.recordedAt),
                                  y: .value("心率", point.value))
                             .foregroundStyle(HealthTheme.sleep)
-                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                            .lineStyle(StrokeStyle(lineWidth: 2.75, lineCap: .round, lineJoin: .round))
                             .interpolationMethod(.catmullRom)
                         PointMark(x: .value("时间", point.recordedAt),
                                   y: .value("心率", point.value))
                             .foregroundStyle(HealthTheme.sleep)
-                            .symbolSize(24)
+                            .symbolSize(28)
                     }
                     .frame(height: heartChartHeight)
                     .chartYAxisLabel("次/分")
@@ -473,7 +473,7 @@ struct SleepView: View {
                             .accessibilityHidden(true)
                     }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 7) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 8) {
                     ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
                         calendarCellView(cell)
                     }
@@ -486,7 +486,7 @@ struct SleepView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text("按醒来日期归组；月汇总只算非异常的已记录日，未来日期不计。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-calendar")
@@ -512,11 +512,11 @@ struct SleepView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: calendarCellHeight)
-        .background(cell.asleepMinutes == nil ? Color.clear : HealthTheme.sleep.opacity(0.12),
-                    in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .background(cell.asleepMinutes == nil ? Color.clear : HealthTheme.sleep.opacity(0.14),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(isToday ? HealthTheme.sleep : Color.clear, lineWidth: 2))
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isToday ? HealthTheme.sleep : Color.clear, lineWidth: 2.5))
         .accessibilityElement(children: .ignore)
         .accessibilityHidden(cell.date == nil)
         .accessibilityLabel(calendarCellLabel(cell, isToday: isToday))
@@ -535,7 +535,7 @@ struct SleepView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeadline(title: "睡眠目标与短缺", subtitle: "目标是你自己定的；短缺只按你已核实的日子算")
             HealthCard {
-                VStack(alignment: .leading, spacing: 11) {
+                VStack(alignment: .leading, spacing: 13) {
                     if hasSleepTarget {
                         Stepper("每晚睡眠目标 \(hoursText(sleepTargetMinutes))", onIncrement: { adjustTarget(by: 30) }, onDecrement: { adjustTarget(by: -30) })
                             .frame(minHeight: 44)
@@ -550,16 +550,17 @@ struct SleepView: View {
                             Task { await health.loadRecovery() }
                         }
                         .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                     }
                     if let report = health.recoveryReport {
                         ForEach(report.days.reversed(), id: \.date) { day in
                             sleepGoalDayRow(day)
-                            if day.date != report.days.first?.date { Divider().opacity(0.45) }
+                            if day.date != report.days.first?.date { Divider().opacity(0.38) }
                         }
                         sleepShortfallTotals(report)
                     }
                     Text("短缺 = 目标 − 实际睡眠；睡够目标不记负数；未核实或数据异常的日子不计入短缺。")
-                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
                 }
             }
         }
@@ -675,7 +676,7 @@ struct SleepView: View {
             EmptyHealthState(title: "健康数据不可用", detail: "此设备无法读取 Apple 健康数据。", symbol: "moon.zzz.fill")
         } else if health.isLoading {
             ProgressView("正在读取睡眠记录")
-                .frame(maxWidth: .infinity, minHeight: 160)
+                .frame(maxWidth: .infinity, minHeight: 176)
         } else if health.sleepReadFailed {
             EmptyHealthState(title: "睡眠数据读取失败", detail: "请解锁设备后下拉刷新。", symbol: "exclamationmark.triangle")
         } else if !health.hasRequestedAccess && health.lastRefreshedAt == nil {
@@ -697,17 +698,17 @@ struct SleepView: View {
                     EmptyHealthState(title: "读取 7 日睡眠失败", detail: "请解锁设备后下拉刷新。", symbol: "exclamationmark.triangle")
                 } else if health.sleepHistory.allSatisfy({ !$0.hasRecord }) {
                     EmptyHealthState(title: "暂无 7 日睡眠记录", detail: "最近 7 天内未读取到睡眠分期。可在 Apple 健康中检查睡眠记录与共享权限。", symbol: "moon.zzz.fill")
-                        .frame(minHeight: 160)
+                        .frame(minHeight: 176)
                 } else {
                     sleepHistoryChart
                     sleepHistoryAverageLine
                     ForEach(health.sleepHistory) { day in
                         sleepHistoryRow(day)
-                        if day.date != health.sleepHistory.last?.date { Divider().opacity(0.45) }
+                        if day.date != health.sleepHistory.last?.date { Divider().opacity(0.38) }
                     }
                 }
                 Text("无记录的日子不代表当晚没睡，可能是未戴表、未授权或未记录；不跨缺失天数连线或补算。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
     }
@@ -718,15 +719,15 @@ struct SleepView: View {
             ForEach(health.sleepHistory) { day in
                 BarMark(x: .value("日期", day.date, unit: .day),
                     y: .value("睡眠分钟", day.asleepMinutes),
-                    width: .fixed(24))
-                .cornerRadius(9)
+                    width: .fixed(26))
+                .cornerRadius(10)
                 .foregroundStyle(day.isAnomalous ? HealthTheme.v3Risk
-                    : (day.hasRecord ? HealthTheme.sleep : HealthTheme.muted.opacity(0.28)))
+                    : (day.hasRecord ? HealthTheme.sleep : HealthTheme.muted.opacity(0.32)))
             }
             if hasSleepTarget {
                 RuleMark(y: .value("目标", sleepTargetMinutes))
-                    .foregroundStyle(HealthTheme.sleep.opacity(0.65))
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .foregroundStyle(HealthTheme.sleep.opacity(0.72))
+                    .lineStyle(StrokeStyle(lineWidth: 1.75, dash: [5, 4]))
                     .annotation(position: .top, alignment: .leading) {
                         Text("目标 \(hoursText(sleepTargetMinutes))")
                             .font(.caption2).foregroundStyle(HealthTheme.muted)
@@ -766,8 +767,8 @@ struct SleepView: View {
         let recorded = health.sleepHistory.filter(\.hasRecord)
         if !recorded.isEmpty {
             let average = recorded.reduce(0) { $0 + $1.asleepMinutes } / recorded.count
-            HStack(spacing: 7) {
-                Circle().fill(HealthTheme.sleep).frame(width: 10, height: 10)
+            HStack(spacing: 8) {
+                Circle().fill(HealthTheme.sleep).frame(width: 11, height: 11)
                     .accessibilityHidden(true)
                 Text("有记录 \(recorded.count) 天 · 平均 \(average / 60)小时\(average % 60)分钟")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.ink)
@@ -792,7 +793,7 @@ struct SleepView: View {
     @ViewBuilder private var sleepRegularitySection: some View {
         SectionHeadline(title: "睡眠时间规律", subtitle: "近七个完整日 · 按醒来日期归组")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if health.sleepRegularityFailed {
                     Text("读取睡眠规律失败，请解锁设备后下拉刷新。")
                         .font(.subheadline).foregroundStyle(HealthTheme.muted)
@@ -807,7 +808,7 @@ struct SleepView: View {
                             .font(.subheadline).foregroundStyle(HealthTheme.muted)
                     }
                     Text("以分期记录的首末睡眠样本估计入睡与醒来时刻；分段作息或记录缺失会影响结果。")
-                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
                 } else {
                     ProgressView("读取睡眠规律")
                 }
@@ -820,7 +821,7 @@ struct SleepView: View {
     @ViewBuilder private var sleepRegularity30Section: some View {
         SectionHeadline(title: "作息规律（近 30 天）", subtitle: "典型入睡醒来时刻与周末时差 · 只和自己比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if health.sleepRegularityFailed {
                     Text("读取作息规律失败，请解锁设备后下拉刷新。")
                         .font(.subheadline).foregroundStyle(HealthTheme.muted)
@@ -834,10 +835,10 @@ struct SleepView: View {
                         }
                     }
                     Text(result.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("以主睡眠分期首末样本估计时刻；午睡不计，缺失夜不补。散布越小作息越齐整，这里不打分。")
-                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
                 } else {
                     ProgressView("读取作息规律")
                 }
@@ -849,7 +850,7 @@ struct SleepView: View {
     @ViewBuilder private var regularityTrendSection: some View {
         SectionHeadline(title: "作息规律趋势（近 4 周）", subtitle: "逐周典型入睡醒来时刻 · 近两周与前两周对比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if health.sleepRegularityFailed {
                     Text("读取作息趋势失败，请解锁设备后下拉刷新。")
                         .font(.subheadline).foregroundStyle(HealthTheme.muted)
@@ -870,10 +871,10 @@ struct SleepView: View {
                         .accessibilityElement(children: .combine)
                     }
                     Text(trend.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("以主睡眠分期首末样本估计时刻；午睡不计，缺失夜不补，只和自己比，不打分。")
-                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
                 } else {
                     ProgressView("读取作息趋势")
                 }
@@ -889,7 +890,7 @@ struct SleepView: View {
         HealthCard {
             let report = SleepDeepeningPhase2.stageStability(
                 nights: health.sleepStageNights, calendar: .current)
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 ForEach(report.rows) { row in
                     LabeledContent(row.stage.displayName,
                                    value: row.medianShare.map {
@@ -898,10 +899,10 @@ struct SleepView: View {
                         .accessibilityElement(children: .combine)
                 }
                 Text(report.summaryLine)
-                    .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("按醒来日聚合分期（午睡同日并入），总睡眠不足 3 小时的夜不计；占比波动受佩戴与分期算法影响。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-stage-stability")
@@ -914,7 +915,7 @@ struct SleepView: View {
                 days: health.sleepCalendarHistory, endingAt: Date(),
                 targetMinutes: hasSleepTarget ? Int(sleepTargetMinutes) : nil,
                 calendar: .current)
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let weekday = result.weekdayAverage, let weekend = result.weekendAverage {
                     LabeledContent("工作日醒来日均",
                                    value: "\(weekday / 60) 小时 \(weekday % 60) 分 · \(result.weekdayDays) 天")
@@ -922,10 +923,10 @@ struct SleepView: View {
                                    value: "\(weekend / 60) 小时 \(weekend % 60) 分 · \(result.weekendDays) 天")
                 }
                 Text(result.summaryLine)
-                    .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("异常日与无记录日不进平均；补觉只描述时长差，不代表恢复程度。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-weekend-catchup")
@@ -936,7 +937,7 @@ struct SleepView: View {
     @ViewBuilder private var bedtimeRegularitySection: some View {
         SectionHeadline(title: "入睡时刻规律", subtitle: "近 28 个完整日主睡眠 · 只和自己比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase3 {
                     Text(report.regularityLine)
                         .font(.subheadline)
@@ -948,7 +949,7 @@ struct SleepView: View {
                     ProgressView("读取入睡规律")
                 }
                 Text("以主睡眠首个分期样本估计入睡时刻，午睡不计、缺失夜不补；规律只描述时刻散布，不打分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-bedtime-regularity")
@@ -957,7 +958,7 @@ struct SleepView: View {
     @ViewBuilder private var sleepEfficiencySection: some View {
         SectionHeadline(title: "睡眠效率趋势", subtitle: "近两周与再前两周 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase3 {
                     Text(report.efficiencyLine)
                         .font(.subheadline)
@@ -969,7 +970,7 @@ struct SleepView: View {
                     ProgressView("读取睡眠效率")
                 }
                 Text("效率为主睡眠时段内实际睡着占比（睡着 ÷ 首末样本跨度），不是卧床效率；受分期算法影响，只看自己的变化。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-trend")
@@ -980,7 +981,7 @@ struct SleepView: View {
     @ViewBuilder private var wakeRegularitySection: some View {
         SectionHeadline(title: "醒来时刻规律", subtitle: "近 28 个完整日主睡眠 · 只和自己比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase4 {
                     Text(report.wakeLine)
                         .font(.subheadline)
@@ -992,7 +993,7 @@ struct SleepView: View {
                     ProgressView("读取醒来规律")
                 }
                 Text("以主睡眠末个分期样本估计醒来时刻，午睡不计、缺失夜不补；规律只描述时刻散布，不打分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-wake-regularity")
@@ -1001,7 +1002,7 @@ struct SleepView: View {
     @ViewBuilder private var napPatternSection: some View {
         SectionHeadline(title: "午睡规律", subtitle: "近 28 个完整日 · 白天 15–179 分钟记录")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase4 {
                     Text(report.napLine)
                         .font(.subheadline)
@@ -1013,7 +1014,7 @@ struct SleepView: View {
                     ProgressView("读取午睡规律")
                 }
                 Text("午睡只数手表记录到的白天短睡；没记到不等于没午睡，也不评价该不该午睡。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-nap-pattern")
@@ -1024,7 +1025,7 @@ struct SleepView: View {
     @ViewBuilder private var seasonalDurationSection: some View {
         SectionHeadline(title: "时长季节趋势", subtitle: "最近五个季节主睡眠 · 只和自己比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase5 {
                     ForEach(report.seasonalDuration.seasons.reversed(), id: \.label) { season in
                         Text(season.lineText)
@@ -1032,7 +1033,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.seasonalDuration.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1041,7 +1042,7 @@ struct SleepView: View {
                     ProgressView("读取季节趋势")
                 }
                 Text("数据来自近约 186 天记录，更早季节可能只有部分记录；没有记录不等于当时没睡好，季节差不代表睡得好坏。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-seasonal-duration")
@@ -1050,7 +1051,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyCalendarSection: some View {
         SectionHeadline(title: "效率周历", subtitle: "8 个完整周与本周至今 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase5 {
                     ForEach(report.efficiencyCalendar.weeks.reversed(), id: \.label) { week in
                         Text(week.lineText)
@@ -1058,7 +1059,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.efficiencyCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1067,7 +1068,7 @@ struct SleepView: View {
                     ProgressView("读取效率周历")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；本周至今不与整周比，只看自己的变化。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-calendar")
@@ -1078,7 +1079,7 @@ struct SleepView: View {
     @ViewBuilder private var durationAgeSection: some View {
         SectionHeadline(title: "时长年龄分布", subtitle: "按醒来距今分四档 · 只和自己比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase6 {
                     ForEach(report.durationAge.bands, id: \.label) { band in
                         Text(band.lineText)
@@ -1086,7 +1087,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.durationAge.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1095,7 +1096,7 @@ struct SleepView: View {
                     ProgressView("读取年龄分布")
                 }
                 Text("数据来自近约 186 天记录，更早的记录不在分布内；年龄只说明记录新不新，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-age-distribution")
@@ -1104,7 +1105,7 @@ struct SleepView: View {
     @ViewBuilder private var seasonalEfficiencySection: some View {
         SectionHeadline(title: "效率季节趋势", subtitle: "最近五个季节主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase6 {
                     ForEach(report.seasonalEfficiency.seasons.reversed(), id: \.label) { season in
                         Text(season.lineText)
@@ -1112,7 +1113,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.seasonalEfficiency.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1121,7 +1122,7 @@ struct SleepView: View {
                     ProgressView("读取季节趋势")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；数据来自近约 186 天记录，更早季节可能只有部分记录，没有记录不等于当时没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-seasonal")
@@ -1132,7 +1133,7 @@ struct SleepView: View {
     @ViewBuilder private var durationWeeklySection: some View {
         SectionHeadline(title: "时长周历", subtitle: "8 个完整周与本周至今 · 按醒来日归周")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase7 {
                     ForEach(report.durationCalendar.weeks.reversed(), id: \.label) { week in
                         Text(week.lineText)
@@ -1140,7 +1141,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.durationCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1149,7 +1150,7 @@ struct SleepView: View {
                     ProgressView("读取时长周历")
                 }
                 Text("工作日与周末按醒来日拆分；本周至今只含截至昨日的醒来日、不与整周比，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-weekly-calendar")
@@ -1158,7 +1159,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyWeeklySplitSection: some View {
         SectionHeadline(title: "效率周历", subtitle: "逐周拆工作日与周末醒来 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase7 {
                     ForEach(report.efficiencyCalendar.weeks.reversed(), id: \.label) { week in
                         Text(week.lineText)
@@ -1166,7 +1167,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.efficiencyCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1175,7 +1176,7 @@ struct SleepView: View {
                     ProgressView("读取效率周历")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；与上方整周效率周历区别是逐周拆工作日与周末，没有记录不等于当时没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-weekly-split")
@@ -1186,7 +1187,7 @@ struct SleepView: View {
     @ViewBuilder private var durationMonthlySection: some View {
         SectionHeadline(title: "时长月历", subtitle: "6 个完整月与本月至今 · 按醒来日归月")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase8 {
                     ForEach(report.durationCalendar.months.reversed(), id: \.label) { month in
                         Text(month.lineText)
@@ -1194,7 +1195,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.durationCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1203,7 +1204,7 @@ struct SleepView: View {
                     ProgressView("读取时长月历")
                 }
                 Text("上下半月按醒来日拆分；本月至今只含截至昨日的醒来日、不与整月比，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-monthly-calendar")
@@ -1212,7 +1213,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyMonthlySplitSection: some View {
         SectionHeadline(title: "效率月历", subtitle: "逐月拆上下半月醒来 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase8 {
                     ForEach(report.efficiencyCalendar.months.reversed(), id: \.label) { month in
                         Text(month.lineText)
@@ -1220,7 +1221,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.efficiencyCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1229,7 +1230,7 @@ struct SleepView: View {
                     ProgressView("读取效率月历")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；与上方周历区别是看逐月走向，没有记录不等于当时没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-monthly-split")
@@ -1240,7 +1241,7 @@ struct SleepView: View {
     @ViewBuilder private var durationQuarterlySection: some View {
         SectionHeadline(title: "时长季度", subtitle: "3 个完整季度与本季度至今 · 按醒来日归季")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase9 {
                     ForEach(report.durationCalendar.quarters.reversed(), id: \.label) { quarter in
                         Text(quarter.lineText)
@@ -1248,7 +1249,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.durationCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1257,7 +1258,7 @@ struct SleepView: View {
                     ProgressView("读取时长季度")
                 }
                 Text("季内三月按醒来日拆分；本季度至今只含截至昨日的醒来日、不与整季比，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-quarterly-calendar")
@@ -1266,7 +1267,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyQuarterlySplitSection: some View {
         SectionHeadline(title: "效率季度", subtitle: "逐季拆季内三月醒来 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase9 {
                     ForEach(report.efficiencyCalendar.quarters.reversed(), id: \.label) { quarter in
                         Text(quarter.lineText)
@@ -1274,7 +1275,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.efficiencyCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1283,7 +1284,7 @@ struct SleepView: View {
                     ProgressView("读取效率季度")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；与上方月历区别是看逐季走向，没有记录不等于当时没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-quarterly-split")
@@ -1294,7 +1295,7 @@ struct SleepView: View {
     @ViewBuilder private var durationAnnualSection: some View {
         SectionHeadline(title: "时长年度", subtitle: "上一完整自然年与本年至今 · 按醒来日归年")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase10 {
                     ForEach(report.durationCalendar.years.reversed(), id: \.label) { year in
                         Text(year.lineText)
@@ -1302,7 +1303,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.durationCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1311,7 +1312,7 @@ struct SleepView: View {
                     ProgressView("读取时长年度")
                 }
                 Text("年内四季按醒来日拆分；本年至今只含截至昨日的醒来日、不与整年比，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-annual-calendar")
@@ -1320,7 +1321,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyAnnualSplitSection: some View {
         SectionHeadline(title: "效率年度", subtitle: "逐年拆年内四季醒来 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase10 {
                     ForEach(report.efficiencyCalendar.years.reversed(), id: \.label) { year in
                         Text(year.lineText)
@@ -1328,7 +1329,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.efficiencyCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1337,7 +1338,7 @@ struct SleepView: View {
                     ProgressView("读取效率年度")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；与上方季度区别是看逐年走向，没有记录不等于当时没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-annual-split")
@@ -1348,7 +1349,7 @@ struct SleepView: View {
     @ViewBuilder private var onsetDaypartSection: some View {
         SectionHeadline(title: "入睡时段", subtitle: "近 90 个完整日主睡眠 · 按入睡时刻分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase11 {
                     ForEach(report.onsetCalendar.bands, id: \.label) { band in
                         Text(band.lineText)
@@ -1356,7 +1357,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.onsetCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1365,7 +1366,7 @@ struct SleepView: View {
                     ProgressView("读取入睡时段")
                 }
                 Text("入睡时刻以主睡眠首个样本估计，午睡不计；时段分布只描述记录到的作息，不判断早睡晚睡好坏。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-onset-daypart")
@@ -1374,7 +1375,7 @@ struct SleepView: View {
     @ViewBuilder private var wakeDaypartSection: some View {
         SectionHeadline(title: "醒来时段", subtitle: "近 90 个完整日主睡眠 · 按醒来时刻分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase11 {
                     ForEach(report.wakeCalendar.bands, id: \.label) { band in
                         Text(band.lineText)
@@ -1382,7 +1383,7 @@ struct SleepView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(report.wakeCalendar.summaryLine)
-                        .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if health.sleepCalendarFailed {
                     Text("睡眠历史读取失败，下拉刷新后重试。")
@@ -1391,7 +1392,7 @@ struct SleepView: View {
                     ProgressView("读取醒来时段")
                 }
                 Text("醒来时刻以主睡眠末个样本估计，今天醒来未算完整日不计；没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-wake-daypart")
@@ -1402,7 +1403,7 @@ struct SleepView: View {
     @ViewBuilder private var durationWeekdayWeekendSection: some View {
         SectionHeadline(title: "时长工作日周末", subtitle: "近 90 个完整日主睡眠 · 按醒来日分两组")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase12 {
                     ForEach(report.calendar.groups, id: \.label) { group in
                         Text(group.durationLineText)
@@ -1419,7 +1420,7 @@ struct SleepView: View {
                     ProgressView("读取时长工作日周末")
                 }
                 Text("只按星期几分，节假日和调休不识别；周五夜睡到周六醒来算周末组，两组差不判断哪组睡得更好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-weekday-weekend")
@@ -1428,7 +1429,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyWeekdayWeekendSection: some View {
         SectionHeadline(title: "效率工作日周末", subtitle: "近 90 个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase12 {
                     ForEach(report.calendar.groups, id: \.label) { group in
                         Text(group.efficiencyLineText)
@@ -1445,7 +1446,7 @@ struct SleepView: View {
                     ProgressView("读取效率工作日周末")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-weekday-weekend")
@@ -1456,7 +1457,7 @@ struct SleepView: View {
     @ViewBuilder private var durationWeekdaySection: some View {
         SectionHeadline(title: "时长星期几", subtitle: "近 90 个完整日主睡眠 · 按醒来日分七组")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase13 {
                     ForEach(report.calendar.groups, id: \.label) { group in
                         Text(group.durationLineText)
@@ -1473,7 +1474,7 @@ struct SleepView: View {
                     ProgressView("读取时长星期几")
                 }
                 Text("只按星期几分，节假日和调休不识别；周五夜睡到周六醒来算周六组，各组差不判断哪天睡得更好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-weekday")
@@ -1482,7 +1483,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyWeekdaySection: some View {
         SectionHeadline(title: "效率星期几", subtitle: "近 90 个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase13 {
                     ForEach(report.calendar.groups, id: \.label) { group in
                         Text(group.efficiencyLineText)
@@ -1499,7 +1500,7 @@ struct SleepView: View {
                     ProgressView("读取效率星期几")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-weekday")
@@ -1510,7 +1511,7 @@ struct SleepView: View {
     @ViewBuilder private var durationMonthSection: some View {
         SectionHeadline(title: "时长月份", subtitle: "近 800 个完整日主睡眠 · 按醒来日分十二组")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase14 {
                     ForEach(report.calendar.groups, id: \.label) { group in
                         Text(group.durationLineText)
@@ -1527,7 +1528,7 @@ struct SleepView: View {
                     ProgressView("读取时长月份")
                 }
                 Text("不同年份的同月合并，各月天数和出现次数不同，夜数和占比不直接比多少；各组差不判断哪个月睡得更好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-month")
@@ -1536,7 +1537,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyMonthSection: some View {
         SectionHeadline(title: "效率月份", subtitle: "近 800 个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase14 {
                     ForEach(report.calendar.groups, id: \.label) { group in
                         Text(group.efficiencyLineText)
@@ -1553,7 +1554,7 @@ struct SleepView: View {
                     ProgressView("读取效率月份")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-month")
@@ -1564,7 +1565,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling30Section: some View {
         SectionHeadline(title: "时长近30天对照", subtitle: "近30个完整日与此前30个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase15 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -1581,7 +1582,7 @@ struct SleepView: View {
                     ProgressView("读取时长近30天对照")
                 }
                 Text("滚动窗口，今天不进对照，和月历、月份口径不同；两段差不判断哪段睡得更好，睡得久不等于睡得好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling30")
@@ -1590,7 +1591,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling30Section: some View {
         SectionHeadline(title: "效率近30天对照", subtitle: "近30个完整日与此前30个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase15 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -1607,7 +1608,7 @@ struct SleepView: View {
                     ProgressView("读取效率近30天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling30")
@@ -1618,7 +1619,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling7Section: some View {
         SectionHeadline(title: "时长近7天对照", subtitle: "近7个完整日与此前7个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase16 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -1635,7 +1636,7 @@ struct SleepView: View {
                     ProgressView("读取时长近7天对照")
                 }
                 Text("短窗滚动对照，今天不进对照，和周历、近30天对照口径不同；每段只有 7 天，中位数更易被单夜左右；两段差不判断哪段睡得更好，睡得久不等于睡得好，也不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling7")
@@ -1644,7 +1645,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling7Section: some View {
         SectionHeadline(title: "效率近7天对照", subtitle: "近7个完整日与此前7个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase16 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -1661,7 +1662,7 @@ struct SleepView: View {
                     ProgressView("读取效率近7天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling7")
@@ -1672,7 +1673,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling14Section: some View {
         SectionHeadline(title: "时长近14天对照", subtitle: "近14个完整日与此前14个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase17 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -1689,7 +1690,7 @@ struct SleepView: View {
                     ProgressView("读取时长近14天对照")
                 }
                 Text("中窗滚动对照，今天不进对照，和周历、近30天对照、近7天对照口径不同；每段 14 天，比 7 天窗稍稳、比 30 天窗更贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling14")
@@ -1698,7 +1699,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling14Section: some View {
         SectionHeadline(title: "效率近14天对照", subtitle: "近14个完整日与此前14个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase17 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -1715,7 +1716,7 @@ struct SleepView: View {
                     ProgressView("读取效率近14天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling14")
@@ -1726,7 +1727,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling21Section: some View {
         SectionHeadline(title: "时长近21天对照", subtitle: "近21个完整日与此前21个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase18 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -1743,7 +1744,7 @@ struct SleepView: View {
                     ProgressView("读取时长近21天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照口径不同；每段 21 天，比 14 天窗稍稳、比 30 天窗更贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling21")
@@ -1752,7 +1753,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling21Section: some View {
         SectionHeadline(title: "效率近21天对照", subtitle: "近21个完整日与此前21个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase18 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -1769,7 +1770,7 @@ struct SleepView: View {
                     ProgressView("读取效率近21天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling21")
@@ -1780,7 +1781,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling28Section: some View {
         SectionHeadline(title: "时长近28天对照", subtitle: "近28个完整日与此前28个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase19 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -1797,7 +1798,7 @@ struct SleepView: View {
                     ProgressView("读取时长近28天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照口径不同；每段 28 天（约四周），比 21 天窗稍稳、比 30 天窗更贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling28")
@@ -1806,7 +1807,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling28Section: some View {
         SectionHeadline(title: "效率近28天对照", subtitle: "近28个完整日与此前28个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase19 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -1823,7 +1824,7 @@ struct SleepView: View {
                     ProgressView("读取效率近28天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling28")
@@ -1834,7 +1835,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling35Section: some View {
         SectionHeadline(title: "时长近35天对照", subtitle: "近35个完整日与此前35个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase20 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -1851,7 +1852,7 @@ struct SleepView: View {
                     ProgressView("读取时长近35天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照口径不同；每段 35 天（约五周），比 28 天窗稍稳、比 30 天窗记录更多但略不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling35")
@@ -1860,7 +1861,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling35Section: some View {
         SectionHeadline(title: "效率近35天对照", subtitle: "近35个完整日与此前35个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase20 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -1877,7 +1878,7 @@ struct SleepView: View {
                     ProgressView("读取效率近35天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling35")
@@ -1888,7 +1889,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling42Section: some View {
         SectionHeadline(title: "时长近42天对照", subtitle: "近42个完整日与此前42个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase21 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -1905,7 +1906,7 @@ struct SleepView: View {
                     ProgressView("读取时长近42天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照口径不同；每段 42 天（约六周），比 35 天窗稍稳、比 30 天窗记录更多但略不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling42")
@@ -1914,7 +1915,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling42Section: some View {
         SectionHeadline(title: "效率近42天对照", subtitle: "近42个完整日与此前42个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase21 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -1931,7 +1932,7 @@ struct SleepView: View {
                     ProgressView("读取效率近42天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling42")
@@ -1942,7 +1943,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling49Section: some View {
         SectionHeadline(title: "时长近49天对照", subtitle: "近49个完整日与此前49个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase22 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -1959,7 +1960,7 @@ struct SleepView: View {
                     ProgressView("读取时长近49天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照口径不同；每段 49 天（约七周），比 42 天窗稍稳、比 30 天窗记录更多但略不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling49")
@@ -1968,7 +1969,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling49Section: some View {
         SectionHeadline(title: "效率近49天对照", subtitle: "近49个完整日与此前49个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase22 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -1985,7 +1986,7 @@ struct SleepView: View {
                     ProgressView("读取效率近49天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling49")
@@ -1996,7 +1997,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling56Section: some View {
         SectionHeadline(title: "时长近56天对照", subtitle: "近56个完整日与此前56个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase23 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2013,7 +2014,7 @@ struct SleepView: View {
                     ProgressView("读取时长近56天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照、近49天对照口径不同；每段 56 天（约八周），比 49 天窗稍稳、比 30 天窗记录更多但更不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling56")
@@ -2022,7 +2023,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling56Section: some View {
         SectionHeadline(title: "效率近56天对照", subtitle: "近56个完整日与此前56个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase23 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -2039,7 +2040,7 @@ struct SleepView: View {
                     ProgressView("读取效率近56天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling56")
@@ -2050,7 +2051,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling63Section: some View {
         SectionHeadline(title: "时长近63天对照", subtitle: "近63个完整日与此前63个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase24 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2067,7 +2068,7 @@ struct SleepView: View {
                     ProgressView("读取时长近63天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照、近49天对照、近56天对照口径不同；每段 63 天（约九周），比 56 天窗稍稳、比 30 天窗记录更多但更不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling63")
@@ -2076,7 +2077,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling63Section: some View {
         SectionHeadline(title: "效率近63天对照", subtitle: "近63个完整日与此前63个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase24 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -2093,7 +2094,7 @@ struct SleepView: View {
                     ProgressView("读取效率近63天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling63")
@@ -2104,7 +2105,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling70Section: some View {
         SectionHeadline(title: "时长近70天对照", subtitle: "近70个完整日与此前70个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase25 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2121,7 +2122,7 @@ struct SleepView: View {
                     ProgressView("读取时长近70天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照、近49天对照、近56天对照、近63天对照口径不同；每段 70 天（约十周），比 63 天窗稍稳、比 30 天窗记录更多但更不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与时段内睡着占比构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling70")
@@ -2130,7 +2131,7 @@ struct SleepView: View {
     @ViewBuilder private var efficiencyRolling70Section: some View {
         SectionHeadline(title: "效率近70天对照", subtitle: "近70个完整日与此前70个完整日主睡眠 · 时段内睡着占比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase25 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.efficiencyLineText)
@@ -2147,7 +2148,7 @@ struct SleepView: View {
                     ProgressView("读取效率近70天对照")
                 }
                 Text("效率为主睡眠时段内实际睡着占比，不是卧床效率；没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-efficiency-rolling70")
@@ -2158,7 +2159,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling77Section: some View {
         SectionHeadline(title: "时长近77天对照", subtitle: "近77个完整日与此前77个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase26 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2175,7 +2176,7 @@ struct SleepView: View {
                     ProgressView("读取时长近77天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照、近49天对照、近56天对照、近63天对照、近70天对照口径不同；每段 77 天（约十一周），比 70 天窗稍稳、比 30 天窗记录更多但更不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与深睡占睡着时长比例构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling77")
@@ -2184,7 +2185,7 @@ struct SleepView: View {
     @ViewBuilder private var deepRolling77Section: some View {
         SectionHeadline(title: "深睡占比近77天对照", subtitle: "近77个完整日与此前77个完整日主睡眠 · 深睡占睡着时长")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase26 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.deepLineText)
@@ -2201,7 +2202,7 @@ struct SleepView: View {
                     ProgressView("读取深睡占比近77天对照")
                 }
                 Text("深睡占比为每夜深睡时长占睡着时长的比例，只统计有分期记录的夜；没有分期记录不等于没有深睡，没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-deep-rolling77")
@@ -2212,7 +2213,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling84Section: some View {
         SectionHeadline(title: "时长近84天对照", subtitle: "近84个完整日与此前84个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase27 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2229,7 +2230,7 @@ struct SleepView: View {
                     ProgressView("读取时长近84天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照、近49天对照、近56天对照、近63天对照、近70天对照、近77天对照口径不同；每段 84 天（约十二周），比 77 天窗稍稳、比 30 天窗记录更多但更不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与深睡占睡着时长比例构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling84")
@@ -2238,7 +2239,7 @@ struct SleepView: View {
     @ViewBuilder private var deepRolling84Section: some View {
         SectionHeadline(title: "深睡占比近84天对照", subtitle: "近84个完整日与此前84个完整日主睡眠 · 深睡占睡着时长")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase27 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.deepLineText)
@@ -2255,7 +2256,7 @@ struct SleepView: View {
                     ProgressView("读取深睡占比近84天对照")
                 }
                 Text("深睡占比为每夜深睡时长占睡着时长的比例，只统计有分期记录的夜；没有分期记录不等于没有深睡，没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-deep-rolling84")
@@ -2265,7 +2266,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling91Section: some View {
         SectionHeadline(title: "时长近91天对照", subtitle: "近91个完整日与此前91个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase28 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2282,7 +2283,7 @@ struct SleepView: View {
                     ProgressView("读取时长近91天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照、近49天对照、近56天对照、近63天对照、近70天对照、近77天对照、近84天对照口径不同；每段 91 天（约十三周），比 84 天窗稍稳、比 30 天窗记录更多但更不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与深睡占睡着时长比例构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling91")
@@ -2291,7 +2292,7 @@ struct SleepView: View {
     @ViewBuilder private var deepRolling91Section: some View {
         SectionHeadline(title: "深睡占比近91天对照", subtitle: "近91个完整日与此前91个完整日主睡眠 · 深睡占睡着时长")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase28 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.deepLineText)
@@ -2308,7 +2309,7 @@ struct SleepView: View {
                     ProgressView("读取深睡占比近91天对照")
                 }
                 Text("深睡占比为每夜深睡时长占睡着时长的比例，只统计有分期记录的夜；没有分期记录不等于没有深睡，没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-deep-rolling91")
@@ -2318,7 +2319,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling98Section: some View {
         SectionHeadline(title: "时长近98天对照", subtitle: "近98个完整日与此前98个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase29 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2335,7 +2336,7 @@ struct SleepView: View {
                     ProgressView("读取时长近98天对照")
                 }
                 Text("滚动对照，今天不进对照，和周历、近30天对照、近7天对照、近14天对照、近21天对照、近28天对照、近35天对照、近42天对照、近49天对照、近56天对照、近63天对照、近70天对照、近77天对照、近84天对照、近91天对照口径不同；每段 98 天（约十四周），比 91 天窗稍稳、比 30 天窗记录更多但更不贴近最近；两段差不判断哪段睡得更好，睡得久不等于睡得好；只由主睡眠时长与深睡占睡着时长比例构成，不是苹果评分。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-duration-rolling98")
@@ -2344,7 +2345,7 @@ struct SleepView: View {
     @ViewBuilder private var deepRolling98Section: some View {
         SectionHeadline(title: "深睡占比近98天对照", subtitle: "近98个完整日与此前98个完整日主睡眠 · 深睡占睡着时长")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let report = health.sleepPhase29 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.deepLineText)
@@ -2361,7 +2362,7 @@ struct SleepView: View {
                     ProgressView("读取深睡占比近98天对照")
                 }
                 Text("深睡占比为每夜深睡时长占睡着时长的比例，只统计有分期记录的夜；没有分期记录不等于没有深睡，没记录不等于没睡，没有记录不等于没睡好。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-deep-rolling98")
@@ -2371,7 +2372,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling105Section: some View {
         SectionHeadline(title: "时长近105天对照", subtitle: "近105个完整日与此前105个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 if let report = health.sleepPhase30 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2397,7 +2398,7 @@ struct SleepView: View {
     @ViewBuilder private var deepRolling105Section: some View {
         SectionHeadline(title: "深睡占比近105天对照", subtitle: "近105个完整日与此前105个完整日主睡眠 · 深睡占睡着时长")
         HealthCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 if let report = health.sleepPhase30 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.deepLineText)
@@ -2424,7 +2425,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling112Section: some View {
         SectionHeadline(title: "时长近112天对照", subtitle: "近112个完整日与此前112个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 if let report = health.sleepPhase31 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2450,7 +2451,7 @@ struct SleepView: View {
     @ViewBuilder private var deepRolling112Section: some View {
         SectionHeadline(title: "深睡占比近112天对照", subtitle: "近112个完整日与此前112个完整日主睡眠 · 深睡占睡着时长")
         HealthCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 if let report = health.sleepPhase31 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.deepLineText)
@@ -2477,7 +2478,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling119Section: some View {
         SectionHeadline(title: "时长近119天对照", subtitle: "近119个完整日与此前119个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 if let report = health.sleepPhase32 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2503,7 +2504,7 @@ struct SleepView: View {
     @ViewBuilder private var deepRolling119Section: some View {
         SectionHeadline(title: "深睡占比近119天对照", subtitle: "近119个完整日与此前119个完整日主睡眠 · 深睡占睡着时长")
         HealthCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 if let report = health.sleepPhase32 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.deepLineText)
@@ -2530,7 +2531,7 @@ struct SleepView: View {
     @ViewBuilder private var durationRolling126Section: some View {
         SectionHeadline(title: "时长近126天对照", subtitle: "近126个完整日与此前126个完整日主睡眠 · 按醒来日分段")
         HealthCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 if let report = health.sleepPhase33 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.durationLineText)
@@ -2556,7 +2557,7 @@ struct SleepView: View {
     @ViewBuilder private var deepRolling126Section: some View {
         SectionHeadline(title: "深睡占比近126天对照", subtitle: "近126个完整日与此前126个完整日主睡眠 · 深睡占睡着时长")
         HealthCard {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 11) {
                 if let report = health.sleepPhase33 {
                     ForEach(report.rolling.segments, id: \.label) { segment in
                         Text(segment.deepLineText)
@@ -2584,16 +2585,16 @@ struct SleepView: View {
         HealthCard {
             let result = SleepActivityInsights.activityWeekly(
                 steps: health.trends["stepCount"] ?? [], endingAt: Date(), calendar: .current)
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 if let median = result.recentMedianSteps {
                     LabeledContent("最近一周日步数中位", value: "\(Int(median.rounded())) 步")
                     LabeledContent("达到 8000 步", value: "\(result.goalDays) / \(result.recentDays) 个有记录日")
                 }
                 Text(result.summaryLine)
-                    .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.ink)
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("步数来自 Apple 健康每日累计；无记录日不按 0 步算，目标 8000 步为参考线不是医嘱。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-activity-weekly")
@@ -2602,7 +2603,7 @@ struct SleepView: View {
     @ViewBuilder private var vitalsTrendSection: some View {
         SectionHeadline(title: "夜间体征趋势", subtitle: "最近一周与再前一周的日值中位对比")
         HealthCard {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 13) {
                 ForEach([("respiratoryRate", "呼吸频率", "次/分", 1),
                          ("oxygenSaturation", "血氧", "%", 0)], id: \.0) { id, name, unit, decimals in
                     Text(SleepActivityInsights.vitalsTrend(
@@ -2612,7 +2613,7 @@ struct SleepView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text("日值口径（每日平均），不是整夜逐时值；只报方向幅度，不作正常或异常判定。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
             }
         }
         .accessibilityIdentifier("sleep-vitals-trend")
