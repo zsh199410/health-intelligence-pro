@@ -277,6 +277,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase30.journalRolling105(entries: journal.entries, now: Date())
     }
 
+    private var symptomRolling112: RecordsDeepeningPhase31.Rolling {
+        RecordsDeepeningPhase31.symptomRolling112(entries: journal.entries, now: Date())
+    }
+
+    private var journalRolling112: RecordsDeepeningPhase31.Rolling {
+        RecordsDeepeningPhase31.journalRolling112(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -1226,6 +1234,34 @@ struct RecordsView: View {
                     .accessibilityIdentifier("records-deepening-phase30")
                 } header: {
                     Text("记录三十期")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.primary)
+                }
+                Section {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("症状近112天对照").font(.headline.weight(.bold))
+                        Text(symptomRolling112.summaryLine)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        ForEach(symptomRolling112.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志近112天对照").font(.headline.weight(.bold))
+                        Text(journalRolling112.summaryLine)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        ForEach(journalRolling112.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.vertical, 8)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase31")
+                } header: {
+                    Text("记录三十一期")
                         .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
