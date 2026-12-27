@@ -124,7 +124,7 @@ final class SleepDeepeningPhase33Tests: XCTestCase {
         samples += night(month: 8, day: 13, minutes: 480)
         samples += night(month: 8, day: 14, minutes: 480)
         samples += night(month: 12, day: 17, minutes: 480)
-        samples += night(month: 4, day: 23, minutes: 480)
+        samples += night(month: 4, day: 9, minutes: 480)
         samples += night(month: 12, day: 18, minutes: 480)
         let report = SleepDeepeningPhase33.evaluate(
             samples, endingAt: now, calendar: calendar)
