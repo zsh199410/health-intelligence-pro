@@ -5,8 +5,8 @@ struct TodayView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @ScaledMetric(relativeTo: .body) private var habitRingSize = 64.0
-    @ScaledMetric(relativeTo: .body) private var sparklineHeight = 44.0
+    @ScaledMetric(relativeTo: .body) private var habitRingSize = 68.0
+    @ScaledMetric(relativeTo: .body) private var sparklineHeight = 48.0
     @EnvironmentObject private var health: HealthViewModel
     @AppStorage("themePreference") private var themePreference: AppThemePreference = .system
     // Build 84：与设置页同一组键，习惯环按自定义目标计算。
@@ -52,14 +52,14 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 22) {
                     pageHeading
                     if !hasNoData { hero; habitRings; todayDeepening; todayPhase2; todayPhase3; todayPhase4; todayPhase5; todayPhase6; todayPhase7; todayPhase8; todayPhase9; todayPhase10; todayPhase11; todayPhase12; todayPhase13 }
                     stateContent
                     footer
                 }
                 .padding(.horizontal, HealthTheme.pageMargin)
-                .lineSpacing(2)
+                .lineSpacing(3)
             }
             .safeAreaPadding(.bottom, HealthTheme.tabBarClearance)
             .scrollBounceBehavior(.basedOnSize)
@@ -149,19 +149,19 @@ struct TodayView: View {
     }
 
     private var pageHeading: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Capsule()
                 .fill(LinearGradient(colors: [HealthTheme.v3BrandText, HealthTheme.recovery],
                                      startPoint: .leading, endPoint: .trailing))
-                .frame(width: 44, height: 5)
+                .frame(width: 48, height: 5)
                 .accessibilityHidden(true)
             Text("读懂身体的每一天")
-                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                .font(.system(.largeTitle, design: .rounded).weight(.bold)).tracking(-0.5)
                 .foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text(Date.now.formatted(.dateTime.year().month(.wide).day().weekday(.wide).locale(Locale(identifier: "zh_CN"))))
-                .font(.subheadline).monospacedDigit()
+                .font(.subheadline.weight(.medium)).monospacedDigit()
                 .foregroundStyle(HealthTheme.v3Muted)
         }
         .padding(.top, 16)
@@ -187,7 +187,7 @@ struct TodayView: View {
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 18) {
             Picker("顶部指标", selection: $heroMetric) {
                 ForEach(HeroMetric.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
@@ -198,19 +198,19 @@ struct TodayView: View {
             heroContent
             sparkline
         }
-        .padding(22)
+        .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            LinearGradient(colors: [heroColor.opacity(0.36), heroColor.opacity(0.16), heroColor.opacity(0.06)],
+            LinearGradient(colors: [heroColor.opacity(0.38), heroColor.opacity(0.18), heroColor.opacity(0.07)],
                            startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .strokeBorder(
-                    LinearGradient(colors: [heroColor.opacity(0.55), heroColor.opacity(0.15)],
+                    LinearGradient(colors: [heroColor.opacity(0.60), heroColor.opacity(0.18)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1))
-        .shadow(color: heroColor.opacity(0.20), radius: 20, x: 0, y: 9)
+        .shadow(color: heroColor.opacity(0.20), radius: 22, x: 0, y: 10)
         .animation(reduceMotion ? nil : HealthTheme.settleSpring, value: heroMetric)
         .accessibilityIdentifier("today-hero")
     }
@@ -244,39 +244,39 @@ struct TodayView: View {
     }
 
     private func heroBadge(_ badge: String) -> some View {
-        Text(badge).font(.caption.weight(.semibold))
+        Text(badge).font(.system(.caption, design: .rounded).weight(.semibold))
             .foregroundStyle(HealthTheme.v3Ink)
-            .padding(.horizontal, 11).padding(.vertical, 6)
-            .background(heroColor.opacity(0.26), in: Capsule())
-            .overlay(Capsule().strokeBorder(heroColor.opacity(0.35), lineWidth: 0.8))
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(heroColor.opacity(0.28), in: Capsule())
+            .overlay(Capsule().strokeBorder(heroColor.opacity(0.38), lineWidth: 1))
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private func heroHeadline(value: String, badge: String, line: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             // At accessibility text sizes the badge drops below the value
             // instead of squeezing the headline into truncation.
             if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     heroValue(value)
                     heroBadge(badge)
                 }
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
                     heroValue(value)
                     heroBadge(badge)
                     Spacer(minLength: 0)
                 }
             }
             Text(line).font(.subheadline).foregroundStyle(HealthTheme.v3Muted)
-                .lineSpacing(2)
+                .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
 
     private func heroValue(_ value: String) -> some View {
-        Text(value).font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit().tracking(-0.4)
+        Text(value).font(.system(.largeTitle, design: .rounded).weight(.bold)).monospacedDigit().tracking(-0.5)
             .foregroundStyle(HealthTheme.v3Ink)
             .lineLimit(2).minimumScaleFactor(0.7)
             .fixedSize(horizontal: false, vertical: true)
@@ -301,7 +301,7 @@ struct TodayView: View {
                         path.move(to: CGPoint(x: 0, y: geo.size.height / 2))
                         path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height / 2))
                     }
-                    .stroke(heroColor.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    .stroke(heroColor.opacity(0.20), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                     Path { path in
                         guard let first = coords.first, let last = coords.last else { return }
                         path.move(to: CGPoint(x: first.x, y: geo.size.height))
@@ -309,17 +309,17 @@ struct TodayView: View {
                         path.addLine(to: CGPoint(x: last.x, y: geo.size.height))
                         path.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [heroColor.opacity(0.28), heroColor.opacity(0.02)],
+                    .fill(LinearGradient(colors: [heroColor.opacity(0.30), heroColor.opacity(0.02)],
                                          startPoint: .top, endPoint: .bottom))
                     Path { path in
                         guard let first = coords.first else { return }
                         path.move(to: first)
                         coords.dropFirst().forEach { path.addLine(to: $0) }
                     }
-                    .stroke(heroColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .stroke(heroColor, style: StrokeStyle(lineWidth: 2.75, lineCap: .round, lineJoin: .round))
                     if let last = coords.last {
                         Circle().fill(heroColor)
-                            .frame(width: 8, height: 8)
+                            .frame(width: 9, height: 9)
                             .overlay(Circle().strokeBorder(Color(.systemBackground), lineWidth: 2))
                             .position(last)
                     }
@@ -339,8 +339,8 @@ struct TodayView: View {
     private var habitRings: some View {
         // Four across at normal sizes; two-by-two at accessibility sizes
         // so ring labels stay readable instead of shrinking to fit.
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12),
-                                 count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14),
+                                 count: typeSize.isAccessibilitySize ? 2 : 4), spacing: 14) {
             habitRing(title: "睡眠", text: sleepDurationText == "—" ? "暂无" : sleepDurationText,
                       fraction: todayGoals[0].fraction, detail: todayGoals[0].detailLine,
                       color: HealthTheme.v3SleepText)
@@ -353,33 +353,33 @@ struct TodayView: View {
             habitRing(title: "日光/呼吸", text: "暂无", fraction: nil, detail: nil,
                       color: HealthTheme.stress)
         }
-        .padding(16)
+        .padding(18)
         .frame(maxWidth: .infinity)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-habit-rings")
     }
 
     private func habitRing(title: String, text: String, fraction: Double?, detail: String?, color: Color) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             ZStack {
-                Circle().stroke(color.opacity(0.18), lineWidth: 9)
+                Circle().stroke(color.opacity(0.20), lineWidth: 10)
                 if let fraction {
                     Circle().trim(from: 0, to: max(min(fraction, 1), 0))
-                        .stroke(color, style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                        .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
-                Text(text).font(.caption2.weight(.semibold)).monospacedDigit()
+                Text(text).font(.system(.caption2, design: .rounded).weight(.semibold)).monospacedDigit()
                     .multilineTextAlignment(.center)
                     .lineLimit(2).minimumScaleFactor(0.6)
                     .padding(.horizontal, 6)
             }
             .frame(width: habitRingSize, height: habitRingSize)
             .animation(reduceMotion ? nil : HealthTheme.settleSpring, value: fraction)
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
+            Text(title).font(.system(.caption, design: .rounded).weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail {
@@ -422,22 +422,22 @@ struct TodayView: View {
             (title: "活动能量", recordedAt: health.readings["activeEnergy"]?.recordedAt),
             (title: "睡眠", recordedAt: health.sleepWindow?.upperBound),
         ], now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("今日目标与本周活动").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("今日目标与本周活动").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Text(TodayDeepening.goalNote).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                 .fixedSize(horizontal: false, vertical: true)
             Label("步数周对比", systemImage: "figure.walk")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
-            Text(stepsWeek.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+            Text(stepsWeek.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             Label("活动能量周对比", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
-            Text(energyWeek.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+            Text(energyWeek.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("体征新鲜度", systemImage: "clock.arrow.circlepath")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
-            Text(freshness.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+            Text(freshness.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(freshness.items, id: \.title) { item in
                 HStack {
@@ -446,16 +446,16 @@ struct TodayView: View {
                     Text("\(item.bucket.rawValue) · \(item.ageLine)")
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                 }
-                .frame(minHeight: 32)
+                .frame(minHeight: 34)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-deepening")
     }
 
@@ -473,31 +473,31 @@ struct TodayView: View {
             (title: "步数", points: health.trends["stepCount"] ?? []),
             (title: "活动能量", points: health.trends["activeEnergy"] ?? []),
         ], now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("本周达成与连续记录").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("本周达成与连续记录").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("周目标达成率", systemImage: "target")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-weekly-goals")
             ForEach(weekly, id: \.title) { item in
-                Text(item.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                Text(item.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("连续记录天数", systemImage: "calendar.badge.checkmark")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-recording-streaks")
             ForEach(streaks, id: \.title) { item in
-                Text(item.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                Text(item.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase2")
     }
 
@@ -511,18 +511,18 @@ struct TodayView: View {
         let calendar = TodayDeepeningPhase3.stepsWeeklyCalendar(
             points: health.trends["stepCount"] ?? [],
             goal: Double(goalSteps), now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("活动时段与步数周历").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("活动时段与步数周历").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("活动时段分布", systemImage: "clock")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-activity-distribution")
-            Text(distribution.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(distribution.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("步数周历", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-weekly-calendar")
-            Text(calendar.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(calendar.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(calendar.weeks.reversed()) { week in
                 Text(week.lineText(calendar: .current))
@@ -530,13 +530,13 @@ struct TodayView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase3")
     }
 
@@ -551,32 +551,32 @@ struct TodayView: View {
         let pattern = TodayDeepeningPhase4.activityDayPattern(
             points: health.trends["activeEnergy"] ?? [],
             goal: Double(goalActiveEnergyKcal), now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("能量周历与活动日规律").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("能量周历与活动日规律").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("能量周历", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-weekly-calendar")
-            Text(calendar.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(calendar.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(calendar.weeks.reversed()) { week in
                 Text(week.lineText(calendar: .current))
                     .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("活动日规律", systemImage: "figure.run")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-activity-day-pattern")
-            Text(pattern.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(pattern.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase4")
     }
 
@@ -591,37 +591,37 @@ struct TodayView: View {
         let energyAge = TodayDeepeningPhase5.energyAgeDistribution(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数季节趋势与能量年龄分布").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数季节趋势与能量年龄分布").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数季节趋势", systemImage: "figure.walk")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-seasonal-trend")
-            Text(steps.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(steps.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(steps.seasons.reversed()) { season in
                 Text(season.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量年龄分布", systemImage: "clock.arrow.circlepath")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-age-distribution")
-            Text(energyAge.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyAge.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyAge.bands) { band in
                 Text(band.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase5")
     }
 
@@ -636,37 +636,37 @@ struct TodayView: View {
         let energy = TodayDeepeningPhase6.energySeasonalTrend(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数年龄分布与能量季节趋势").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数年龄分布与能量季节趋势").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数年龄分布", systemImage: "clock.arrow.circlepath")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-age-distribution")
-            Text(stepsAge.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsAge.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsAge.bands) { band in
                 Text(band.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量季节趋势", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-seasonal-trend")
-            Text(energy.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energy.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.seasons.reversed()) { season in
                 Text(season.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase6")
     }
 
@@ -681,37 +681,37 @@ struct TodayView: View {
         let energy = TodayDeepeningPhase7.energyWeeklyCalendar(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数周历与能量周历").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数周历与能量周历").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数周历", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-weekly-calendar")
-            Text(steps.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(steps.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(steps.weeks.reversed()) { week in
                 Text(week.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量周历", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-weekly-calendar")
-            Text(energy.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energy.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.weeks.reversed()) { week in
                 Text(week.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase7")
     }
 
@@ -726,37 +726,37 @@ struct TodayView: View {
         let energy = TodayDeepeningPhase8.energyMonthlyCalendar(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数月历与能量月历").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数月历与能量月历").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数月历", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-monthly-calendar")
-            Text(steps.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(steps.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(steps.months.reversed()) { month in
                 Text(month.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量月历", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-monthly-calendar")
-            Text(energy.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energy.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.months.reversed()) { month in
                 Text(month.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase8")
     }
 
@@ -771,37 +771,37 @@ struct TodayView: View {
         let energy = TodayDeepeningPhase9.energyQuarterlyCalendar(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数季度与能量季度").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数季度与能量季度").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数季度", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-quarterly-calendar")
-            Text(steps.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(steps.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(steps.quarters.reversed()) { quarter in
                 Text(quarter.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量季度", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-quarterly-calendar")
-            Text(energy.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energy.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.quarters.reversed()) { quarter in
                 Text(quarter.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase9")
     }
 
@@ -817,37 +817,37 @@ struct TodayView: View {
         let energy = TodayDeepeningPhase10.energyAnnualCalendar(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数年度与能量年度").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数年度与能量年度").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数年度", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-annual-calendar")
-            Text(steps.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(steps.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(steps.years.reversed()) { year in
                 Text(year.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量年度", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-annual-calendar")
-            Text(energy.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energy.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.years.reversed()) { year in
                 Text(year.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase10")
     }
 
@@ -864,37 +864,37 @@ struct TodayView: View {
         let energy = TodayDeepeningPhase11.energyDaypartCalendar(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数时段与能量时段").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数时段与能量时段").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数时段", systemImage: "clock")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-daypart-calendar")
-            Text(steps.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(steps.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(steps.dayparts) { part in
                 Text(part.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量时段", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-daypart-calendar")
-            Text(energy.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energy.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.dayparts) { part in
                 Text(part.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase11")
     }
 
@@ -910,37 +910,37 @@ struct TodayView: View {
         let energy = TodayDeepeningPhase12.energyWeekdayWeekendCalendar(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数工作日周末与能量工作日周末").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数工作日周末与能量工作日周末").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数工作日周末", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-weekday-weekend-calendar")
-            Text(steps.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(steps.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(steps.sides) { side in
                 Text(side.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量工作日周末", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-weekday-weekend-calendar")
-            Text(energy.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energy.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.sides) { side in
                 Text(side.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase12")
     }
 
@@ -1193,493 +1193,493 @@ struct TodayView: View {
         let energyRolling119 = TodayDeepeningPhase32.energyRolling119(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("步数星期几与能量星期几").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("步数星期几与能量星期几").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
             Label("步数星期几", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-weekday-calendar")
-            Text(steps.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(steps.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(steps.days) { day in
                 Text(day.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量星期几", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-weekday-calendar")
-            Text(energy.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energy.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energy.days) { day in
                 Text(day.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数月份与能量月份").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数月份与能量月份").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase14")
             Label("步数月份", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-month-calendar")
-            Text(stepsMonth.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsMonth.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsMonth.months) { month in
                 Text(month.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量月份", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-month-calendar")
-            Text(energyMonth.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyMonth.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyMonth.months) { month in
                 Text(month.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近30天对照与能量近30天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近30天对照与能量近30天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase15")
             Label("步数近30天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling30")
-            Text(stepsRolling.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近30天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling30")
-            Text(energyRolling.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近7天对照与能量近7天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近7天对照与能量近7天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase16")
             Label("步数近7天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling7")
-            Text(stepsRolling7.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling7.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling7.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近7天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling7")
-            Text(energyRolling7.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling7.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling7.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近14天对照与能量近14天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近14天对照与能量近14天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase17")
             Label("步数近14天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling14")
-            Text(stepsRolling14.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling14.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling14.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近14天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling14")
-            Text(energyRolling14.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling14.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling14.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近21天对照与能量近21天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近21天对照与能量近21天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase18")
             Label("步数近21天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling21")
-            Text(stepsRolling21.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling21.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling21.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近21天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling21")
-            Text(energyRolling21.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling21.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling21.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近28天对照与能量近28天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近28天对照与能量近28天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase19")
             Label("步数近28天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling28")
-            Text(stepsRolling28.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling28.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling28.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近28天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling28")
-            Text(energyRolling28.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling28.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling28.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近35天对照与能量近35天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近35天对照与能量近35天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase20")
             Label("步数近35天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling35")
-            Text(stepsRolling35.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling35.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling35.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近35天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling35")
-            Text(energyRolling35.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling35.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling35.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近42天对照与能量近42天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近42天对照与能量近42天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase21")
             Label("步数近42天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling42")
-            Text(stepsRolling42.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling42.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling42.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近42天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling42")
-            Text(energyRolling42.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling42.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling42.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近49天对照与能量近49天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近49天对照与能量近49天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase22")
             Label("步数近49天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling49")
-            Text(stepsRolling49.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling49.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling49.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近49天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling49")
-            Text(energyRolling49.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling49.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling49.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近56天对照与能量近56天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近56天对照与能量近56天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase23")
             Label("步数近56天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling56")
-            Text(stepsRolling56.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling56.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling56.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近56天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling56")
-            Text(energyRolling56.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling56.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling56.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近63天对照与能量近63天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近63天对照与能量近63天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase24")
             Label("步数近63天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling63")
-            Text(stepsRolling63.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling63.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling63.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近63天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling63")
-            Text(energyRolling63.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling63.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling63.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近70天对照与能量近70天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近70天对照与能量近70天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase25")
             Label("步数近70天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling70")
-            Text(stepsRolling70.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling70.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling70.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近70天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling70")
-            Text(energyRolling70.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling70.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling70.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近77天对照与能量近77天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近77天对照与能量近77天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase26")
             Label("步数近77天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling77")
-            Text(stepsRolling77.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling77.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling77.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近77天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling77")
-            Text(energyRolling77.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling77.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling77.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近84天对照与能量近84天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近84天对照与能量近84天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase27")
             Label("步数近84天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling84")
-            Text(stepsRolling84.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling84.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling84.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近84天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling84")
-            Text(energyRolling84.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling84.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling84.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近91天对照与能量近91天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近91天对照与能量近91天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase28")
             Label("步数近91天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling91")
-            Text(stepsRolling91.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling91.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling91.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近91天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling91")
-            Text(energyRolling91.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling91.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling91.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近98天对照与能量近98天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近98天对照与能量近98天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase29")
             Label("步数近98天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling98")
-            Text(stepsRolling98.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling98.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling98.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近98天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling98")
-            Text(energyRolling98.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling98.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling98.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近105天对照与能量近105天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近105天对照与能量近105天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase30")
             Label("步数近105天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling105")
-            Text(stepsRolling105.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling105.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling105.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近105天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling105")
-            Text(energyRolling105.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling105.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling105.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.55)
-            Text("步数近112天对照与能量近112天对照").font(.title3.weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近112天对照与能量近112天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase31")
             Label("步数近112天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling112")
-            Text(stepsRolling112.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling112.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling112.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.55)
+            Divider().opacity(0.38)
             Label("能量近112天对照", systemImage: "flame")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling112")
-            Text(energyRolling112.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling112.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling112.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
-            Text("步数近119天对照与能量近119天对照").font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+            Divider().opacity(0.38)
+            Text("步数近119天对照与能量近119天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink)
                 .accessibilityIdentifier("today-phase32")
             Label("步数近119天对照", systemImage: "calendar")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-steps-rolling119")
-            Text(stepsRolling119.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(stepsRolling119.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(stepsRolling119.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider().opacity(0.45)
+            Divider().opacity(0.38)
             Label("能量近119天对照", systemImage: "flame")
-                .font(.subheadline.weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
                 .accessibilityIdentifier("today-energy-rolling119")
-            Text(energyRolling119.summaryLine).font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+            Text(energyRolling119.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling119.segments) { segment in
                 Text(segment.lineText)
-                    .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
+                    .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(20)
+        .padding(21)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8))
-        .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.06), radius: 14, x: 0, y: 6)
         .accessibilityIdentifier("today-phase13")
     }
 
@@ -1701,7 +1701,7 @@ struct TodayView: View {
             // 授权四态分开显示：已请求无数据（可能拒绝或无记录）
             // 与读取失败文案不同，均带重试入口。
             V3Card {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     Label(health.accessState.title,
                           systemImage: health.accessState == .readFailed
                               ? "exclamationmark.triangle.fill" : "tray")
@@ -1710,13 +1710,13 @@ struct TodayView: View {
                     Text(health.accessState.detail)
                         .font(HealthTheme.v3BodyFont)
                         .foregroundStyle(HealthTheme.v3Muted)
-                    HStack(spacing: 12) {
+                    HStack(spacing: 14) {
                         Button("重新读取") { Task { await health.refresh() } }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.borderedProminent).controlSize(.large)
                             .frame(minHeight: 44)
                             .disabled(health.isLoading)
                         Button("授权或调整访问") { Task { await health.connectAndRefresh() } }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.bordered).controlSize(.large)
                             .frame(minHeight: 44)
                             .disabled(health.isLoading)
                     }
@@ -1758,7 +1758,7 @@ struct TodayView: View {
 
     private var weeklySection: some View {
         V3Card {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Label("本周小结 · 近7天", systemImage: "calendar.badge.clock")
                         .symbolRenderingMode(.hierarchical)
@@ -1767,16 +1767,16 @@ struct TodayView: View {
                     Spacer()
                     ShareLink(item: weeklySummary.textLines.joined(separator: "\n")) {
                         Label("分享", systemImage: "square.and.arrow.up")
-                            .font(.subheadline)
+                            .font(.subheadline.weight(.semibold))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.bordered).controlSize(.large)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("today-weekly-share")
                 }
                 ForEach(weeklySummary.items) { item in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).font(.headline.weight(.semibold)).foregroundStyle(HealthTheme.v3Ink)
-                        Text(item.detail).font(.subheadline)
+                        Text(item.title).font(.system(.headline, design: .rounded).weight(.bold)).foregroundStyle(HealthTheme.v3Ink)
+                        Text(item.detail).font(.subheadline.weight(.medium))
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
                 }
@@ -1820,7 +1820,7 @@ struct TodayView: View {
     /// 活动-恢复关联一句话；数据不足明示，不编数，无合成总分。
     private var panoramaSection: some View {
         V3Card {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 18) {
                 Label("身体全景 · \(panoramaRange.title)",
                       systemImage: "chart.line.uptrend.xyaxis")
                     .symbolRenderingMode(.hierarchical)
@@ -1845,15 +1845,15 @@ struct TodayView: View {
                          "respiratoryRate", "sleepingWristTemperature"], id: \.self) { id in
                     if let metric = HealthCatalog.byID[id] {
                         panoramaRow(metric: metric)
-                        Divider().opacity(0.45)
+                        Divider().opacity(0.38)
                     }
                 }
                 sleepPanoramaRow
-                Divider().opacity(0.45)
+                Divider().opacity(0.38)
                 Text(panoramaAssociationLine)
                     .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .accessibilityIdentifier("today-panorama-association")
-                Divider().opacity(0.45)
+                Divider().opacity(0.38)
                 Text(PanoramaDeepening.coverageSummary(rows: panoramaCoverageRows,
                                                        range: panoramaRange))
                     .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -1862,7 +1862,7 @@ struct TodayView: View {
                     Text(row.line)
                         .font(.caption).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                 }
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     ForEach(panoramaFluctuationHints, id: \.self) { hint in
                         Label(hint, systemImage: "waveform.path.ecg")
                             .font(.footnote)
@@ -1870,8 +1870,8 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-fluctuation")
-                Divider().opacity(0.45)
-                VStack(alignment: .leading, spacing: 6) {
+                Divider().opacity(0.38)
+                VStack(alignment: .leading, spacing: 8) {
                     ForEach(panoramaCorrelationHints, id: \.self) { hint in
                         Label(hint, systemImage: "arrow.left.arrow.right")
                             .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -1879,8 +1879,8 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-correlation")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("季节对比").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("季节对比").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(panoramaSeasonalRows, id: \.name) { row in
                         Text(row.line)
@@ -1889,9 +1889,9 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-seasonal")
-                Divider().opacity(0.45)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("指标新鲜度周历").font(.subheadline.weight(.bold))
+                Divider().opacity(0.38)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("指标新鲜度周历").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaFreshness.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -1904,8 +1904,8 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-freshness")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖率趋势").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖率趋势").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(panoramaCoverageTrendRows, id: \.name) { row in
                         Text(row.line)
@@ -1914,8 +1914,8 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-coverage-trend")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖完整度周历").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖完整度周历").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompleteness.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -1928,8 +1928,8 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-completeness-calendar")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("指标年龄分布").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("指标年龄分布").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaAgeDistribution.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -1941,8 +1941,8 @@ struct TodayView: View {
                     }
                 }
                 .accessibilityIdentifier("today-panorama-age-distribution")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度季节趋势").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度季节趋势").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessSeasonal.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -1956,8 +1956,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-seasonal")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖季节趋势").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖季节趋势").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageSeasonal.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -1973,8 +1973,8 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-seasonal")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度周历（完整日）").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度周历（完整日）").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessWeekly.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -1988,8 +1988,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-weekly")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖周历").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖周历").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageWeekly.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2005,8 +2005,8 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-weekly")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度月历").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度月历").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessMonthly.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2020,8 +2020,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-monthly")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖月历").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖月历").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageMonthly.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2037,8 +2037,8 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-monthly")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度季度").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度季度").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessQuarterly.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2052,8 +2052,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-quarterly")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖季度").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖季度").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageQuarterly.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2069,8 +2069,8 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-quarterly")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度年度").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度年度").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessAnnual.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2084,8 +2084,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-annual")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖年度").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖年度").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageAnnual.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2101,8 +2101,8 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-annual")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度时段").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度时段").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessDaypart.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2116,8 +2116,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-daypart")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖时段").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖时段").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageDaypart.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2133,8 +2133,8 @@ struct TodayView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("today-panorama-coverage-daypart")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度工作日周末").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度工作日周末").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessDayKind.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2148,8 +2148,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-weekday-weekend")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖工作日周末").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖工作日周末").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageDayKind.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2166,8 +2166,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-weekday-weekend")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度星期几").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度星期几").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessWeekday.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2181,8 +2181,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-weekday")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖星期几").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖星期几").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageWeekday.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2199,8 +2199,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-weekday")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度月份").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度月份").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessMonth.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2214,8 +2214,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-month")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖月份").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖月份").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageMonth.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2232,8 +2232,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-month")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近30天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近30天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent30.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2247,8 +2247,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent30")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近30天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近30天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent30.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2265,8 +2265,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent30")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近7天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近7天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent7.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2280,8 +2280,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent7")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近7天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近7天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent7.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2298,8 +2298,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent7")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近14天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近14天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent14.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2313,8 +2313,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent14")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近14天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近14天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent14.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2331,8 +2331,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent14")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近21天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近21天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent21.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2346,8 +2346,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent21")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近21天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近21天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent21.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2364,8 +2364,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent21")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近28天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近28天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent28.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2379,8 +2379,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent28")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近28天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近28天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent28.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2397,8 +2397,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent28")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近35天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近35天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent35.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2412,8 +2412,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent35")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近35天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近35天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent35.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2430,8 +2430,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent35")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近42天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近42天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent42.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2445,8 +2445,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent42")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近42天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近42天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent42.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2463,8 +2463,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent42")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近49天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近49天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent49.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2478,8 +2478,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent49")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近49天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近49天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent49.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2496,8 +2496,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent49")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近56天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近56天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent56.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2511,8 +2511,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent56")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近56天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近56天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent56.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2529,8 +2529,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent56")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近63天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近63天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent63.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2544,8 +2544,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent63")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近63天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近63天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent63.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2562,8 +2562,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent63")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近70天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近70天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent70.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2577,8 +2577,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent70")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近70天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近70天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent70.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2595,8 +2595,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent70")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近77天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近77天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent77.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2610,8 +2610,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent77")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近77天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近77天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent77.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2628,8 +2628,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent77")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近84天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近84天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent84.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2643,8 +2643,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent84")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近84天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近84天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent84.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2661,8 +2661,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent84")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近91天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近91天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent91.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2676,8 +2676,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent91")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近91天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近91天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent91.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2694,8 +2694,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent91")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近98天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近98天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent98.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2709,8 +2709,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent98")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近98天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近98天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent98.summaryLine)
                         .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
@@ -2727,8 +2727,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent98")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近105天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近105天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent105.summaryLine)
                         .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -2742,8 +2742,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent105")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近105天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近105天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent105.summaryLine)
                         .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -2760,8 +2760,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent105")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近112天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近112天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent112.summaryLine)
                         .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -2775,8 +2775,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent112")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近112天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近112天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent112.summaryLine)
                         .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -2793,8 +2793,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent112")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近119天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近119天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent119.summaryLine)
                         .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -2808,8 +2808,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent119")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近119天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近119天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent119.summaryLine)
                         .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -2826,8 +2826,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-coverage-recent119")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("完整度近126天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("完整度近126天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCompletenessRecent126.summaryLine)
                         .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -2841,8 +2841,8 @@ struct TodayView: View {
                 }
                 .accessibilityIdentifier(
                     "today-panorama-completeness-recent126")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("覆盖近126天对照").font(.subheadline.weight(.bold))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("覆盖近126天对照").font(.system(.subheadline, design: .rounded).weight(.bold))
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(panoramaCoverageRecent126.summaryLine)
                         .font(.footnote).foregroundStyle(HealthTheme.v3Muted)
@@ -3500,14 +3500,14 @@ struct TodayView: View {
         let points = health.trends[metric.id] ?? []
         let series = BodyPanorama.rangeSeries(points: points, range: panoramaRange, now: .now)
         let reading = health.readings[metric.id]
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Label(metric.name, systemImage: metric.symbol)
                     .font(HealthTheme.v3BodyFont).symbolRenderingMode(.hierarchical)
                 Spacer()
                 if let reading {
                     Text("\(metric.display(reading.value)) \(metric.unitText)")
-                        .font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit()
+                        .font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit().tracking(-0.3)
                 } else {
                     Text("暂无记录").font(HealthTheme.v3BodyFont)
                         .foregroundStyle(HealthTheme.v3Muted)
@@ -3544,12 +3544,12 @@ struct TodayView: View {
     private var sleepPanoramaRow: some View {
         let points = sleepTrendPoints
         let series = BodyPanorama.rangeSeries(points: points, range: panoramaRange, now: .now)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Label("主睡眠", systemImage: "moon.zzz.fill")
                     .font(HealthTheme.v3BodyFont).symbolRenderingMode(.hierarchical)
                 Spacer()
-                Text(sleepDurationText).font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit()
+                Text(sleepDurationText).font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit().tracking(-0.3)
             }
             if let window = health.sleepWindow {
                 Text("最近一夜醒于 \(window.upperBound.formatted(sampleDateStyle))")
@@ -3583,7 +3583,7 @@ struct TodayView: View {
                         path.move(to: CGPoint(x: 0, y: geo.size.height / 2))
                         path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height / 2))
                     }
-                    .stroke(HealthTheme.v3BrandText.opacity(0.16), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    .stroke(HealthTheme.v3BrandText.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                     Path { path in
                         guard let first = coords.first, let last = coords.last else { return }
                         path.move(to: CGPoint(x: first.x, y: geo.size.height))
@@ -3591,7 +3591,7 @@ struct TodayView: View {
                         path.addLine(to: CGPoint(x: last.x, y: geo.size.height))
                         path.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [HealthTheme.v3BrandText.opacity(0.22),
+                    .fill(LinearGradient(colors: [HealthTheme.v3BrandText.opacity(0.24),
                                                   HealthTheme.v3BrandText.opacity(0.02)],
                                          startPoint: .top, endPoint: .bottom))
                     Path { path in
@@ -3600,16 +3600,16 @@ struct TodayView: View {
                         coords.dropFirst().forEach { path.addLine(to: $0) }
                     }
                     .stroke(HealthTheme.v3BrandText,
-                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                            style: StrokeStyle(lineWidth: 2.75, lineCap: .round, lineJoin: .round))
                     if let last = coords.last {
                         Circle().fill(HealthTheme.v3BrandText)
-                            .frame(width: 7, height: 7)
+                            .frame(width: 8, height: 8)
                             .overlay(Circle().strokeBorder(Color(.systemBackground), lineWidth: 1.5))
                             .position(last)
                     }
                 }
             }
-            .frame(height: 34)
+            .frame(height: 38)
             .accessibilityLabel("\(panoramaRange.title)趋势，共 \(fractions.count) 天有记录")
         } else {
             Text("\(panoramaRange.title)记录不足，暂无趋势线")
@@ -3629,7 +3629,7 @@ struct TodayView: View {
             steps: health.trends["stepCount"] ?? [],
             sleepMinutes: sleepTrendPoints, now: .now)
         return V3Card {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 Label("个人基线范围 · 恢复依据", systemImage: "chart.bar.xaxis")
                     .font(HealthTheme.v3SectionFont)
                     .foregroundStyle(HealthTheme.v3Ink)
@@ -3640,18 +3640,18 @@ struct TodayView: View {
                 ForEach(composition.factors, id: \.name) { factor in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(factor.push.rawValue)
-                            .font(.caption.weight(.semibold))
+                            .font(.system(.caption, design: .rounded).weight(.semibold))
                             .foregroundStyle(pushColor(factor.push))
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(pushColor(factor.push).opacity(0.12), in: Capsule())
-                            .overlay(Capsule().strokeBorder(pushColor(factor.push).opacity(0.25), lineWidth: 0.8))
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(pushColor(factor.push).opacity(0.14), in: Capsule())
+                            .overlay(Capsule().strokeBorder(pushColor(factor.push).opacity(0.28), lineWidth: 1))
                         Text(factor.detail)
                             .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("today-baseline-band-\(factor.name)")
                 }
-                Divider().opacity(0.45)
+                Divider().opacity(0.38)
                 Text(activitySleep.line)
                     .font(.footnote).monospacedDigit().foregroundStyle(HealthTheme.v3Muted)
                     .accessibilityIdentifier("today-activity-sleep")
@@ -3673,7 +3673,7 @@ struct TodayView: View {
 
     private var permissionCard: some View {
         V3Card {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 Label("连接 Apple 健康", systemImage: "heart.text.clipboard")
                     .font(HealthTheme.v3SectionFont)
                     .foregroundStyle(HealthTheme.v3Ink)
@@ -3693,7 +3693,7 @@ struct TodayView: View {
     }
 
     private var modulesSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             V3SectionHeadline(title: "今日模块", subtitle: "点按查看详情；圆环为数据覆盖，不是健康评分")
             ForEach(modules) { module in
                 if module.id == .sleep {
@@ -3748,12 +3748,12 @@ struct TodayView: View {
     }
 
     private var vitalsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             V3SectionHeadline(title: "核心生命体征", subtitle: "数据直接来自 Apple 健康")
             if typeSize.isAccessibilitySize {
                 ForEach(primary, id: \.self) { id in vitalTile(id: id) }
             } else {
-                Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                Grid(horizontalSpacing: 14, verticalSpacing: 14) {
                     GridRow { vitalTile(id: primary[0]); vitalTile(id: primary[1]) }
                     GridRow { vitalTile(id: primary[2]); vitalTile(id: primary[3]) }
                 }
@@ -3784,7 +3784,7 @@ struct TodayView: View {
     }
 
     private var insightsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             V3SectionHeadline(title: "今日洞察", subtitle: "可追溯的本地解释，不使用虚构评分")
             ForEach(health.insights) { insight in
                 InsightCard(insight: insight)
@@ -3796,10 +3796,10 @@ struct TodayView: View {
         Text("本产品用于健康记录与趋势理解，不提供急救监护或疾病诊断。出现胸痛、严重呼吸困难等症状，应立即寻求急救。")
             .font(.footnote)
             .foregroundStyle(HealthTheme.v3Muted)
-            .lineSpacing(2)
+            .lineSpacing(3)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 4)
-            .padding(.bottom, 8)
+            .padding(.top, 8)
+            .padding(.bottom, 16)
     }
 
     // MARK: - Module data (real readings only, no fabricated scores)
