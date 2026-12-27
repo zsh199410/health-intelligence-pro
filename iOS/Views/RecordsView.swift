@@ -293,6 +293,14 @@ struct RecordsView: View {
         RecordsDeepeningPhase32.journalRolling119(entries: journal.entries, now: Date())
     }
 
+    private var symptomRolling126: RecordsDeepeningPhase33.Rolling {
+        RecordsDeepeningPhase33.symptomRolling126(entries: journal.entries, now: Date())
+    }
+
+    private var journalRolling126: RecordsDeepeningPhase33.Rolling {
+        RecordsDeepeningPhase33.journalRolling126(entries: journal.entries, now: Date())
+    }
+
     private var isFiltering: Bool {
         !searchText.isEmpty || freshnessFilter != nil || journalCategory != nil
     }
@@ -1299,6 +1307,34 @@ struct RecordsView: View {
                     .accessibilityIdentifier("records-deepening-phase32")
                 } header: {
                     Text("记录三十二期")
+                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .foregroundStyle(.primary)
+                }
+                Section {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("症状近126天对照").font(.system(.headline, design: .rounded, weight: .bold))
+                        Text(symptomRolling126.summaryLine)
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(.primary)
+                        ForEach(symptomRolling126.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                        Text("日志近126天对照").font(.system(.headline, design: .rounded, weight: .bold))
+                        Text(journalRolling126.summaryLine)
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                            .foregroundStyle(.primary)
+                        ForEach(journalRolling126.segments) { segment in
+                            Text(segment.lineText)
+                                .foregroundStyle(HealthTheme.muted)
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .padding(.vertical, 8)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("records-deepening-phase33")
+                } header: {
+                    Text("记录三十三期")
                         .font(.system(.headline, design: .rounded, weight: .bold))
                         .foregroundStyle(.primary)
                 }
