@@ -295,16 +295,16 @@ struct RecordsView: View {
     /// 症状频次月历网格：周一为第一列，格内为日期与当天症状条数；
     /// 未来日期只占位。颜色深浅只表示条数多少，不表示严重程度。
     private var symptomCalendarGrid: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 7)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
         return VStack(spacing: 4) {
-            LazyVGrid(columns: columns, spacing: 5) {
+            LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { weekday in
                     Text(weekday).font(.caption2.weight(.semibold)).foregroundStyle(HealthTheme.muted)
                 }
             }
-            LazyVGrid(columns: columns, spacing: 5) {
+            LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(0..<symptomCalendar.leadingBlankCount, id: \.self) { _ in
-                    Color.clear.frame(height: 38)
+                    Color.clear.frame(height: 40)
                 }
                 ForEach(symptomCalendar.days, id: \.day) { day in
                     VStack(spacing: 1) {
@@ -315,9 +315,9 @@ struct RecordsView: View {
                             .font(.caption2)
                             .foregroundStyle(HealthTheme.heart)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .frame(maxWidth: .infinity, minHeight: 40)
                     .background(
-                        RoundedRectangle(cornerRadius: 8)
+                        RoundedRectangle(cornerRadius: 10)
                             .fill(HealthTheme.heart.opacity(
                                 day.count == 0 ? 0.04
                                     : min(0.12 + Double(day.count) * 0.12, 0.6)))
@@ -338,6 +338,8 @@ struct RecordsView: View {
                                 .frame(width: 32, height: 32)
                                 .background(HealthTheme.teal.opacity(0.12),
                                             in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(HealthTheme.teal.opacity(0.18), lineWidth: 1))
                                 .foregroundStyle(HealthTheme.teal)
                                 .accessibilityHidden(true)
                             Text("录入血压、血糖或体重")
@@ -350,6 +352,8 @@ struct RecordsView: View {
                                 .frame(width: 32, height: 32)
                                 .background(HealthTheme.teal.opacity(0.12),
                                             in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(HealthTheme.teal.opacity(0.18), lineWidth: 1))
                                 .foregroundStyle(HealthTheme.teal)
                                 .accessibilityHidden(true)
                             Text("添加症状、用药或健康笔记")
@@ -358,7 +362,7 @@ struct RecordsView: View {
                     }
                 } header: {
                     Text("自己记录")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
@@ -370,6 +374,8 @@ struct RecordsView: View {
                                 .frame(width: 32, height: 32)
                                 .background(HealthTheme.teal.opacity(0.12),
                                             in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8)
+                                    .stroke(HealthTheme.teal.opacity(0.18), lineWidth: 1))
                                 .foregroundStyle(HealthTheme.teal)
                                 .accessibilityHidden(true)
                             Text("健康趋势卡片")
@@ -402,11 +408,11 @@ struct RecordsView: View {
                     }
                 } header: {
                     Text("筛选")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         Text(monthStats.detailLine)
                         Text(monthStats.categoryCounts
                             .map { "\($0.category.rawValue) \($0.count) 条" }
@@ -424,16 +430,16 @@ struct RecordsView: View {
                             .foregroundStyle(HealthTheme.muted)
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening")
                 } header: {
                     Text("记录深化")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状频次月历").font(.headline.weight(.bold))
                         Text(symptomCalendar.detailLine)
                             .foregroundStyle(HealthTheme.muted)
@@ -441,16 +447,16 @@ struct RecordsView: View {
                         Text(journalStreak.detailLine)
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase2")
                 } header: {
                     Text("记录二期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("用药记录规律").font(.headline.weight(.bold))
                         Text(medicationPattern.detailLine)
                             .foregroundStyle(HealthTheme.muted)
@@ -465,16 +471,16 @@ struct RecordsView: View {
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase3")
                 } header: {
                     Text("记录三期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状时段规律").font(.headline.weight(.bold))
                         Text(symptomTimePattern.detailLine)
                             .foregroundStyle(HealthTheme.muted)
@@ -489,19 +495,20 @@ struct RecordsView: View {
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase4")
                 } header: {
                     Text("记录四期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("用药季节趋势").font(.headline.weight(.bold))
                         Text(medicationSeasonalTrend.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(medicationSeasonalTrend.seasons.reversed(), id: \.label) { season in
                             Text(season.lineText)
                                 .foregroundStyle(HealthTheme.muted)
@@ -515,19 +522,20 @@ struct RecordsView: View {
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase5")
                 } header: {
                     Text("记录五期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状季节趋势").font(.headline.weight(.bold))
                         Text(symptomSeasonalTrend.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomSeasonalTrend.seasons.reversed(), id: \.label) { season in
                             Text(season.lineText)
                                 .foregroundStyle(HealthTheme.muted)
@@ -541,636 +549,684 @@ struct RecordsView: View {
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase6")
                 } header: {
                     Text("记录六期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状周历").font(.headline.weight(.bold))
                         Text(symptomWeeklyCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomWeeklyCalendar.weeks.reversed(), id: \.weekStart) { week in
                             Text(week.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志周历").font(.headline.weight(.bold))
                         Text(journalWeeklyCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalWeeklyCalendar.weeks.reversed(), id: \.weekStart) { week in
                             Text(week.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase7")
                 } header: {
                     Text("记录七期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状月历").font(.headline.weight(.bold))
                         Text(symptomMonthlyCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomMonthlyCalendar.months.reversed(), id: \.monthStart) { month in
                             Text(month.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志月历").font(.headline.weight(.bold))
                         Text(journalMonthlyCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalMonthlyCalendar.months.reversed(), id: \.monthStart) { month in
                             Text(month.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase8")
                 } header: {
                     Text("记录八期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状季度").font(.headline.weight(.bold))
                         Text(symptomQuarterlyCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomQuarterlyCalendar.quarters.reversed(), id: \.quarterStart) { quarter in
                             Text(quarter.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志季度").font(.headline.weight(.bold))
                         Text(journalQuarterlyCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalQuarterlyCalendar.quarters.reversed(), id: \.quarterStart) { quarter in
                             Text(quarter.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase9")
                 } header: {
                     Text("记录九期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状年度").font(.headline.weight(.bold))
                         Text(symptomAnnualCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomAnnualCalendar.years.reversed(), id: \.yearStart) { year in
                             Text(year.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志年度").font(.headline.weight(.bold))
                         Text(journalAnnualCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalAnnualCalendar.years.reversed(), id: \.yearStart) { year in
                             Text(year.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase10")
                 } header: {
                     Text("记录十期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状时段").font(.headline.weight(.bold))
                         Text(symptomDaypartCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomDaypartCalendar.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志时段").font(.headline.weight(.bold))
                         Text(journalDaypartCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalDaypartCalendar.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase11")
                 } header: {
                     Text("记录十一期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状工作日周末").font(.headline.weight(.bold))
                         Text(symptomWeekdayWeekendCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomWeekdayWeekendCalendar.sides) { side in
                             Text(side.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志工作日周末").font(.headline.weight(.bold))
                         Text(journalWeekdayWeekendCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalWeekdayWeekendCalendar.sides) { side in
                             Text(side.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase12")
                 } header: {
                     Text("记录十二期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状星期几").font(.headline.weight(.bold))
                         Text(symptomWeekdayCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomWeekdayCalendar.days) { day in
                             Text(day.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志星期几").font(.headline.weight(.bold))
                         Text(journalWeekdayCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalWeekdayCalendar.days) { day in
                             Text(day.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase13")
                 } header: {
                     Text("记录十三期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状月份").font(.headline.weight(.bold))
                         Text(symptomMonthCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomMonthCalendar.months) { month in
                             Text(month.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志月份").font(.headline.weight(.bold))
                         Text(journalMonthCalendar.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalMonthCalendar.months) { month in
                             Text(month.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase14")
                 } header: {
                     Text("记录十四期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近30天对照").font(.headline.weight(.bold))
                         Text(symptomRolling30.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling30.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近30天对照").font(.headline.weight(.bold))
                         Text(journalRolling30.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling30.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase15")
                 } header: {
                     Text("记录十五期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近7天对照").font(.headline.weight(.bold))
                         Text(symptomRolling7.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling7.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近7天对照").font(.headline.weight(.bold))
                         Text(journalRolling7.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling7.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase16")
                 } header: {
                     Text("记录十六期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近14天对照").font(.headline.weight(.bold))
                         Text(symptomRolling14.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling14.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近14天对照").font(.headline.weight(.bold))
                         Text(journalRolling14.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling14.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase17")
                 } header: {
                     Text("记录十七期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近21天对照").font(.headline.weight(.bold))
                         Text(symptomRolling21.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling21.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近21天对照").font(.headline.weight(.bold))
                         Text(journalRolling21.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling21.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase18")
                 } header: {
                     Text("记录十八期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近28天对照").font(.headline.weight(.bold))
                         Text(symptomRolling28.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling28.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近28天对照").font(.headline.weight(.bold))
                         Text(journalRolling28.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling28.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase19")
                 } header: {
                     Text("记录十九期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近35天对照").font(.headline.weight(.bold))
                         Text(symptomRolling35.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling35.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近35天对照").font(.headline.weight(.bold))
                         Text(journalRolling35.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling35.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase20")
                 } header: {
                     Text("记录二十期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近42天对照").font(.headline.weight(.bold))
                         Text(symptomRolling42.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling42.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近42天对照").font(.headline.weight(.bold))
                         Text(journalRolling42.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling42.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase21")
                 } header: {
                     Text("记录二十一期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近49天对照").font(.headline.weight(.bold))
                         Text(symptomRolling49.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling49.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近49天对照").font(.headline.weight(.bold))
                         Text(journalRolling49.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling49.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase22")
                 } header: {
                     Text("记录二十二期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近56天对照").font(.headline.weight(.bold))
                         Text(symptomRolling56.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling56.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近56天对照").font(.headline.weight(.bold))
                         Text(journalRolling56.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling56.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase23")
                 } header: {
                     Text("记录二十三期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近63天对照").font(.headline.weight(.bold))
                         Text(symptomRolling63.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling63.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近63天对照").font(.headline.weight(.bold))
                         Text(journalRolling63.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling63.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase24")
                 } header: {
                     Text("记录二十四期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近70天对照").font(.headline.weight(.bold))
                         Text(symptomRolling70.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling70.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近70天对照").font(.headline.weight(.bold))
                         Text(journalRolling70.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling70.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase25")
                 } header: {
                     Text("记录二十五期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近77天对照").font(.headline.weight(.bold))
                         Text(symptomRolling77.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling77.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近77天对照").font(.headline.weight(.bold))
                         Text(journalRolling77.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling77.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase26")
                 } header: {
                     Text("记录二十六期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近84天对照").font(.headline.weight(.bold))
                         Text(symptomRolling84.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling84.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近84天对照").font(.headline.weight(.bold))
                         Text(journalRolling84.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling84.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase27")
                 } header: {
                     Text("记录二十七期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近91天对照").font(.headline.weight(.bold))
                         Text(symptomRolling91.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling91.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近91天对照").font(.headline.weight(.bold))
                         Text(journalRolling91.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling91.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase28")
                 } header: {
                     Text("记录二十八期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近98天对照").font(.headline.weight(.bold))
                         Text(symptomRolling98.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling98.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近98天对照").font(.headline.weight(.bold))
                         Text(journalRolling98.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling98.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase29")
                 } header: {
                     Text("记录二十九期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("症状近105天对照").font(.headline.weight(.bold))
                         Text(symptomRolling105.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(symptomRolling105.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                         Text("日志近105天对照").font(.headline.weight(.bold))
                         Text(journalRolling105.summaryLine)
-                            .foregroundStyle(HealthTheme.muted)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
                         ForEach(journalRolling105.segments) { segment in
                             Text(segment.lineText)
                                 .foregroundStyle(HealthTheme.muted)
                         }
                     }
                     .font(.subheadline)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("records-deepening-phase30")
                 } header: {
                     Text("记录三十期")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
                 ForEach(MetricGroup.allCases) { group in
@@ -1183,10 +1239,12 @@ struct RecordsView: View {
                                         .frame(width: 32, height: 32)
                                         .background(groupTint(group).opacity(0.12),
                                                     in: RoundedRectangle(cornerRadius: 8))
+                                        .overlay(RoundedRectangle(cornerRadius: 8)
+                                            .stroke(groupTint(group).opacity(0.18), lineWidth: 1))
                                         .foregroundStyle(groupTint(group))
                                         .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Text(metric.name).font(.headline)
+                                        Text(metric.name).font(.headline.weight(.bold))
                                         Text(health.readings[metric.id].map {
                                                 $0.recordedAt.formatted(date: .abbreviated, time: .omitted)
                                                     + (freshness(of: metric) == .stale ? " · 超过 7 天未更新" : "")
@@ -1195,7 +1253,7 @@ struct RecordsView: View {
                                     }
                                     Spacer()
                                     Text(health.readings[metric.id].map { "\(metric.display($0.value)) \(metric.unitText)" } ?? "—")
-                                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                                        .font(.headline.weight(.semibold).monospacedDigit())
                                 }
                                 .padding(.vertical, 4)
                                 .accessibilityElement(children: .combine)
@@ -1223,12 +1281,12 @@ struct RecordsView: View {
                             message: "换个关键词或清除筛选；日志本身没有被删除。")
                     }
                     ForEach(visibleJournal) { entry in
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 7) {
                             HStack {
                                 Text(entry.category.rawValue)
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(HealthTheme.teal)
-                                    .padding(.horizontal, 8).padding(.vertical, 3)
+                                    .padding(.horizontal, 9).padding(.vertical, 4)
                                     .background(HealthTheme.teal.opacity(0.12), in: Capsule())
                                 Spacer()
                                 Text(entry.timestamp, style: .date)
@@ -1237,20 +1295,22 @@ struct RecordsView: View {
                             }
                             Text(entry.title).font(.headline.weight(.bold))
                             if !entry.detail.isEmpty { Text(entry.detail).font(.subheadline).lineSpacing(2) }
-                        }.padding(.vertical, 6)
+                        }.padding(.vertical, 8)
                         .swipeActions {
                             Button("删除", role: .destructive) { journal.remove(id: entry.id) }
                         }
                     }
                 } header: {
                     Text("个人健康日志")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(.primary)
                 }
             }
             .listStyle(.insetGrouped)
-            .listSectionSpacing(18)
+            .listSectionSpacing(20)
             .lineSpacing(2)
+            .monospacedDigit()
+            .listRowSeparatorTint(HealthTheme.muted.opacity(0.18))
             .tint(HealthTheme.teal)
             .scrollContentBackground(.hidden)
             .background(HealthTheme.canvas.ignoresSafeArea())
@@ -1292,9 +1352,9 @@ struct ManualMeasurementView: View {
                     TextField("舒张压，例如 80", text: $value2).keyboardType(.decimalPad)
                 }
                 Text("仅写入你明确录入的测量数据；请按照真实测量结果填写，不要填估计值。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
             }
-            .listSectionSpacing(18)
+            .listSectionSpacing(20)
             .tint(HealthTheme.teal)
             .navigationTitle("录入健康测量")
             .alert("保存失败", isPresented: Binding(
@@ -1347,9 +1407,9 @@ struct JournalEntryView: View {
                 TextField("记录详情", text: $detail, axis: .vertical)
                     .lineLimit(3...8)
                 Text("该笔记只保存在本机应用私有目录中，并已纳入「身体报告历史 → 本地备份」的导出与恢复。卸载 App 可能删除数据，请先导出备份。")
-                    .font(.footnote).foregroundStyle(HealthTheme.muted)
+                    .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(2)
             }
-            .listSectionSpacing(18)
+            .listSectionSpacing(20)
             .tint(HealthTheme.teal)
             .navigationTitle("新增健康记录")
             .toolbar {
