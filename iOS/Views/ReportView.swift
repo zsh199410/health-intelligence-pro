@@ -26,27 +26,27 @@ struct ReportView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 26) {
                     HealthHero {
-                        VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: .leading, spacing: 19) {
                             Image(systemName: "doc.text.magnifyingglass")
                                 .font(.system(.title, design: .rounded, weight: .semibold))
                                 .foregroundStyle(.white)
-                                .frame(width: 60, height: 60)
-                                .background(Circle().fill(.white.opacity(0.20)))
-                                .overlay(Circle().stroke(.white.opacity(0.36), lineWidth: 1))
+                                .frame(width: 64, height: 64)
+                                .background(Circle().fill(.white.opacity(0.22)))
+                                .overlay(Circle().stroke(.white.opacity(0.38), lineWidth: 1))
                                 .accessibilityHidden(true)
                             Label("PRIVATE HEALTH REPORT", systemImage: "lock.shield.fill")
-                                .font(.caption2.weight(.bold)).tracking(1.3).foregroundStyle(.white.opacity(0.85))
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(Capsule().fill(.white.opacity(0.18)))
-                                .overlay(Capsule().stroke(.white.opacity(0.30), lineWidth: 1))
+                                .font(.caption2.weight(.bold)).tracking(1.4).foregroundStyle(.white.opacity(0.85))
+                                .padding(.horizontal, 13).padding(.vertical, 8)
+                                .background(Capsule().fill(.white.opacity(0.20)))
+                                .overlay(Capsule().stroke(.white.opacity(0.32), lineWidth: 1))
                             Text("把每一次记录，变成更清晰的理解")
-                                .font(.system(.title, design: .rounded, weight: .bold)).tracking(-0.5).foregroundStyle(.white)
-                                .lineSpacing(4)
+                                .font(.system(.title, design: .rounded, weight: .bold)).tracking(-0.6).foregroundStyle(.white)
+                                .lineSpacing(5)
                                 .fixedSize(horizontal: false, vertical: true)
                             Text("本机生成 · 不上传云端 · 数据可溯源")
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.90))
+                                .font(.subheadline.weight(.semibold)).tracking(-0.1).foregroundStyle(.white.opacity(0.92))
                         }
                     }
                     SectionHeadline(title: "时段报告", subtitle: "本机 Apple 健康 · 统计至本次读取时刻")
@@ -56,30 +56,30 @@ struct ReportView: View {
                         Text("近 30 天").tag(ReportPeriod.month)
                     }.pickerStyle(.segmented)
                     .tint(HealthTheme.teal)
-                    .padding(6)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.primary.opacity(0.06)))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(Color.primary.opacity(0.10), lineWidth: 1))
+                    .padding(7)
+                    .background(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        .fill(Color.primary.opacity(0.08)))
+                    .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                        .stroke(Color.primary.opacity(0.12), lineWidth: 1))
                     .accessibilityHint("选择今日、近 7 天或近 30 天报告")
                     if let report = periodReport, report.period == period {
-                        Text(report.rangeText).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.3).foregroundStyle(HealthTheme.ink)
+                        Text(report.rangeText).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.4).foregroundStyle(HealthTheme.ink)
                         HealthCard {
-                            VStack(alignment: .leading, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 17) {
                                 ForEach(Array(report.rows.enumerated()), id: \.offset) { index, row in
-                                    if index > 0 { Divider().opacity(0.38) }
+                                    if index > 0 { Divider().opacity(0.34) }
                                     CompactMetricRow(title: row.name, detail: row.detail,
                                                      value: row.result, tint: HealthTheme.ink)
                                 }
                             }
                         }
                         Text("缺失日期不计入汇总。今天仅统计至读取时刻。")
-                            .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                            .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         Button("重新读取时段数据") { retry += 1 }
                             .buttonStyle(.bordered).controlSize(.large)
                     } else {
                         ProgressView("正在读取时段数据")
-                            .frame(maxWidth: .infinity, minHeight: 140)
+                            .frame(maxWidth: .infinity, minHeight: 148)
                     }
                     SectionHeadline(title: "周报小结", subtitle: "近7天 · 与今日页同口径，只整理实测")
                     summaryCard(weeklySummary, shareTitle: "分享周报小结",
@@ -91,955 +91,955 @@ struct ReportView: View {
                                 shareIdentifier: "report-monthly-share")
                     SectionHeadline(title: "月报趋势对比", subtitle: "近30个完整日 vs 前30个完整日 · 只提示变化")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 17) {
                             ForEach(monthlyComparisons) { comparison in
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(comparison.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
-                                    Text(comparison.detailLine).font(.subheadline.weight(.medium))
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(comparison.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25)
+                                    Text(comparison.detailLine).font(.subheadline.weight(.medium)).tracking(-0.1)
                                         .foregroundStyle(HealthTheme.muted)
                                 }
                             }
                             Text(monthlyTrendFailed
                                  ? "长窗趋势读取失败，上面按已有记录整理；读取失败不等于没有记录。"
                                  : ReportDeepening.monthlyTrendNote)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-monthly-trend")
                     SectionHeadline(title: "季度趋势", subtitle: "近90个完整日 vs 前90个完整日 · 只提示变化")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 17) {
                             ForEach(quarterlyComparisons) { comparison in
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(comparison.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
-                                    Text(comparison.detailLine).font(.subheadline.weight(.medium))
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(comparison.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25)
+                                    Text(comparison.detailLine).font(.subheadline.weight(.medium)).tracking(-0.1)
                                         .foregroundStyle(HealthTheme.muted)
                                 }
                             }
                             Text(monthlyTrendFailed
                                  ? "长窗趋势读取失败，上面按已有记录整理；读取失败不等于没有记录。"
                                  : ReportDeepeningPhase2.quarterlyTrendNote)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-quarterly-trend")
                     SectionHeadline(title: "年度回顾", subtitle: "本年至今 vs 去年同期 · 骨架整理，只提示变化")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(annualReview.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(annualReview.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(annualReview.sections) { section in
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(section.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
-                                    Text(section.line).font(.subheadline.weight(.medium))
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(section.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25)
+                                    Text(section.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                         .foregroundStyle(HealthTheme.muted)
                                 }
                             }
                             Text("主睡眠按近 186 天月历窗整理，覆盖不到的时段只标部分、不当没有记录。\n"
                                  + annualReview.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-annual-review")
                     SectionHeadline(title: "月报归档清单", subtitle: "最近 6 个完整月逐月核对覆盖 · 本月单列")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveChecklist.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(archiveChecklist.currentMonth.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveChecklist.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(archiveChecklist.currentMonth.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25)
                                 Text(archiveChecklist.currentMonth.detailLine)
-                                    .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.muted)
+                                    .font(.subheadline.weight(.medium)).tracking(-0.1).foregroundStyle(HealthTheme.muted)
                             }
                             ForEach(archiveChecklist.months) { month in
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text("\(month.title)：\(month.status.label)").font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
-                                    Text(month.detailLine).font(.subheadline.weight(.medium))
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("\(month.title)：\(month.status.label)").font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25)
+                                    Text(month.detailLine).font(.subheadline.weight(.medium)).tracking(-0.1)
                                         .foregroundStyle(HealthTheme.muted)
                                 }
                             }
                             Text("主睡眠按近 186 天月历窗整理，覆盖不到的月份睡眠天数会偏少，只标部分、不当没有记录。\n"
                                  + archiveChecklist.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-checklist")
                     SectionHeadline(title: "年度归档清单", subtitle: "本年完整月与去年全年逐月核对 · 本月单列")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 17) {
                             ForEach(yearlyArchive.years) { year in
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(year.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
-                                    Text(year.summaryLine).font(.subheadline.weight(.medium))
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(year.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25)
+                                    Text(year.summaryLine).font(.subheadline.weight(.medium)).tracking(-0.1)
                                         .foregroundStyle(HealthTheme.muted)
                                 }
                             }
                             Text(yearlyArchive.currentMonth.line)
-                                .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.muted)
+                                .font(.subheadline.weight(.medium)).tracking(-0.1).foregroundStyle(HealthTheme.muted)
                             Text(yearlyArchive.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-yearly-archive")
                     SectionHeadline(title: "导出完整度趋势", subtitle: "最近 6 个完整月覆盖完整度与本机导出次数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(exportCompleteness.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(exportCompleteness.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(exportCompleteness.months) { month in
-                                Text(month.line).font(.subheadline.weight(.medium))
+                                Text(month.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(exportCompleteness.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-export-completeness-trend")
                     SectionHeadline(title: "完整度季节趋势", subtitle: "最近五个自然季覆盖完整度 · 本季算到昨日")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessSeasonal.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessSeasonal.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessSeasonal.seasons.reversed()) { season in
-                                Text(season.line).font(.subheadline.weight(.medium))
+                                Text(season.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessSeasonal.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-seasonal")
                     SectionHeadline(title: "归档年龄分布", subtitle: "最近 24 个完整月按结束年龄分档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveAge.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveAge.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveAge.bands) { band in
-                                Text(band.line).font(.subheadline.weight(.medium))
+                                Text(band.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveAge.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-age-distribution")
                     SectionHeadline(title: "完整度年龄分布", subtitle: "近 186 个完整日按年龄分档覆盖完整度 · 今天不计")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessAge.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessAge.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessAge.bands) { band in
-                                Text(band.line).font(.subheadline.weight(.medium))
+                                Text(band.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessAge.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-age-distribution")
                     SectionHeadline(title: "归档季节趋势", subtitle: "最近五个完整自然季可归档构成 · 本季不进趋势")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveSeasonal.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveSeasonal.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveSeasonal.seasons.reversed()) { season in
-                                Text(season.line).font(.subheadline.weight(.medium))
+                                Text(season.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveSeasonal.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-seasonal-trend")
                     SectionHeadline(title: "完整度周历", subtitle: "8 个完整自然周 + 本周至今覆盖完整度 · 今天不计")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessWeekly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessWeekly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessWeekly.weeks.reversed()) { week in
-                                Text(week.line).font(.subheadline.weight(.medium))
+                                Text(week.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessWeekly.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-weekly-calendar")
                     SectionHeadline(title: "归档周历", subtitle: "8 个完整自然周 + 本周至今逐周核对覆盖")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveWeekly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveWeekly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveWeekly.weeks.reversed()) { week in
-                                Text(week.line).font(.subheadline.weight(.medium))
+                                Text(week.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveWeekly.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-weekly-calendar")
                     SectionHeadline(title: "完整度月历", subtitle: "6 个完整自然月 + 本月至今覆盖完整度 · 今天不计")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessMonthly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessMonthly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessMonthly.months.reversed()) { month in
-                                Text(month.line).font(.subheadline.weight(.medium))
+                                Text(month.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text("主睡眠按近 186 天月历窗整理，最早完整月的睡眠天数可能被低估，只标覆盖、不当没有记录。\n"
                                  + completenessMonthly.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-monthly-calendar")
                     SectionHeadline(title: "归档月历", subtitle: "6 个完整自然月 + 本月至今逐月核对覆盖")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveMonthly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveMonthly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveMonthly.months.reversed()) { month in
-                                Text(month.line).font(.subheadline.weight(.medium))
+                                Text(month.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text("主睡眠按近 186 天月历窗整理，最早完整月的睡眠天数可能被低估，只标部分、不当没有记录。\n"
                                  + archiveMonthly.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-monthly-calendar")
                     SectionHeadline(title: "完整度季度", subtitle: "3 个完整自然季度 + 本季至今覆盖完整度 · 今天不计")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessQuarterly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessQuarterly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessQuarterly.quarters.reversed()) { quarter in
-                                Text(quarter.line).font(.subheadline.weight(.medium))
+                                Text(quarter.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text("主睡眠按近 186 天月历窗整理，更早季度的睡眠天数可能被低估，只标覆盖、不当没有记录。\n"
                                  + completenessQuarterly.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-quarterly-calendar")
                     SectionHeadline(title: "归档季度", subtitle: "3 个完整自然季度 + 本季至今逐季核对覆盖")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveQuarterly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveQuarterly.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveQuarterly.quarters.reversed()) { quarter in
-                                Text(quarter.line).font(.subheadline.weight(.medium))
+                                Text(quarter.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text("主睡眠按近 186 天月历窗整理，更早季度的睡眠天数可能被低估，只标部分、不当没有记录。\n"
                                  + archiveQuarterly.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-quarterly-calendar")
                     SectionHeadline(title: "完整度年度", subtitle: "上一个完整自然年 + 本年至今覆盖完整度 · 今天不计")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessAnnual.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessAnnual.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessAnnual.years.reversed()) { year in
-                                Text(year.line).font(.subheadline.weight(.medium))
+                                Text(year.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text("主睡眠按近 186 天月历窗整理，上一年的睡眠天数可能被低估，只标覆盖、不当没有记录。\n"
                                  + completenessAnnual.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-annual-calendar")
                     SectionHeadline(title: "归档年度", subtitle: "上一个完整自然年 + 本年至今逐年核对覆盖")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveAnnual.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveAnnual.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveAnnual.years.reversed()) { year in
-                                Text(year.line).font(.subheadline.weight(.medium))
+                                Text(year.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text("主睡眠按近 186 天月历窗整理，上一年的睡眠天数可能被低估，只标部分、不当没有记录。\n"
                                  + archiveAnnual.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-annual-calendar")
                     SectionHeadline(title: "完整度时段", subtitle: "近 90 个完整日记录落在晨/午/晚/夜 · 日汇总点无时段信息")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessDaypart.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessDaypart.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessDaypart.dayparts, id: \.daypart) { part in
-                                Text(part.line).font(.subheadline.weight(.medium))
+                                Text(part.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessDaypart.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-daypart-calendar")
                     SectionHeadline(title: "归档时段", subtitle: "近 90 个完整日逐时段核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveDaypart.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveDaypart.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveDaypart.dayparts, id: \.daypart) { part in
-                                Text(part.line).font(.subheadline.weight(.medium))
+                                Text(part.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveDaypart.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-daypart-calendar")
                     SectionHeadline(title: "完整度工作日周末", subtitle: "近 90 个完整日工作日与周末完整度 · 只按星期几分")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessWeekdayWeekend.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessWeekdayWeekend.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessWeekdayWeekend.sides, id: \.kind) { side in
-                                Text(side.line).font(.subheadline.weight(.medium))
+                                Text(side.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessWeekdayWeekend.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-weekday-weekend-calendar")
                     SectionHeadline(title: "归档工作日周末", subtitle: "近 90 个完整日逐边核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveWeekdayWeekend.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveWeekdayWeekend.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveWeekdayWeekend.sides, id: \.kind) { side in
-                                Text(side.line).font(.subheadline.weight(.medium))
+                                Text(side.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveWeekdayWeekend.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-weekday-weekend-calendar")
                     SectionHeadline(title: "完整度星期几", subtitle: "近 90 个完整日逐星期完整度 · 只按星期几分")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessWeekday.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessWeekday.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessWeekday.days, id: \.weekday) { day in
-                                Text(day.line).font(.subheadline.weight(.medium))
+                                Text(day.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessWeekday.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-weekday-calendar")
                     SectionHeadline(title: "归档星期几", subtitle: "近 90 个完整日逐星期核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveWeekday.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveWeekday.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveWeekday.days, id: \.weekday) { day in
-                                Text(day.line).font(.subheadline.weight(.medium))
+                                Text(day.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveWeekday.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-weekday-calendar")
                     SectionHeadline(title: "完整度月份", subtitle: "近 365 个完整日逐月完整度 · 不同年份同月合并")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessMonth.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessMonth.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessMonth.months, id: \.month) { month in
-                                Text(month.line).font(.subheadline.weight(.medium))
+                                Text(month.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessMonth.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-month-calendar")
                     SectionHeadline(title: "归档月份", subtitle: "近 365 个完整日逐月核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveMonth.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveMonth.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveMonth.months, id: \.month) { month in
-                                Text(month.line).font(.subheadline.weight(.medium))
+                                Text(month.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveMonth.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-month-calendar")
                     SectionHeadline(title: "完整度近30天对照", subtitle: "近 30 个完整日与此前 30 个完整日 · 今天不进窗口")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRecent.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRecent.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRecent.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRecent.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling30")
                     SectionHeadline(title: "归档近30天对照", subtitle: "近 30 个完整日与此前 30 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRecent.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRecent.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRecent.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRecent.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling30")
                     SectionHeadline(title: "完整度近7天对照", subtitle: "近 7 个完整日与此前 7 个完整日 · 今天不进窗口")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling7.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling7.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling7.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling7.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling7")
                     SectionHeadline(title: "归档近7天对照", subtitle: "近 7 个完整日与此前 7 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling7.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling7.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling7.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling7.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling7")
                     SectionHeadline(title: "完整度近14天对照", subtitle: "近 14 个完整日与此前 14 个完整日 · 今天不进窗口")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling14.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling14.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling14.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling14.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling14")
                     SectionHeadline(title: "归档近14天对照", subtitle: "近 14 个完整日与此前 14 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling14.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling14.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling14.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling14.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling14")
                     SectionHeadline(title: "完整度近21天对照", subtitle: "近 21 个完整日与此前 21 个完整日 · 今天不进窗口")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling21.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling21.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling21.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling21.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling21")
                     SectionHeadline(title: "归档近21天对照", subtitle: "近 21 个完整日与此前 21 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling21.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling21.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling21.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling21.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling21")
                     SectionHeadline(title: "完整度近28天对照", subtitle: "近 28 个完整日与此前 28 个完整日 · 今天不进窗口")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling28.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling28.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling28.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling28.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling28")
                     SectionHeadline(title: "归档近28天对照", subtitle: "近 28 个完整日与此前 28 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling28.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling28.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling28.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling28.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling28")
                     SectionHeadline(title: "完整度近35天对照", subtitle: "近 35 个完整日与此前 35 个完整日 · 今天不进窗口")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling35.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling35.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling35.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling35.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling35")
                     SectionHeadline(title: "归档近35天对照", subtitle: "近 35 个完整日与此前 35 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling35.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling35.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling35.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling35.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling35")
                     SectionHeadline(title: "完整度近42天对照", subtitle: "近 42 个完整日与此前 42 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling42.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling42.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling42.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling42.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling42")
                     SectionHeadline(title: "归档近42天对照", subtitle: "近 42 个完整日与此前 42 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling42.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling42.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling42.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling42.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling42")
                     SectionHeadline(title: "完整度近49天对照", subtitle: "近 49 个完整日与此前 49 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling49.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling49.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling49.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling49.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling49")
                     SectionHeadline(title: "归档近49天对照", subtitle: "近 49 个完整日与此前 49 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling49.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling49.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling49.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling49.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling49")
                     SectionHeadline(title: "完整度近56天对照", subtitle: "近 56 个完整日与此前 56 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling56.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling56.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling56.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling56.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling56")
                     SectionHeadline(title: "归档近56天对照", subtitle: "近 56 个完整日与此前 56 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling56.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling56.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling56.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling56.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling56")
                     SectionHeadline(title: "完整度近63天对照", subtitle: "近 63 个完整日与此前 63 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling63.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling63.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling63.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling63.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling63")
                     SectionHeadline(title: "归档近63天对照", subtitle: "近 63 个完整日与此前 63 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling63.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling63.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling63.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling63.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling63")
                     SectionHeadline(title: "完整度近70天对照", subtitle: "近 70 个完整日与此前 70 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling70.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling70.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling70.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling70.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling70")
                     SectionHeadline(title: "归档近70天对照", subtitle: "近 70 个完整日与此前 70 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling70.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling70.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling70.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling70.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling70")
                     SectionHeadline(title: "完整度近77天对照", subtitle: "近 77 个完整日与此前 77 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling77.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling77.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling77.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling77.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling77")
                     SectionHeadline(title: "归档近77天对照", subtitle: "近 77 个完整日与此前 77 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling77.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling77.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling77.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling77.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling77")
                     SectionHeadline(title: "完整度近84天对照", subtitle: "近 84 个完整日与此前 84 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling84.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling84.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling84.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling84.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling84")
                     SectionHeadline(title: "归档近84天对照", subtitle: "近 84 个完整日与此前 84 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling84.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling84.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling84.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling84.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling84")
                     SectionHeadline(title: "完整度近91天对照", subtitle: "近 91 个完整日与此前 91 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling91.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling91.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling91.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling91.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling91")
                     SectionHeadline(title: "归档近91天对照", subtitle: "近 91 个完整日与此前 91 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling91.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling91.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling91.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling91.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling91")
                     SectionHeadline(title: "完整度近98天对照", subtitle: "近 98 个完整日与此前 98 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling98.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling98.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling98.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling98.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling98")
                     SectionHeadline(title: "归档近98天对照", subtitle: "近 98 个完整日与此前 98 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling98.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling98.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling98.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling98.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling98")
                     SectionHeadline(title: "完整度近105天对照", subtitle: "近 105 个完整日与此前 105 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling105.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling105.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling105.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling105.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling105")
                     SectionHeadline(title: "归档近105天对照", subtitle: "近 105 个完整日与此前 105 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling105.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling105.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling105.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling105.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling105")
                     SectionHeadline(title: "完整度近112天对照", subtitle: "近 112 个完整日与此前 112 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling112.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling112.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling112.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling112.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling112")
                     SectionHeadline(title: "归档近112天对照", subtitle: "近 112 个完整日与此前 112 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling112.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling112.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling112.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling112.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling112")
                     SectionHeadline(title: "完整度近119天对照", subtitle: "近 119 个完整日与此前 119 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling119.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling119.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling119.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling119.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling119")
                     SectionHeadline(title: "归档近119天对照", subtitle: "近 119 个完整日与此前 119 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling119.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling119.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling119.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling119.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling119")
                     SectionHeadline(title: "完整度近126天对照", subtitle: "近 126 个完整日与此前 126 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling126.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling126.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling126.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling126.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling126")
                     SectionHeadline(title: "归档近126天对照", subtitle: "近 126 个完整日与此前 126 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling126.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling126.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling126.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling126.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-archive-rolling126")
                     SectionHeadline(title: "完整度近133天对照", subtitle: "近 133 个完整日与此前 133 个完整日类·天完整度 · 不是健康分数")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(completenessRolling133.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(completenessRolling133.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessRolling133.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(completenessRolling133.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-rolling133")
                     SectionHeadline(title: "归档近133天对照", subtitle: "近 133 个完整日与此前 133 个完整日核对构成 · 不判可归档")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Text(archiveRolling133.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 17) {
+                            Text(archiveRolling133.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(archiveRolling133.segments, id: \.label) { segment in
-                                Text(segment.line).font(.subheadline.weight(.medium))
+                                Text(segment.line).font(.subheadline.weight(.medium)).tracking(-0.1)
                                     .foregroundStyle(HealthTheme.muted)
                             }
                             Text(archiveRolling133.note)
-                                .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                                .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -1048,55 +1048,55 @@ struct ReportView: View {
                     if health.insights.isEmpty {
                         HealthCard {
                             Text("暂无观察。戴表记录几天、把脉测几次后，这里会给出变化提示。")
-                                .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.muted)
+                                .font(.subheadline.weight(.medium)).tracking(-0.1).foregroundStyle(HealthTheme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     ForEach(health.insights) { insight in
                         HealthCard {
-                            VStack(alignment: .leading, spacing: 16) {
-                                HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 17) {
+                                HStack(spacing: 13) {
                                     Image(systemName: "checkmark.seal.fill")
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(HealthTheme.teal)
-                                        .frame(width: 36, height: 36)
-                                        .background(Circle().fill(HealthTheme.teal.opacity(0.16)))
-                                        .overlay(Circle().stroke(HealthTheme.teal.opacity(0.22), lineWidth: 1))
+                                        .frame(width: 38, height: 38)
+                                        .background(Circle().fill(HealthTheme.teal.opacity(0.18)))
+                                        .overlay(Circle().stroke(HealthTheme.teal.opacity(0.24), lineWidth: 1))
                                         .accessibilityHidden(true)
-                                    Text(insight.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2).foregroundStyle(HealthTheme.ink)
+                                    Text(insight.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25).foregroundStyle(HealthTheme.ink)
                                 }
-                                Text(insight.body).font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.muted)
+                                Text(insight.body).font(.subheadline.weight(.medium)).tracking(-0.1).foregroundStyle(HealthTheme.muted)
                             }
                         }
                     }
                     if let refreshed = health.lastRefreshedAt {
                         Text("读取时间：\(ChineseDateTime.full(refreshed))")
-                            .font(.caption).foregroundStyle(HealthTheme.muted).monospacedDigit()
+                            .font(.caption).tracking(-0.05).foregroundStyle(HealthTheme.muted).monospacedDigit()
                     }
                     SectionHeadline(title: "报告完整度清单", subtitle: "生成 PDF 前先核对纳入与缺失")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 15) {
                             Text(ReportDeepening.completenessSummary(completenessItems))
-                                .font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                                .font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(completenessItems) { item in
                                 Text(item.line)
                             }
-                            Divider().opacity(0.38)
+                            Divider().opacity(0.34)
                             Text("周报、月报与月报趋势对比均纳入页面整理；PDF 纳入时段报告、周报与月报小结，缺失逐项列明。")
                                 .foregroundStyle(HealthTheme.muted)
                         }
-                        .font(.subheadline)
+                        .font(.subheadline).tracking(-0.1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-completeness-checklist")
                     SectionHeadline(title: "导出前检查", subtitle: "阻塞项解决后才能生成 PDF，提醒项不阻塞")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 15) {
                             ForEach(Array(preExportCheck.lines.enumerated()), id: \.offset) { _, line in
                                 Text(line)
                             }
                         }
-                        .font(.subheadline)
+                        .font(.subheadline).tracking(-0.1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-export-completeness")
@@ -1132,20 +1132,20 @@ struct ReportView: View {
                     }
                     .disabled(!preExportCheck.canExport)
                     if let exportInfo {
-                        Text(exportInfo).font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                        Text(exportInfo).font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                             .accessibilityIdentifier("report-export-info")
                     }
                     if let exportURL {
                         ShareLink(item: exportURL) {
                             Label("分享本次 PDF 报告", systemImage: "doc.richtext")
-                                .font(.system(.headline, design: .rounded, weight: .semibold))
-                                .frame(maxWidth: .infinity, minHeight: 32)
+                                .font(.system(.headline, design: .rounded, weight: .semibold)).tracking(-0.15)
+                                .frame(maxWidth: .infinity, minHeight: 36)
                         }.buttonStyle(.bordered).controlSize(.large)
                     }
                     SectionHeadline(title: "导出历史", subtitle: "只记时间、时段与大小 · 只存本机")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text(exportHistory.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.2)
+                        VStack(alignment: .leading, spacing: 15) {
+                            Text(exportHistory.summaryLine).font(.system(.title3, design: .rounded, weight: .bold)).tracking(-0.3)
                             ForEach(Array(exportHistory.lines.enumerated()), id: \.offset) { _, line in
                                 Text(line)
                             }
@@ -1163,24 +1163,24 @@ struct ReportView: View {
                                 .accessibilityIdentifier("report-export-history-clear")
                             }
                         }
-                        .font(.subheadline)
+                        .font(.subheadline).tracking(-0.1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .accessibilityIdentifier("report-export-history")
                     HealthCard {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 17) {
                             Label("分析可信度说明", systemImage: "info.circle.fill")
-                                .font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2).foregroundStyle(HealthTheme.ink)
+                                .font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25).foregroundStyle(HealthTheme.ink)
                             Text("当前版本为离线规则解读，不调用远程 AI。没有数据时不输出健康分数或疾病风险结论。后续 AI 接入必须独立授权并提供完整数据处理说明。")
-                                .font(.subheadline.weight(.medium)).foregroundStyle(HealthTheme.muted)
+                                .font(.subheadline.weight(.medium)).tracking(-0.1).foregroundStyle(HealthTheme.muted)
                         }
                     }
                 }
-                .lineSpacing(3)
+                .lineSpacing(4)
                 .monospacedDigit()
                 .padding(.horizontal, 20)
-                .padding(.top, 22)
-                .padding(.bottom, 36)
+                .padding(.top, 24)
+                .padding(.bottom, 40)
             }
             .task(id: LoadKey(period: period, refreshed: health.lastRefreshedAt, retry: retry)) {
                 periodReport = nil
@@ -1210,24 +1210,24 @@ struct ReportView: View {
     private func summaryCard(_ summary: WeeklyHealthSummary.Result, shareTitle: String,
                              identifier: String, shareIdentifier: String) -> some View {
         HealthCard {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 17) {
                 ForEach(summary.items) { item in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(item.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
-                        Text(item.detail).font(.subheadline.weight(.medium))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(item.title).font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.25)
+                        Text(item.detail).font(.subheadline.weight(.medium)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.muted)
                     }
                 }
                 if !summary.missingItems.isEmpty {
                     Text("数据不足未纳入：" + summary.missingItems.joined(separator: "、")
                         + "。缺失不等于正常。")
-                        .font(.footnote).foregroundStyle(HealthTheme.muted).lineSpacing(3)
+                        .font(.footnote).tracking(-0.05).foregroundStyle(HealthTheme.muted).lineSpacing(4)
                 }
                 ShareLink(item: summary.shareText(
                     sourceNote: "本机 Apple 健康（睡眠、步数、静息心率、HRV SDNN）与本机把脉档案，统计至本次读取时刻")) {
                     Label(shareTitle, systemImage: "square.and.arrow.up")
-                        .font(.system(.headline, design: .rounded, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .font(.system(.headline, design: .rounded, weight: .semibold)).tracking(-0.15)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
