@@ -2139,7 +2139,6 @@ struct HeartView: View {
         }
         .accessibilityIdentifier("heart-deepening-phase35-card")
     }
-    }
 
     /// 日均心率分布带（30 天）+ 恢复心率小结（随扩载为 90 天记录）：只用已加载的日值趋势，
     /// 无记录明说，不填零、不套外部阈值。
