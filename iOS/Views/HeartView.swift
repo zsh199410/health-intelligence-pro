@@ -2083,6 +2083,7 @@ struct HeartView: View {
             }
         }
         .accessibilityIdentifier("heart-deepening-phase34-card")
+    }
 
     /// 三十五期：近 140 个完整日与此前 140 个完整日滚动对照，
     /// 不按自然周切分、与十五期近30天、十六期近7天、
