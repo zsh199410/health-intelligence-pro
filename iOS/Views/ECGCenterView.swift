@@ -1412,6 +1412,46 @@ struct ECGCenterView: View {
                         .lineSpacing(4)
                 }
                 .accessibilityIdentifier("ecg-measurement-rolling133")
+                Section {
+                    let rolling = ECGClassificationRolling140.summarize(records: health.ecgs)
+                    Text(rolling.summaryLine)
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold)).tracking(-0.2).foregroundStyle(.primary)
+                        .lineSpacing(4)
+                    ForEach(rolling.segments) { segment in
+                        Text(segment.lineText)
+                            .font(.subheadline.weight(.medium).monospacedDigit())
+                            .lineSpacing(3)
+                            .foregroundStyle(segment.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("分类近140天对照 · 近280个完整日")
+                        .font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
+                        .foregroundStyle(.primary)
+                } footer: {
+                    Text("近140个完整日与此前140个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照、二十七期近84天对照、二十八期近91天对照、二十九期近98天对照、三十期近105天对照、三十一期近112天对照、三十二期近119天对照、三十三期近126天对照、三十四期近133天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天、近77天、近84天、近91天、近98天、近105天、近112天、近119天、近126天与近133天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 280 天对照窗，此前140天最前面 190 天可能读不到，此前段可能低估。每段 140 天约二十周，比 133 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续十七十八周的测量左右，只看个大概。逐段数苹果系统分类的构成：条数、出现几类、最多的一类占该段多少，只计数、不解释分类含义、不作诊断；某类某段没出现不代表心脏正常。")
+                        .lineSpacing(4)
+                }
+                .accessibilityIdentifier("ecg-classification-rolling140")
+                Section {
+                    let rolling = ECGMeasurementRolling140.summarize(records: health.ecgs)
+                    Text(rolling.summaryLine)
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold)).tracking(-0.2).foregroundStyle(.primary)
+                        .lineSpacing(4)
+                    ForEach(rolling.segments) { segment in
+                        Text(segment.lineText)
+                            .font(.subheadline.weight(.medium).monospacedDigit())
+                            .lineSpacing(3)
+                            .foregroundStyle(segment.count == 0 ? .secondary : .primary)
+                    }
+                } header: {
+                    Text("测量近140天对照 · 近280个完整日")
+                        .font(.system(.headline, design: .rounded, weight: .bold)).tracking(-0.2)
+                        .foregroundStyle(.primary)
+                } footer: {
+                    Text("近140个完整日与此前140个完整日滚动对照，不按自然周切分，与周历、十五期近30天对照、十六期近7天对照、十七期近14天对照、十八期近21天对照、十九期近28天对照、二十期近35天对照、二十一期近42天对照、二十二期近49天对照、二十三期近56天对照、二十四期近63天对照、二十五期近70天对照、二十六期近77天对照、二十七期近84天对照、二十八期近91天对照、二十九期近98天对照、三十期近105天对照、三十一期近112天对照、三十二期近119天对照、三十三期近126天对照、三十四期近133天对照不同，窗口长于近28天、近30天、近35天、近42天、近49天、近56天、近63天、近70天、近77天、近84天、近91天、近98天、近105天、近112天、近119天、近126天与近133天，今天还没过完完整日不计入；心电只读近 90 个完整日，90 天读窗覆盖不了 280 天对照窗，此前140天最前面 190 天可能读不到，此前段可能低估。每段 140 天约二十周，比 133 天窗稍稳、比 30 天窗记录更多但更不贴近最近，占比仍可能被连续十七十八周的测量左右，只看个大概。逐段条数与有测天数，只描述测量习惯，不评价该不该测；某段没测只说明没测，不代表心脏正常。有不适请及时就医，不要等对照窗口。")
+                        .lineSpacing(4)
+                }
+                .accessibilityIdentifier("ecg-measurement-rolling140")
                 Section("历史记录") {
                     ForEach(health.ecgs.sorted { $0.recordedAt > $1.recordedAt }) { record in
                         NavigationLink {

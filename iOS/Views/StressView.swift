@@ -138,12 +138,12 @@ struct StressView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 24) {
                     pageHeading
                     stateContent
                     footer
                 }
-                .lineSpacing(3)
+                .lineSpacing(4)
                 .monospacedDigit()
                 .padding(.horizontal, HealthTheme.v3Margin)
                 .padding(.bottom, 28)
@@ -185,10 +185,10 @@ struct StressView: View {
     }
 
     private var pageHeading: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 11) {
             Text("压力，是身体的信号")
                 .font(HealthTheme.v3TitleFont)
-                .tracking(-0.5)
+                .tracking(-0.6)
                 .foregroundStyle(HealthTheme.v3Ink)
             Text("最近 24 小时的已有记录")
                 .font(HealthTheme.v3BodyFont)
@@ -273,9 +273,9 @@ struct StressView: View {
 
     private var permissionCard: some View {
         V3Card {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 17) {
                 Label("连接 Apple 健康", systemImage: "heart.text.clipboard")
-                    .font(HealthTheme.v3SectionFont)
+                    .font(HealthTheme.v3SectionFont).tracking(-0.2)
                     .foregroundStyle(HealthTheme.v3Ink)
                 Text("授权后只读心率变异性（HRV）、心率、呼吸与活动数据，用于估算生理负荷信号。未授权、没有记录或设备不支持时，都会保持空状态，不生成测试数值。")
                     .font(HealthTheme.v3BodyFont)
@@ -294,7 +294,7 @@ struct StressView: View {
 
     private var hero: some View {
         V3Hero {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 21) {
                 HStack {
                     V3Pill(title: "生理负荷信号估算", icon: "wind", tint: HealthTheme.v3StressText)
                     Spacer()
@@ -305,19 +305,19 @@ struct StressView: View {
                 // At accessibility text sizes the ring stacks above the
                 // level text instead of squeezing it beside the ring.
                 if typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 17) {
                         heroRing
                         heroLevelText
                     }
                 } else {
-                    HStack(alignment: .center, spacing: 22) {
+                    HStack(alignment: .center, spacing: 24) {
                         heroRing
                         heroLevelText
                     }
                 }
-                Divider().opacity(0.38)
+                Divider().opacity(0.34)
                 Text("依据明细：哪项把结论往哪推（每项都对着实测值）")
-                    .font(HealthTheme.v3BodyFont.weight(.semibold))
+                    .font(HealthTheme.v3BodyFont.weight(.semibold)).tracking(-0.15)
                     .foregroundStyle(HealthTheme.v3Ink)
                 ForEach(estimate.drivers, id: \.self) { driver in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -342,7 +342,7 @@ struct StressView: View {
     private var heroRing: some View {
         StatusRing(
             progress: coverageProgress, color: HealthTheme.v3Stress,
-            center: "\(estimate.coveredInputs)/\(estimate.totalInputs)", caption: "项输入", size: 124, lineWidth: 13
+            center: "\(estimate.coveredInputs)/\(estimate.totalInputs)", caption: "项输入", size: 130, lineWidth: 14
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("数据覆盖")
@@ -350,14 +350,14 @@ struct StressView: View {
     }
 
     private var heroLevelText: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 11) {
             Text("当日生理负荷信号")
-                .font(HealthTheme.v3SectionFont)
+                .font(HealthTheme.v3SectionFont).tracking(-0.2)
                 .foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             Text(estimate.level.rawValue)
                 .font(HealthTheme.v3HeadlineFont)
-                .tracking(-0.5)
+                .tracking(-0.6)
                 .foregroundStyle(levelColor(estimate.level))
                 .minimumScaleFactor(0.7)
                 .lineLimit(2)
@@ -394,11 +394,11 @@ struct StressView: View {
     }
 
     private var trendSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "全天趋势", subtitle: "最近 24 小时 · 每小时生理负荷信号")
             V3Card {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10),
-                                         count: typeSize.isAccessibilitySize ? 4 : 6), spacing: 18) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 11),
+                                         count: typeSize.isAccessibilitySize ? 4 : 6), spacing: 19) {
                     ForEach(last24HourStarts, id: \.self) { hourStart in
                         trendCell(hourStart: hourStart)
                     }
@@ -438,18 +438,18 @@ struct StressView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14).fill(HealthTheme.v3Muted.opacity(0.10)))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(HealthTheme.v3Muted.opacity(0.20), lineWidth: 0.5))
+        .padding(.vertical, 11)
+        .background(RoundedRectangle(cornerRadius: 15).fill(HealthTheme.v3Muted.opacity(0.12)))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(HealthTheme.v3Muted.opacity(0.22), lineWidth: 0.5))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(hourFormatter.string(from: hourStart) + "时 " + (level.map { levelShortText($0) } ?? "无数据") + (isActivityHour ? " 活动" : ""))
     }
 
     private var constituentsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "构成指标", subtitle: "每项只在有真实值时显示数值与来源时间")
             if typeSize.isAccessibilitySize {
-                VStack(spacing: 20) {
+                VStack(spacing: 21) {
                     ForEach(constituentIDs, id: \.self) { id in
                         if let metric = HealthCatalog.byID[id] {
                             MetricCard(metric: metric, reading: health.readings[id], trendPoints: health.trends[id])
@@ -458,9 +458,9 @@ struct StressView: View {
                     }
                 }
             } else {
-            VStack(spacing: 20) {
+            VStack(spacing: 21) {
                 ForEach(constituentRows, id: \.self) { row in
-                    HStack(spacing: 20) {
+                    HStack(spacing: 21) {
                         ForEach(row, id: \.self) { id in
                             if let metric = HealthCatalog.byID[id] {
                                 MetricCard(metric: metric, reading: health.readings[id], trendPoints: health.trends[id])
@@ -478,12 +478,12 @@ struct StressView: View {
     }
 
     private var baselineSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "个人基线对比", subtitle: "近 30 天趋势 · 至少 7 天数据才算有效基线")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     baselineRow(title: "HRV 基线", summary: hrvSummary, unit: "毫秒")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     baselineRow(title: "静息心率基线", summary: restingSummary, unit: "次/分")
                     Text("基线取最近 30 天内、除当日外至少 7 个不同日期的日中位数。不足 7 天时不作基线对比，估算置信度降为中。")
                         .font(HealthTheme.v3AuxFont)
@@ -494,7 +494,7 @@ struct StressView: View {
     }
 
     private func baselineRow(title: String, summary: BaselineSummary, unit: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
+        HStack(alignment: .firstTextBaseline, spacing: 15) {
             Text(title)
                 .font(HealthTheme.v3BodyFont)
                 .foregroundStyle(HealthTheme.v3Muted)
@@ -539,10 +539,10 @@ struct StressView: View {
 
     private var analysisSection: some View {
         let summary = analysisSummary
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "压力分析", subtitle: "生理负荷信号估算的构成指标回顾 · 不是压力诊断")
             V3Card {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 19) {
                     Picker("时间范围", selection: $analysisRange) {
                         ForEach(StressAnalysisRange.allCases, id: \.self) { range in
                             Text(range.rawValue).tag(range)
@@ -587,7 +587,7 @@ struct StressView: View {
                         summary: summary, buckets: analysisBuckets,
                         lowerIsTired: analysisLowerIsTired)) {
                         Label("导出分析摘要", systemImage: "square.and.arrow.up")
-                            .font(HealthTheme.v3BodyFont.weight(.semibold))
+                            .font(HealthTheme.v3BodyFont.weight(.semibold)).tracking(-0.15)
                     }
                     .frame(minHeight: 44, alignment: .leading)
                     .accessibilityIdentifier("stress-analysis-export")
@@ -602,12 +602,12 @@ struct StressView: View {
     private func analysisMedianRow(_ summary: StressAnalysisSummary) -> some View {
         Group {
         if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 15) {
                 analysisMedianValue(summary)
                 analysisMedianSide(summary, alignment: .leading)
             }
         } else {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        HStack(alignment: .firstTextBaseline, spacing: 17) {
             analysisMedianValue(summary)
             Spacer()
             analysisMedianSide(summary, alignment: .trailing)
@@ -624,7 +624,7 @@ struct StressView: View {
                 .foregroundStyle(HealthTheme.v3Muted)
             Text(summary.median.map { String(format: "%.0f", $0) } ?? "—")
                 .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                .tracking(-0.5)
+                .tracking(-0.6)
                 .foregroundStyle(HealthTheme.v3Ink)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(analysisUnit)
@@ -659,13 +659,13 @@ struct StressView: View {
                 .foregroundStyle(HealthTheme.v3Muted)
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(points.suffix(60).enumerated()), id: \.offset) { _, point in
-                    RoundedRectangle(cornerRadius: 6)
+                    RoundedRectangle(cornerRadius: 7)
                         .fill(HealthTheme.v3Stress.opacity(0.92))
-                        .frame(height: max(4, 66 * point.value / maxValue))
+                        .frame(height: max(4, 70 * point.value / maxValue))
                         .frame(maxWidth: .infinity)
                 }
             }
-            .frame(height: 72, alignment: .bottom)
+            .frame(height: 76, alignment: .bottom)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(analysisMetricName)趋势")
             .accessibilityValue("共 \(points.count) 个记录点" + (summary.median.map { "，中位数 \(String(format: "%.0f", $0)) \(analysisUnit)" } ?? ""))
@@ -686,15 +686,15 @@ struct StressView: View {
         let maxMedian = max(summary.weekdays.compactMap(\.median).max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 6) {
             Text("一周哪天最累（按\(analysisMetricName)星期中位数）")
-                .font(HealthTheme.v3BodyFont.weight(.semibold))
+                .font(HealthTheme.v3BodyFont.weight(.semibold)).tracking(-0.15)
                 .foregroundStyle(HealthTheme.v3Ink)
-            HStack(alignment: .bottom, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 13) {
                 ForEach(summary.weekdays, id: \.weekday) { day in
                     VStack(spacing: 3) {
                         if let median = day.median {
-                            RoundedRectangle(cornerRadius: 7)
+                            RoundedRectangle(cornerRadius: 8)
                                 .fill(HealthTheme.v3Stress.opacity(0.92))
-                                .frame(height: max(4, 52 * median / maxMedian))
+                                .frame(height: max(4, 56 * median / maxMedian))
                             Text(String(format: "%.0f", median))
                                 .font(.caption2)
                                 .foregroundStyle(HealthTheme.v3Muted)
@@ -702,7 +702,7 @@ struct StressView: View {
                             Text("无")
                                 .font(.caption2)
                                 .foregroundStyle(HealthTheme.v3Muted)
-                                .frame(height: 52, alignment: .bottom)
+                                .frame(height: 56, alignment: .bottom)
                         }
                         Text(day.name)
                             .font(.caption2)
@@ -713,7 +713,7 @@ struct StressView: View {
                     .accessibilityLabel(day.name + (day.median.map { "，\(analysisMetricName)中位数 \(String(format: "%.0f", $0)) \(analysisUnit)，\(day.recordedDays) 天记录" } ?? "，无记录"))
                 }
             }
-            .frame(minHeight: 88, alignment: .bottom)
+            .frame(minHeight: 92, alignment: .bottom)
             if let tired = StressAnalysis.mostTiredWeekday(summary, lowerIsTired: analysisLowerIsTired),
                let value = tired.median {
                 Text("\(tired.name)相对最累：\(analysisMetricName)中位数 \(String(format: "%.0f", value)) \(analysisUnit)（\(tired.recordedDays) 天记录）。这是相对说法，不代表那天身体出了问题。")
@@ -737,10 +737,10 @@ struct StressView: View {
         let leadingBlanks = (firstWeekday + 5) % 7
         return VStack(alignment: .leading, spacing: 6) {
             Text("本月记录日历（有\(analysisMetricName)记录的日子打点）")
-                .font(HealthTheme.v3BodyFont.weight(.semibold))
+                .font(HealthTheme.v3BodyFont.weight(.semibold)).tracking(-0.15)
                 .foregroundStyle(HealthTheme.v3Ink)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 7) {
-                ForEach(0..<leadingBlanks, id: \.self) { _ in Color.clear.frame(minHeight: 36).accessibilityHidden(true) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 8) {
+                ForEach(0..<leadingBlanks, id: \.self) { _ in Color.clear.frame(minHeight: 38).accessibilityHidden(true) }
                 ForEach(1...dayCount, id: \.self) { day in
                     let date = calendar.date(byAdding: .day, value: day - 1, to: monthStart) ?? monthStart
                     VStack(spacing: 1) {
@@ -749,9 +749,9 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Muted)
                         Circle()
                             .fill(recorded.contains(date) ? HealthTheme.v3Stress : Color.clear)
-                            .frame(width: 10, height: 10)
+                            .frame(width: 11, height: 11)
                     }
-                    .frame(minHeight: 36)
+                    .frame(minHeight: 38)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(day) 日，" + (recorded.contains(date) ? "有\(analysisMetricName)记录" : "无记录"))
                 }
@@ -764,7 +764,7 @@ struct StressView: View {
         let maxHeartRate = max(buckets.compactMap(\.heartRateMedian).max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 6) {
             Text("时段分布（最近 24 小时）")
-                .font(HealthTheme.v3BodyFont.weight(.semibold))
+                .font(HealthTheme.v3BodyFont.weight(.semibold)).tracking(-0.15)
                 .foregroundStyle(HealthTheme.v3Ink)
             ForEach(buckets, id: \.index) { bucket in
                 HStack(spacing: 8) {
@@ -774,11 +774,11 @@ struct StressView: View {
                         .frame(minWidth: 44, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if let heartRate = bucket.heartRateMedian {
-                        RoundedRectangle(cornerRadius: 11)
+                        RoundedRectangle(cornerRadius: 12)
                             .fill(HealthTheme.v3Stress.opacity(0.35 + 0.65 * heartRate / maxHeartRate))
-                            .frame(height: 22)
+                            .frame(height: 24)
                             .frame(maxWidth: .infinity)
-                            .background(RoundedRectangle(cornerRadius: 11).fill(HealthTheme.v3Muted.opacity(0.12)))
+                            .background(RoundedRectangle(cornerRadius: 12).fill(HealthTheme.v3Muted.opacity(0.14)))
                         Text("心率中位数 \(String(format: "%.0f", heartRate)) 次/分")
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
@@ -813,21 +813,21 @@ struct StressView: View {
             hrvSDNN: health.trends["hrv"] ?? [],
             restingHeartRate: health.trends["restingHeartRate"] ?? [],
             sleepMinutes: sleepTrendPoints, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "日夜与恢复回顾",
                               subtitle: "只整理已有记录的分布与构成 · 不生成压力或恢复分数")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("压力日夜分布（最近 24 小时）", systemImage: "moon.stars")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(dayNight.line)
                         .font(HealthTheme.v3BodyFont)
                         .foregroundStyle(HealthTheme.v3Muted)
                         .accessibilityIdentifier("stress-day-night")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("HRV 周趋势与睡眠", systemImage: "waveform.path.ecg")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(weekly.trendLine)
                         .font(HealthTheme.v3BodyFont)
@@ -837,9 +837,9 @@ struct StressView: View {
                         .font(HealthTheme.v3BodyFont)
                         .foregroundStyle(HealthTheme.v3Muted)
                         .accessibilityIdentifier("stress-sleep-hrv")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复依据历史", systemImage: "calendar.badge.clock")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(history.line)
                         .font(HealthTheme.v3BodyFont)
@@ -861,7 +861,7 @@ struct StressView: View {
                     Circle()
                         .fill(recoveryDotColor(day.verdict))
                         .overlay(Circle().stroke(HealthTheme.v3Muted.opacity(0.45), lineWidth: 1))
-                        .frame(width: 16, height: 16)
+                        .frame(width: 17, height: 17)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -892,21 +892,21 @@ struct StressView: View {
             sleepMinutes: sleepTrendPoints, now: Date())
         let debt = RecoveryDebt.evaluate(history: history)
         let circadian = CircadianRhythmHint.evaluate(hours: stressHours)
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "恢复债务与昼夜节律",
                               subtitle: "只数天数、只看方向 · 不是恢复分，也不是节律诊断")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("恢复债务（最近 14 天）", systemImage: "battery.50percent")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(debt.line)
                         .font(HealthTheme.v3BodyFont)
                         .foregroundStyle(HealthTheme.v3Muted)
                         .accessibilityIdentifier("stress-recovery-debt")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("昼夜节律提示（最近 24 小时）", systemImage: "sun.and.horizon")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(circadian.line)
                         .font(HealthTheme.v3BodyFont)
@@ -927,21 +927,21 @@ struct StressView: View {
             restingHeartRate: health.trends["restingHeartRate"] ?? [],
             sleepMinutes: sleepTrendPoints, now: Date())
         let speed = RecoverySpeed.evaluate(history: history)
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "时段分布与恢复速度",
                               subtitle: "只看信号出现的时间与缓过来的天数 · 不等于压力来源")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷信号时段（最近 24 小时）", systemImage: "clock.badge")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(periods.line)
                         .font(HealthTheme.v3BodyFont)
                         .foregroundStyle(HealthTheme.v3Muted)
                         .accessibilityIdentifier("stress-period-distribution")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复速度（最近 14 天）", systemImage: "arrow.uturn.backward.circle")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(speed.line)
                         .font(HealthTheme.v3BodyFont)
@@ -962,13 +962,13 @@ struct StressView: View {
             sleepMinutes: sleepTrendPoints, now: Date(), days: 63)
         let calendar = StrainWeeklyCalendar.evaluate(days: history.days, now: Date())
         let easeTrend = EaseShareTrend.evaluate(days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷周历与轻松日占比",
                               subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷周历（最近 8 个自然周）", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(calendar.line)
                         .font(HealthTheme.v3BodyFont)
@@ -981,9 +981,9 @@ struct StressView: View {
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("轻松日占比趋势", systemImage: "leaf")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(easeTrend.line)
                         .font(HealthTheme.v3BodyFont)
@@ -1010,13 +1010,13 @@ struct StressView: View {
             sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
         let seasonal = StrainSeasonalTrend.evaluate(days: history.days, now: Date())
         let recovery = RecoveryWeeklyCalendar.evaluate(days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷季节趋势与恢复周历",
                               subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷季节趋势（最近五个自然季）", systemImage: "leaf.arrow.triangle.circlepath")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(seasonal.line)
                         .font(HealthTheme.v3BodyFont)
@@ -1029,9 +1029,9 @@ struct StressView: View {
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复周历（8 个完整周）", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(recovery.line)
                         .font(HealthTheme.v3BodyFont)
@@ -1059,13 +1059,13 @@ struct StressView: View {
             sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
         let age = StrainAgeDistribution.evaluate(days: history.days, now: Date())
         let seasonal = RecoverySeasonalTrend.evaluate(days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷年龄分布与恢复季节趋势",
                               subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷年龄分布（记录距今天数）", systemImage: "clock.arrow.circlepath")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(age.line)
                         .font(HealthTheme.v3BodyFont)
@@ -1078,9 +1078,9 @@ struct StressView: View {
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复季节趋势（最近五个自然季）", systemImage: "leaf.arrow.triangle.circlepath")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(seasonal.line)
                         .font(HealthTheme.v3BodyFont)
@@ -1110,13 +1110,13 @@ struct StressView: View {
             days: history.days, now: Date())
         let gap = RecoveryGapWeeklyCalendar.evaluate(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷周历拆分与恢复间隔",
                               subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷周历（工作日与周末拆分）", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(split.line)
                         .font(HealthTheme.v3BodyFont)
@@ -1129,9 +1129,9 @@ struct StressView: View {
                             .font(HealthTheme.v3AuxFont)
                             .foregroundStyle(HealthTheme.v3Muted)
                     }
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复周历（恢复间隔）", systemImage: "calendar.badge.clock")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     Text(gap.line)
                         .font(HealthTheme.v3BodyFont)
@@ -1161,27 +1161,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase8.recoveryMonthlyCalendar(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷月历与恢复月历",
                               subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷月历", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-monthly-calendar")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复月历", systemImage: "calendar.badge.clock")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-monthly-calendar")
@@ -1202,27 +1202,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase9.recoveryQuarterlyCalendar(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷季度与恢复季度",
                               subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷季度", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-quarterly-calendar")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复季度", systemImage: "calendar.badge.clock")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-quarterly-calendar")
@@ -1243,27 +1243,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase10.recoveryAnnualCalendar(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷年度与恢复年度",
                               subtitle: "只数逐日结论的天数 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷年度", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-annual-calendar")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复年度", systemImage: "calendar.badge.clock")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-annual-calendar")
@@ -1284,27 +1284,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase11.recoveryDaypartCalendar(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷时段与恢复时段",
                               subtitle: "逐日结论无时刻信息时暂不能判断时段 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷时段", systemImage: "clock")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-daypart-calendar")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复时段", systemImage: "clock.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-daypart-calendar")
@@ -1325,27 +1325,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase12.recoveryDayKindCalendar(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的工作日周末",
                               subtitle: "只按星期几分，节假日与调休不识别 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷工作日周末", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-weekday-weekend-calendar")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复工作日周末", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-weekday-weekend-calendar")
@@ -1366,27 +1366,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase13.recoveryWeekdayCalendar(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的星期几",
                               subtitle: "周一至周日逐天列，只按星期几分，节假日与调休不识别 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷星期几", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-weekday-calendar")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复星期几", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-weekday-calendar")
@@ -1407,27 +1407,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase14.recoveryMonthCalendar(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的月份",
                               subtitle: "近 365 个完整日按一月至十二月列，不同年份的同一个月合并 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷月份", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-month-calendar")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复月份", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-month-calendar")
@@ -1448,27 +1448,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase15.recoveryRolling30(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近30天对照",
                               subtitle: "近30个完整日与此前30个完整日滚动对照，今天不进窗口 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近30天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling30")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近30天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling30")
@@ -1489,27 +1489,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase16.recoveryRolling7(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近7天对照",
                               subtitle: "近7个完整日与此前7个完整日滚动对照，今天不进窗口 · 每段只有7天，占比更易被单日结论左右 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近7天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling7")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近7天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling7")
@@ -1530,27 +1530,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase17.recoveryRolling14(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近14天对照",
                               subtitle: "近14个完整日与此前14个完整日滚动对照，今天不进窗口 · 14天窗比7天稍稳、比30天更贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近14天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling14")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近14天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling14")
@@ -1571,27 +1571,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase18.recoveryRolling21(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近21天对照",
                               subtitle: "近21个完整日与此前21个完整日滚动对照，今天不进窗口 · 21天窗比14天稍稳、比30天更贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近21天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling21")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近21天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling21")
@@ -1612,27 +1612,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase19.recoveryRolling28(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近28天对照",
                               subtitle: "近28个完整日与此前28个完整日滚动对照，今天不进窗口 · 28天窗约四周、比21天稍稳、比30天略贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近28天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling28")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近28天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling28")
@@ -1653,27 +1653,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase20.recoveryRolling35(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近35天对照",
                               subtitle: "近35个完整日与此前35个完整日滚动对照，今天不进窗口 · 35天窗约五周、比28天稍稳、比30天记录更多但略不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近35天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling35")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近35天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling35")
@@ -1694,27 +1694,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase21.recoveryRolling42(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近42天对照",
                               subtitle: "近42个完整日与此前42个完整日滚动对照，今天不进窗口 · 42天窗约六周、比35天稍稳、比30天记录更多但略不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近42天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling42")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近42天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling42")
@@ -1735,27 +1735,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase22.recoveryRolling49(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近49天对照",
                               subtitle: "近49个完整日与此前49个完整日滚动对照，今天不进窗口 · 49天窗约七周、比42天稍稳、比30天记录更多但略不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近49天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling49")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近49天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling49")
@@ -1776,27 +1776,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase23.recoveryRolling56(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近56天对照",
                               subtitle: "近56个完整日与此前56个完整日滚动对照，今天不进窗口 · 56天窗约八周、比49天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近56天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling56")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近56天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling56")
@@ -1817,27 +1817,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase24.recoveryRolling63(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近63天对照",
                               subtitle: "近63个完整日与此前63个完整日滚动对照，今天不进窗口 · 63天窗约九周、比56天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近63天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling63")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近63天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling63")
@@ -1858,27 +1858,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase25.recoveryRolling70(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "负荷与恢复的近70天对照",
                               subtitle: "近70个完整日与此前70个完整日滚动对照，今天不进窗口 · 70天窗约十周、比63天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("负荷近70天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(strain.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-strain-rolling70")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近70天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling70")
@@ -1899,27 +1899,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase26.recoveryRolling77(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近77天对照",
                               subtitle: "近77个完整日与此前77个完整日滚动对照，今天不进窗口 · 77天窗约十一周、比70天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近77天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling77")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近77天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling77")
@@ -1940,27 +1940,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase27.recoveryRolling84(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近84天对照",
                               subtitle: "近84个完整日与此前84个完整日滚动对照，今天不进窗口 · 84天窗约十二周、比77天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近84天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling84")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近84天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling84")
@@ -1981,27 +1981,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase28.recoveryRolling91(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近91天对照",
                               subtitle: "近91个完整日与此前91个完整日滚动对照，今天不进窗口 · 91天窗约十三周、比84天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近91天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling91")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近91天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling91")
@@ -2022,27 +2022,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase29.recoveryRolling98(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近98天对照",
                               subtitle: "近98个完整日与此前98个完整日滚动对照，今天不进窗口 · 98天窗约十四周、比91天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近98天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling98")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近98天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling98")
@@ -2063,27 +2063,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase30.recoveryRolling105(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近105天对照",
                               subtitle: "近105个完整日与此前105个完整日滚动对照，今天不进窗口 · 105天窗约十五周、比98天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近105天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling105")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近105天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling105")
@@ -2104,27 +2104,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase31.recoveryRolling112(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近112天对照",
                               subtitle: "近112个完整日与此前112个完整日滚动对照，今天不进窗口 · 112天窗约十六周、比105天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近112天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling112")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近112天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling112")
@@ -2145,27 +2145,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase32.recoveryRolling119(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近119天对照",
                               subtitle: "近119个完整日与此前119个完整日滚动对照，今天不进窗口 · 119天窗约十七周、比112天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近119天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling119")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近119天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling119")
@@ -2186,27 +2186,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase33.recoveryRolling126(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近126天对照",
                               subtitle: "近126个完整日与此前126个完整日滚动对照，今天不进窗口 · 126天窗约十八周、比119天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近126天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling126")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近126天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling126")
@@ -2227,27 +2227,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase34.recoveryRolling133(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近133天对照",
                               subtitle: "近133个完整日与此前133个完整日滚动对照，今天不进窗口 · 133天窗约十九周、比126天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近133天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling133")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近133天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling133")
@@ -2268,27 +2268,27 @@ struct StressView: View {
             days: history.days, now: Date())
         let recovery = StressDeepeningPhase35.recoveryRolling140(
             days: history.days, now: Date())
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 15) {
             V3SectionHeadline(title: "分布与恢复的近140天对照",
                               subtitle: "近140个完整日与此前140个完整日滚动对照，今天不进窗口 · 140天窗约二十周、比133天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
             V3Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 17) {
                     Label("分布近140天对照", systemImage: "calendar")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-distribution-rolling140")
-                    Divider().opacity(0.38)
+                    Divider().opacity(0.34)
                     Label("恢复近140天对照", systemImage: "calendar.badge.checkmark")
-                        .font(HealthTheme.v3SectionFont)
+                        .font(HealthTheme.v3SectionFont).tracking(-0.2)
                         .foregroundStyle(HealthTheme.v3Ink)
                     ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
                         Text(line)
-                            .font(HealthTheme.v3AuxFont.weight(.semibold))
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.1)
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling140")
@@ -2300,9 +2300,9 @@ struct StressView: View {
 
     private var activityNoteCard: some View {
         V3Card {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 15) {
                 Label("活动与静息的区分", systemImage: "figure.walk")
-                    .font(HealthTheme.v3SectionFont)
+                    .font(HealthTheme.v3SectionFont).tracking(-0.2)
                     .foregroundStyle(HealthTheme.v3Ink)
                 Text("静息时段指该小时步数与活动能量均有记录、且步数少于 100 步、活动能量少于 20 千卡。静息时段心率高于静息心率 15 次/分以上时计入负荷信号；活动时段的心率升高由活动可解释，不计入负荷信号，并在趋势中标注“活动”。步数或能量没有记录的小时不判定为静息，也不判定为活动。")
                     .font(HealthTheme.v3BodyFont)
