@@ -199,6 +199,7 @@ struct HeartView: View {
                     heartDeepeningPhase34Card
                     heartDeepeningPhase35Card
                     heartDeepeningPhase36Card
+                    heartDeepeningPhase37Card
                     SectionHeadline(title: "心血管指标", subtitle: "可点击任意指标查看来源与历史")
                     LazyVGrid(columns: columns, spacing: 19) {
                         ForEach(metricIDs, id: \.self) { id in
@@ -2196,6 +2197,62 @@ struct HeartView: View {
             }
         }
         .accessibilityIdentifier("heart-deepening-phase36-card")
+    }
+
+    /// 三十七期：近 154 个完整日与此前 154 个完整日滚动对照，
+    /// 不按自然周切分、与十五期近30天、十六期近7天、
+    /// 十七期近14天、十八期近21天、十九期近28天、二十期近35天、二十一期近42天、二十二期近49天、二十三期近56天、二十四期近63天、二十五期近70天、二十六期近77天对照、二十七期近84天对照、二十八期近91天对照、二十九期近98天对照、三十期近105天对照、三十一期近112天对照、三十二期近119天对照、三十三期近126天对照、三十四期近133天对照、三十五期近140天对照、三十六期近147天对照区分，
+    /// 154 天窗约二十二周、长于 28 天、30 天、35 天、42 天、49 天、56 天、63 天、70 天、77 天、84 天、91 天、98 天、105 天、112 天、119 天、126 天、133 天、140 天与 147 天、比 147 天稍稳、
+    /// 比 30 天记录更多但更不贴近最近；日汇总点按归日所在段计入。任一段无记录明说
+    /// 不能对照，不填零、不套外部阈值。
+    private var heartDeepeningPhase37Card: some View {
+        let heartRateRolling = HeartRateRolling154.summarize(
+            points: health.trends["heartRate"] ?? [])
+        let oxygenRolling = OxygenRolling154.summarize(
+            points: health.trends["oxygenSaturation"] ?? [])
+        let trendFailed = health.trendFailedMetricIDs.contains("heartRate")
+            || health.trendFailedMetricIDs.contains("oxygenSaturation")
+        return HealthCard {
+            VStack(alignment: .leading, spacing: 18) {
+                Label("心率与血氧近154天对照",
+                      systemImage: "arrow.left.arrow.right")
+                    .font(.system(.headline, design: .rounded).weight(.bold)).tracking(-0.25).foregroundStyle(HealthTheme.ink)
+                Text("心率近154天对照")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold)).tracking(-0.2).foregroundStyle(HealthTheme.ink)
+                Text(heartRateRolling.summaryLine)
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold)).tracking(-0.15).foregroundStyle(HealthTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(5)
+                Text(heartRateRolling.recent.lineText(label: "近154天"))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(heartRateRolling.recent.recordedDays > 0
+                                     ? HealthTheme.ink : HealthTheme.muted)
+                Text(heartRateRolling.prior.lineText(label: "此前154天"))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(heartRateRolling.prior.recordedDays > 0
+                                     ? HealthTheme.ink : HealthTheme.muted)
+                Divider().opacity(0.30)
+                Text("血氧近154天对照")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold)).tracking(-0.2).foregroundStyle(HealthTheme.ink)
+                Text(oxygenRolling.summaryLine)
+                    .font(.system(.subheadline, design: .rounded).weight(.semibold)).tracking(-0.15).foregroundStyle(HealthTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(5)
+                Text(oxygenRolling.recent.lineText(label: "近154天"))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(oxygenRolling.recent.recordedDays > 0
+                                     ? HealthTheme.ink : HealthTheme.muted)
+                Text(oxygenRolling.prior.lineText(label: "此前154天"))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(oxygenRolling.prior.recordedDays > 0
+                                     ? HealthTheme.ink : HealthTheme.muted)
+                if trendFailed {
+                    Text("本次趋势读取失败，以上为此前已加载的数据，可能已过期。")
+                        .font(.footnote).foregroundStyle(HealthTheme.amber)
+                }
+            }
+        }
+        .accessibilityIdentifier("heart-deepening-phase37-card")
     }
 
     /// 日均心率分布带（30 天）+ 恢复心率小结（随扩载为 90 天记录）：只用已加载的日值趋势，
