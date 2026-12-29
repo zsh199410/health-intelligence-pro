@@ -172,6 +172,7 @@ struct PulseAssessmentReportView: View {
                     pulsePhase36Section
                     pulsePhase37Section
                     pulsePhase38Section
+                    pulsePhase39Section
                     if let weekLine = sevenDayLine {
                         Text(weekLine).font(.subheadline)
                             .accessibilityIdentifier("pulse-seven-day-tendency")
@@ -2106,6 +2107,28 @@ struct PulseAssessmentReportView: View {
             Text(line).font(.subheadline)
         }
         .accessibilityIdentifier("pulse-deepening-phase38")
+    }
+
+    // MARK: - Build 265 pulse deepening phase 39
+
+    private var phase39Lines: [String] {
+        let sessions = phase3Sessions
+        var lines = PulseDeepeningPhase39.qualityRolling168(
+            sessions: sessions, now: Date()).textLines
+        lines += PulseDeepeningPhase39.rateRolling168(
+            sessions: sessions, now: Date()).textLines
+        lines.append("历史记录未保存指尖覆盖率，质量等级最高只到中；"
+            + "近168天与此前168天是滚动窗口，今天不进对照，"
+            + "168天约二十四周，窗口更长，比161天通常记录更多、"
+            + "稍稳一些，但更不贴近最近。")
+        return lines
+    }
+
+    @ViewBuilder private var pulsePhase39Section: some View {
+        ForEach(Array(phase39Lines.enumerated()), id: \.offset) { _, line in
+            Text(line).font(.subheadline)
+        }
+        .accessibilityIdentifier("pulse-deepening-phase39")
     }
 
     @ViewBuilder private var deepeningSection: some View {
