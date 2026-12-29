@@ -266,6 +266,7 @@ struct StressView: View {
                 stressPhase34Section
                 stressPhase35Section
                 stressPhase36Section
+                stressPhase37Section
                 activityNoteCard
                 disclaimerCard
             }
@@ -2334,6 +2335,47 @@ struct StressView: View {
                             .foregroundStyle(HealthTheme.v3Ink)
                     }
                     .accessibilityIdentifier("stress-recovery-rolling147")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - 分布近154天对照 · 恢复近154天对照（Build 256）
+
+    private var stressPhase37Section: some View {
+        let history = RecoveryHistory.evaluate(
+            hrvSDNN: health.trends["hrv"] ?? [],
+            restingHeartRate: health.trends["restingHeartRate"] ?? [],
+            sleepMinutes: sleepTrendPoints, now: Date(), days: 370)
+        let distribution = StressDeepeningPhase37.distributionRolling154(
+            days: history.days, now: Date())
+        let recovery = StressDeepeningPhase37.recoveryRolling154(
+            days: history.days, now: Date())
+        return VStack(alignment: .leading, spacing: 16) {
+            V3SectionHeadline(title: "分布与恢复的近154天对照",
+                              subtitle: "近154个完整日与此前154个完整日滚动对照，今天不进窗口 · 154天窗约二十二周、比147天稍稳、比30天记录更多但更不贴近最近 · 不是压力分，也不是恢复分")
+            V3Card {
+                VStack(alignment: .leading, spacing: 18) {
+                    Label("分布近154天对照", systemImage: "calendar")
+                        .font(HealthTheme.v3SectionFont).tracking(-0.25)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(distribution.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.15)
+                            .foregroundStyle(HealthTheme.v3Ink)
+                    }
+                    .accessibilityIdentifier("stress-distribution-rolling154")
+                    Divider().opacity(0.30)
+                    Label("恢复近154天对照", systemImage: "calendar.badge.checkmark")
+                        .font(HealthTheme.v3SectionFont).tracking(-0.25)
+                        .foregroundStyle(HealthTheme.v3Ink)
+                    ForEach(Array(recovery.textLines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(HealthTheme.v3AuxFont.weight(.semibold)).tracking(-0.15)
+                            .foregroundStyle(HealthTheme.v3Ink)
+                    }
+                    .accessibilityIdentifier("stress-recovery-rolling154")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
