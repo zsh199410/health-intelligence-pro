@@ -1258,6 +1258,19 @@ struct TodayView: View {
         let energyRolling154 = TodayDeepeningPhase37.energyRolling154(
             points: health.trends["activeEnergy"] ?? [],
             now: now, calendar: .current)
+        /// Build 263 今日三十八期：步数/能量近161天对照
+        /// （已扩载 800 天，Core 内切近 322 个完整日）；
+        /// 日汇总零点锚点按归日所在段计入，滚动窗口
+        /// 不按自然周切分，窗口长于近28天、近30天、
+        /// 近35天、近42天、近49天、近56天、近63天、
+        /// 近70天、近77天、近84天、近91天、近98天、近105天、近112天、近119天、近126天、近133天、近140天、近147天与近154天，
+        /// 任一段无记录不能对照。
+        let stepsRolling161 = TodayDeepeningPhase38.stepsRolling161(
+            points: health.trends["stepCount"] ?? [],
+            now: now, calendar: .current)
+        let energyRolling161 = TodayDeepeningPhase38.energyRolling161(
+            points: health.trends["activeEnergy"] ?? [],
+            now: now, calendar: .current)
         return VStack(alignment: .leading, spacing: 19) {
             Text("步数星期几与能量星期几").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.55).foregroundStyle(HealthTheme.v3Ink)
             Label("步数星期几", systemImage: "calendar")
@@ -1853,6 +1866,30 @@ struct TodayView: View {
             Text(energyRolling154.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().tracking(-0.2).foregroundStyle(HealthTheme.v3Ink)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(energyRolling154.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote.weight(.medium)).monospacedDigit().tracking(-0.2).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider().opacity(0.26)
+            Text("步数近161天对照与能量近161天对照").font(.system(.title3, design: .rounded).weight(.bold)).tracking(-0.55).foregroundStyle(HealthTheme.v3Ink)
+                .accessibilityIdentifier("today-phase38")
+            Label("步数近161天对照", systemImage: "calendar")
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .accessibilityIdentifier("today-steps-rolling161")
+            Text(stepsRolling161.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().tracking(-0.2).foregroundStyle(HealthTheme.v3Ink)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(stepsRolling161.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote.weight(.medium)).monospacedDigit().tracking(-0.2).foregroundStyle(HealthTheme.v3Muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider().opacity(0.26)
+            Label("能量近161天对照", systemImage: "flame")
+                .font(.system(.subheadline, design: .rounded).weight(.bold)).tracking(-0.3).foregroundStyle(HealthTheme.v3Ink).symbolRenderingMode(.hierarchical)
+                .accessibilityIdentifier("today-energy-rolling161")
+            Text(energyRolling161.summaryLine).font(.footnote.weight(.medium)).monospacedDigit().tracking(-0.2).foregroundStyle(HealthTheme.v3Ink)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(energyRolling161.segments) { segment in
                 Text(segment.lineText)
                     .font(.footnote.weight(.medium)).monospacedDigit().tracking(-0.2).foregroundStyle(HealthTheme.v3Muted)
                     .fixedSize(horizontal: false, vertical: true)
