@@ -39,7 +39,39 @@ BUNDLE_ID="com.example.healthintelligence.watchkitapp"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$OUT_DIR"
 
+DIAGNOSTICS="$OUT_DIR/watch-diagnostics"
+mkdir -p "$DIAGNOSTICS"
+watch_command() {
+    local label="$1" seconds="$2"; shift 2
+    python3 "$SCRIPT_DIR/watch_simulator_command.py" --directory "$DIAGNOSTICS" --label "$label" --timeout "$seconds" -- "$@"
+}
+COLLECTED=0
+collect_failure() {
+    [ "$COLLECTED" = 0 ] || return
+    COLLECTED=1
+    # Preserve bounded, targeted evidence from an empty CI simulator only.
+    watch_command failure-devices 10 xcrun simctl list -j devices || true
+    watch_command failure-pairs 10 xcrun simctl list -j pairs || true
+    if [ -n "${UDID:-}" ]; then
+        watch_command failure-processes 10 xcrun simctl spawn "$UDID" launchctl list || true
+        watch_command failure-logs 20 xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "HealthWatch" OR (process == "SpringBoard" AND eventMessage CONTAINS "com.example.healthintelligence.watchkitapp")' || true
+        watch_command failure-screen 10 xcrun simctl io "$UDID" screenshot "$DIAGNOSTICS/failure-screen.png" || true
+    fi
+    # Do not collect environment variables, keychains, personal reports or a
+    # full simctl diagnose bundle. Only this app's new simulator crash reports.
+    python3 - "$DIAGNOSTICS" <<'PYCRASH'
+import pathlib, shutil, sys, time
+out = pathlib.Path(sys.argv[1])
+for item in (pathlib.Path.home() / "Library/Logs/DiagnosticReports").glob("HealthWatch*"):
+    if item.is_file() and time.time() - item.stat().st_mtime < 3600:
+        shutil.copyfile(item, out / item.name)
+PYCRASH
+}
 fail() { echo "FAIL: $1"; exit 1; }
+trap 'result=$?; if [ "$result" -ne 0 ]; then collect_failure; fi' EXIT
+watch_command xcode 10 xcodebuild -version || fail "Xcode unavailable"
+watch_command host 10 uname -a || fail "host diagnostics failed"
+watch_command runtimes 10 xcrun simctl list -j runtimes || fail "runtime listing failed"
 
 command -v python3 >/dev/null || fail "python3 is required for the screenshot readiness check"
 
@@ -85,7 +117,7 @@ echo "runtime: $RUNTIME"
 echo "slug: $SLUG"
 
 echo "== boot =="
-xcrun simctl boot "$UDID" 2>&1 || echo "(already booted or boot skipped)"
+watch_command boot 30 xcrun simctl boot "$UDID" || echo "(boot returned nonzero; Booted state and bootstatus below must still pass)"
 echo "== wait for boot (bounded 120s) =="
 for i in $(seq 1 60); do
     if xcrun simctl list devices available | grep "$UDID" | grep -q "(Booted)"; then
@@ -97,8 +129,11 @@ done
 xcrun simctl list devices available | grep "$UDID" | grep -q "(Booted)" \
     || fail "watch simulator did not reach Booted state within 120s"
 
+# Booted alone does not prove the simulator's boot tasks have completed.
+# Do not retry a failed launch: wait for actual boot readiness before the first.
+watch_command bootstatus 120 xcrun simctl bootstatus "$UDID" -b || fail "watch boot tasks did not complete"
 echo "== install $APP_PATH =="
-xcrun simctl install "$UDID" "$APP_PATH" || fail "install failed"
+watch_command install 60 xcrun simctl install "$UDID" "$APP_PATH" || fail "install failed"
 
 # Launches the app. Sets LAUNCH_PID. Called directly, never inside
 # $(...): a fail() here must kill the script, not just a subshell.
@@ -116,11 +151,11 @@ launch_and_verify() {
     echo "== launch $BUNDLE_ID ($label) =="
     local out
     if [ -n "$extra" ]; then
-        out=$(xcrun simctl launch "$UDID" "$BUNDLE_ID" "$extra" 2>&1) \
-            || fail "Watch app failed to launch ($label)"
+        if out=$(watch_command "launch-$label" 45 xcrun simctl launch "$UDID" "$BUNDLE_ID" "$extra"); then :
+        else echo "$out"; fail "Watch app failed to launch ($label); exact status/output in watch-diagnostics/launch-$label.*"; fi
     else
-        out=$(xcrun simctl launch "$UDID" "$BUNDLE_ID" 2>&1) \
-            || fail "Watch app failed to launch ($label)"
+        if out=$(watch_command "launch-$label" 45 xcrun simctl launch "$UDID" "$BUNDLE_ID"); then :
+        else echo "$out"; fail "Watch app failed to launch ($label); exact status/output in watch-diagnostics/launch-$label.*"; fi
     fi
     echo "$out"
     local pid
@@ -135,12 +170,13 @@ launch_and_verify() {
     echo "== verify the same process is still running ($label) =="
     local out2 pid2
     if [ -n "$extra" ]; then
-        out2=$(xcrun simctl launch "$UDID" "$BUNDLE_ID" "$extra" 2>&1) \
-            || fail "Watch app relaunch check failed ($label)"
+        if out2=$(watch_command "relaunch-$label" 45 xcrun simctl launch "$UDID" "$BUNDLE_ID" "$extra"); then :
+        else echo "$out2"; fail "Watch app relaunch check failed ($label)"; fi
     else
-        out2=$(xcrun simctl launch "$UDID" "$BUNDLE_ID" 2>&1) \
-            || fail "Watch app relaunch check failed ($label)"
+        if out2=$(watch_command "relaunch-$label" 45 xcrun simctl launch "$UDID" "$BUNDLE_ID"); then :
+        else echo "$out2"; fail "Watch app relaunch check failed ($label)"; fi
     fi
+    echo "$out2"
     if [[ "$out2" =~ :[[:space:]]*([1-9][0-9]*)[[:space:]]*$ ]]; then
         pid2="${BASH_REMATCH[1]}"
     else
@@ -157,7 +193,7 @@ launch_and_verify() {
 # front instead of the face showing through after a crash. Best effort:
 # if the baseline cannot be captured, the diff check is skipped and
 # the other gates still apply.
-BASELINE_PNG="/tmp/watch-baseline.png"
+BASELINE_PNG="$DIAGNOSTICS/baseline.png"
 capture_baseline() {
     local attempt
     for attempt in 1 2 3; do
@@ -221,7 +257,7 @@ check_screen_changed() {
 # Polls up to 60s and fails rather than saving a loading screen.
 shoot_when_ready() {
     local final="$1" label="$2"
-    local tmp="/tmp/watch-shot-$label.png"
+    local tmp="$DIAGNOSTICS/pending-$label.png"
     local attempt fraction
     for attempt in $(seq 1 20); do
         if xcrun simctl io "$UDID" screenshot "$tmp" 2>/dev/null && [ -s "$tmp" ]; then

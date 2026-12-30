@@ -4,8 +4,9 @@ import HealthCore
 @main
 struct HealthWatchApp: App {
     @StateObject private var store = WatchHealthStore()
+    @StateObject private var bridge = WatchStatusBridge.shared
     var body: some Scene {
-        WindowGroup { WatchDashboard().environmentObject(store) }
+        WindowGroup { WatchDashboard().environmentObject(store).environmentObject(bridge) }
     }
 }
 
@@ -29,6 +30,7 @@ private enum WatchPalette {
 
 struct WatchDashboard: View {
     @EnvironmentObject private var store: WatchHealthStore
+    @EnvironmentObject private var bridge: WatchStatusBridge
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
@@ -43,6 +45,7 @@ struct WatchDashboard: View {
                     Image(systemName: "heart.text.square.fill").foregroundStyle(WatchPalette.mint)
                 }
                 pulseCard
+                latestPulseCard
                 HStack(spacing: 8) {
                     smallCard("HRV", id: "hrv", unit: "ms", symbol: "waveform.path.ecg")
                     smallCard("血氧", id: "oxygenSaturation", unit: "%", symbol: "lungs.fill")
@@ -117,6 +120,37 @@ struct WatchDashboard: View {
         message: { Text(store.errorMessage ?? "") }
         }
     }
+    private var latestPulseCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("最近把脉", systemImage: "waveform.path.ecg")
+                    .font(.caption).foregroundStyle(WatchPalette.mint)
+                Spacer()
+                Text("iPhone 同步").font(.system(size: 9)).foregroundStyle(WatchPalette.secondary)
+            }
+            if let pulse = bridge.latestPulse {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(String(Int(pulse.rate.rounded())))
+                        .font(.system(size: 28, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("次/分").font(.caption2).foregroundStyle(WatchPalette.secondary)
+                    Spacer()
+                    if let tendency = pulse.tendency {
+                        Text(tendency + "倾向").font(.caption.weight(.semibold)).foregroundStyle(WatchPalette.mint)
+                    }
+                }
+                Text(pulse.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption2).foregroundStyle(WatchPalette.secondary)
+            } else {
+                Text("暂无把脉记录").font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                Text("在 iPhone 健康中枢把脉后，结果会同步到这里。")
+                    .font(.caption2).foregroundStyle(WatchPalette.secondary)
+            }
+        }.padding(13)
+         .frame(maxWidth: .infinity, alignment: .leading)
+         .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 18))
+         .accessibilityIdentifier("watch-latest-pulse")
+    }
+
     private func stageColor(_ stage: SleepStage) -> Color {
         WatchPalette.color(HealthDesignTokens.stageToken(for: stage))
     }

@@ -1,0 +1,240 @@
+import XCTest
+@testable import HealthCore
+
+final class PulseDeepeningPhase16Tests: XCTestCase {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.firstWeekday = 2
+        return calendar
+    }
+
+    // No default parameters anywhere (phase 15 lesson: a
+    // defaulted minute shifted positional arguments).
+    private func date(_ year: Int, _ month: Int, _ day: Int,
+                      _ hour: Int, _ minute: Int) -> Date {
+        calendar.date(from: DateComponents(
+            year: year, month: month, day: day,
+            hour: hour, minute: minute))!
+    }
+
+    /// Friday 2026-12-18 12:00 UTC (verified with `date`).
+    /// Recent 7 complete days: 2026-12-11 to 2026-12-17;
+    /// prior 7: 2026-12-04 to 2026-12-10. Today's records
+    /// use 08:00, before now, so they land in the today
+    /// bucket rather than the future bucket.
+    private var now: Date { date(2026, 12, 18, 12, 0) }
+
+    private func session(_ year: Int, _ month: Int, _ day: Int,
+                         _ hour: Int, _ minute: Int,
+                         _ tier: PulseReportQuality.Tier,
+                         _ rate: Double?)
+        -> PulseDeepeningPhase16.Session {
+        .init(date: date(year, month, day, hour, minute),
+              tier: tier, rate: rate)
+    }
+
+    private var sessions: [PulseDeepeningPhase16.Session] {
+        [
+            // Prior segment, rates 68/70/72, all medium.
+            session(2026, 12, 4, 8, 0, .medium, 68),
+            session(2026, 12, 7, 8, 0, .medium, 70),
+            session(2026, 12, 10, 23, 0, .medium, 72),
+            // Recent segment, rated 72/76/78/80 plus one
+            // unrated unavailable session.
+            session(2026, 12, 11, 8, 0, .medium, 72),
+            session(2026, 12, 14, 8, 0, .medium, 76),
+            session(2026, 12, 15, 8, 0, .low, 78),
+            session(2026, 12, 16, 21, 0, .unavailable, nil),
+            session(2026, 12, 17, 23, 0, .medium, 80),
+            // Before the 14-day window, today, and future.
+            session(2026, 12, 3, 23, 0, .medium, 66),
+            session(2026, 12, 18, 8, 0, .medium, 74),
+            session(2026, 12, 18, 20, 0, .medium, 74)
+        ]
+    }
+
+    func testRateRolling7() {
+        // Recent median (76 + 78) / 2 = 77 over 4 rated
+        // sessions on 4 days; prior median 70 over 3;
+        // gap 7, counts differ.
+        let result = PulseDeepeningPhase16.rateRolling7(
+            sessions: sessions, now: now, calendar: calendar)
+        XCTAssertEqual(result.segments.map(\.label),
+                       ["近7天", "此前7天"])
+        XCTAssertEqual(result.segments.map(\.ratedCount), [4, 3])
+        XCTAssertEqual(result.segments.map(\.ratedDays), [4, 3])
+        XCTAssertEqual(result.segments[0].medianRate ?? 0, 77,
+                       accuracy: 0.001)
+        XCTAssertEqual(result.segments[1].medianRate ?? 0, 70,
+                       accuracy: 0.001)
+        XCTAssertEqual(result.unratedCount, 1)
+        XCTAssertEqual(result.outsideExcluded, 1)
+        XCTAssertEqual(result.todayExcluded, 1)
+        XCTAssertEqual(result.futureExcluded, 1)
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("近7天 4 次")
+                && $0.contains("脉率中位数 77 次/分")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("此前7天 3 次")
+                && $0.contains("脉率中位数 70 次/分")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("滚动短窗")
+                && $0.contains("自然周分的周历")
+                && $0.contains("十五期近30天对照口径不同")
+                && $0.contains("更易被单次左右")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("近7天中位数比此前7天高 7 次/分")
+                && $0.contains("不判断哪段更好")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("两段记录次数不同")
+                && $0.contains("容易被单次测量左右")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("另有 1 次记录没有有效脉率")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("手机光学估算")
+                && $0.contains("不是中医寸、关、尺")
+                && $0.contains("不证明身体变化")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("近14天窗口之前")
+                && $0.contains("今天还没过完")
+                && $0.contains("时间在未来")
+                && $0.contains("均未计入")
+        })
+    }
+
+    func testQualityRolling7() {
+        // Recent 3 usable of 5 (60%), one low, one
+        // unavailable; prior 3 of 3 (100%); gap 40 points
+        // from unrounded shares.
+        let result = PulseDeepeningPhase16.qualityRolling7(
+            sessions: sessions, now: now, calendar: calendar)
+        XCTAssertEqual(result.segments.map(\.sessionCount),
+                       [5, 3])
+        XCTAssertEqual(result.segments[0].usableShare ?? -1, 0.6,
+                       accuracy: 0.001)
+        XCTAssertEqual(result.segments[1].usableShare ?? -1, 1,
+                       accuracy: 0.001)
+        XCTAssertEqual(result.segments[0].lowCount, 1)
+        XCTAssertEqual(result.segments[0].unavailableCount, 1)
+        XCTAssertEqual(result.outsideExcluded, 1)
+        XCTAssertEqual(result.todayExcluded, 1)
+        XCTAssertEqual(result.futureExcluded, 1)
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("近7天 5 次")
+                && $0.contains("可用占 60%")
+                && $0.contains("偏低 1 次")
+                && $0.contains("无有效采集 1 次")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("此前7天 3 次")
+                && $0.contains("可用占 100%")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("短窗记录更少")
+                && $0.contains("占比更易被单次左右")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("近7天可用占比比此前7天低 40 个百分点")
+        })
+        XCTAssertTrue(result.textLines.contains {
+            $0.contains("只看手法稳定性")
+                && $0.contains("不证明医学准确性")
+        })
+    }
+
+    func testWindowBoundaries() {
+        // 12-03 23:59 is before the window, 12-04 00:00
+        // opens the prior segment, 12-10 23:59 closes it,
+        // 12-11 00:00 opens the recent segment, 12-17
+        // 23:59 closes it, 12-18 00:00 is today.
+        let boundary = [
+            session(2026, 12, 3, 23, 59, .medium, 70),
+            session(2026, 12, 4, 0, 0, .medium, 70),
+            session(2026, 12, 10, 23, 59, .medium, 70),
+            session(2026, 12, 11, 0, 0, .medium, 70),
+            session(2026, 12, 17, 23, 59, .medium, 70),
+            session(2026, 12, 18, 0, 0, .medium, 70)
+        ]
+        let rate = PulseDeepeningPhase16.rateRolling7(
+            sessions: boundary, now: now, calendar: calendar)
+        XCTAssertEqual(rate.segments.map(\.ratedCount), [2, 2])
+        XCTAssertEqual(rate.outsideExcluded, 1)
+        XCTAssertEqual(rate.todayExcluded, 1)
+        XCTAssertEqual(rate.futureExcluded, 0)
+        XCTAssertTrue(rate.textLines.contains {
+            $0.contains("近7天与此前7天中位数相同")
+        })
+        XCTAssertFalse(rate.textLines.contains {
+            $0.contains("两段记录次数不同")
+        })
+        let quality = PulseDeepeningPhase16.qualityRolling7(
+            sessions: boundary, now: now, calendar: calendar)
+        XCTAssertEqual(quality.segments.map(\.sessionCount),
+                       [2, 2])
+        XCTAssertTrue(quality.textLines.contains {
+            $0.contains("近7天与此前7天可用占比相同")
+        })
+    }
+
+    func testEmptyAndOneSegmentOnly() {
+        let emptyRate = PulseDeepeningPhase16.rateRolling7(
+            sessions: [], now: now, calendar: calendar)
+        XCTAssertEqual(emptyRate.segments.count, 2)
+        XCTAssertNil(emptyRate.segments[0].medianRate)
+        XCTAssertNil(emptyRate.segments[1].medianRate)
+        XCTAssertTrue(emptyRate.textLines.contains {
+            $0.contains("近14天还没有带脉率的把脉记录")
+                && $0.contains("不代表脉率有问题")
+        })
+
+        let emptyQuality = PulseDeepeningPhase16.qualityRolling7(
+            sessions: [], now: now, calendar: calendar)
+        XCTAssertNil(emptyQuality.segments[0].usableShare)
+        XCTAssertNil(emptyQuality.segments[1].usableShare)
+        XCTAssertTrue(emptyQuality.textLines.contains {
+            $0.contains("近14天还没有把脉记录")
+                && $0.contains("不代表信号质量差")
+        })
+
+        // Recent only: prior segment named empty, no gap
+        // line in either view, nothing filled with zero.
+        let recentOnly = [
+            session(2026, 12, 14, 8, 0, .medium, 72),
+            session(2026, 12, 16, 8, 0, .low, nil)
+        ]
+        let rate = PulseDeepeningPhase16.rateRolling7(
+            sessions: recentOnly, now: now, calendar: calendar)
+        XCTAssertEqual(rate.segments.map(\.ratedCount), [1, 0])
+        XCTAssertNil(rate.segments[1].medianRate)
+        XCTAssertTrue(rate.textLines.contains {
+            $0.contains("此前7天没有带脉率的记录")
+                && $0.contains("两段不能对照")
+                && $0.contains("不代表那段脉率正常")
+        })
+        XCTAssertFalse(rate.textLines.contains {
+            $0.contains("比此前7天高")
+                || $0.contains("比此前7天低")
+        })
+        let quality = PulseDeepeningPhase16.qualityRolling7(
+            sessions: recentOnly, now: now, calendar: calendar)
+        XCTAssertEqual(quality.segments.map(\.sessionCount),
+                       [2, 0])
+        XCTAssertNil(quality.segments[1].usableShare)
+        XCTAssertTrue(quality.textLines.contains {
+            $0.contains("此前7天没有记录")
+                && $0.contains("两段不能对照")
+                && $0.contains("不代表那段质量正常")
+        })
+        XCTAssertFalse(quality.textLines.contains {
+            $0.contains("个百分点")
+        })
+    }
+}

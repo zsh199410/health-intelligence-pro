@@ -1,0 +1,324 @@
+import Foundation
+
+/// Build 154 线B：设置页十六期纯逻辑。
+/// 导出近7天对照 / 覆盖近7天对照。
+/// 口径：近7个完整日与紧挨着的此前7个完整日
+/// 两段滚动对照，今天不进窗口，边界随日期滚动、
+/// 不按自然周切分；与周历（自然周、周一起始加
+/// 本周至今）、十五期近30天对照明确区分，窗口更短；
+/// 每段只有 7 天，占比更易被单次记录左右，只看个大概。真实时刻零点按所在日期归段，与十三、
+/// 十四期归日口径一致。14 天窗口之前/今天/未来
+/// 单列计数排除。
+/// 导出时间是本机生成报告的真实时刻；本机只保留
+/// 最近 20 次导出记录，没有记录不等于当时没导出过、
+/// 也不等于数据丢失，生成过文件不等于已分享、已保存
+/// 到别处，更不等于完整备份，只看导出习惯。
+/// 覆盖只看当前快照里各指标「最近一条记录」落在
+/// 哪一段，时刻以系统给的最近记录时间为准；
+/// 这不能倒推平时各段的覆盖情况，某段落的指标少
+/// 只说明很少有指标的最近记录停在那一段，不说明
+/// 那段没数据、也不等于数据丢失；「暂无记录」不是
+/// 授权开关清单，没有记录不等于测量正常，读取失败
+/// 与无记录严格分开。
+/// 任一段无记录明说该段没记录、两段不能对照、
+/// 不报相差，占比 nil 不填零。相差用未四舍五入
+/// 占比相减、渲染一位小数个百分点，只描述分布、
+/// 不判断哪段更好。
+public enum SettingsDeepeningPhase16 {
+
+    private static let recentLabel = "近7天"
+    private static let priorLabel = "此前7天"
+
+    /// 两段边界：近7天为 [today-7, today)，
+    /// 此前7天为 [today-14, today-7)。
+    private struct Window {
+        let today: Date
+        let recentStart: Date
+        let priorStart: Date
+    }
+
+    private static func window(now: Date,
+                               calendar: Calendar) -> Window {
+        let today = calendar.startOfDay(for: now)
+        let recentStart = calendar.date(byAdding: .day, value: -7,
+                                        to: today) ?? today
+        let priorStart = calendar.date(byAdding: .day, value: -14,
+                                       to: today) ?? today
+        return Window(today: today, recentStart: recentStart,
+                      priorStart: priorStart)
+    }
+
+    // MARK: - 导出近7天对照（本机报告导出记录）
+
+    public struct ExportSegment: Equatable, Sendable, Identifiable {
+        public let label: String
+        public let exportCount: Int
+        /// 有导出的天数（同日多次只算一天）。
+        public let exportDays: Int
+        /// 有导出天数占该段 7 天百分比（四舍五入）；
+        /// 该段无导出为 nil，不填零。
+        public let sharePercent: Int?
+        public var id: String { label }
+
+        public var lineText: String {
+            guard exportCount > 0, let sharePercent else {
+                return "\(label)：没有导出记录"
+            }
+            return "\(label)：导出 \(exportCount) 次"
+                + "（\(exportDays) 天） · 有导出天数占该段 7 天的 \(sharePercent)%"
+        }
+    }
+
+    public struct ExportRolling7: Equatable, Sendable {
+        /// 近7天在前、此前7天在后。
+        public let segments: [ExportSegment]
+        /// 近 14 个完整日窗口内导出总次数。
+        public let totalCount: Int
+        public let outsideWindowCount: Int
+        public let todayExcluded: Int
+        public let futureExcluded: Int
+        public let summaryLine: String
+    }
+
+    /// 把本机导出记录按近7天与此前7天对照次数、
+    /// 导出天数与有导出占比。只陈述导出习惯，
+    /// 不判断备份是否完整，也不说明文件是否已分享保存。
+    public static func exportRolling7(
+        exportDates: [Date],
+        now: Date,
+        calendar: Calendar = .current
+    ) -> ExportRolling7 {
+        let window = window(now: now, calendar: calendar)
+        let recent = exportDates.filter {
+            $0 >= window.recentStart && $0 < window.today
+        }
+        let prior = exportDates.filter {
+            $0 >= window.priorStart && $0 < window.recentStart
+        }
+        let outsideWindowCount = exportDates.filter {
+            $0 < window.priorStart
+        }.count
+        let todayExcluded = exportDates.filter {
+            $0 >= window.today && $0 <= now
+        }.count
+        let futureExcluded = exportDates.filter { $0 > now }.count
+
+        func segment(label: String, dates: [Date]) -> ExportSegment {
+            let days = Set(dates.map {
+                calendar.startOfDay(for: $0)
+            }).count
+            return ExportSegment(
+                label: label,
+                exportCount: dates.count,
+                exportDays: days,
+                sharePercent: dates.isEmpty
+                    ? nil
+                    : Int((Double(days) / 7 * 100).rounded()))
+        }
+        let segments = [segment(label: recentLabel, dates: recent),
+                        segment(label: priorLabel, dates: prior)]
+
+        var note = ""
+        if outsideWindowCount > 0 {
+            note += "另有 \(outsideWindowCount) 次在近 14 个完整日窗口之外，未计入。"
+        }
+        if todayExcluded > 0 {
+            note += "今天的 \(todayExcluded) 次还没过完完整日，未计入。"
+        }
+        if futureExcluded > 0 {
+            note += "有 \(futureExcluded) 条记录时间在未来，未计入。"
+        }
+
+        let caveat = "本机只保留最近 20 次导出记录，"
+            + "没有记录不等于当时没导出过、也不等于数据丢失；"
+            + "生成过文件不说明已分享或已保存到别处，"
+            + "也不等于完整备份。"
+        let summary: String
+        if recent.isEmpty && prior.isEmpty {
+            summary = "近 14 个完整日没有导出记录，"
+                + "导出近7天对照无从统计。"
+                + caveat + note
+        } else if recent.isEmpty || prior.isEmpty {
+            let emptyLabel = recent.isEmpty ? recentLabel : priorLabel
+            summary = "近 14 个完整日共导出 \(recent.count + prior.count) 次"
+                + "（近7天 \(recent.count) 次、此前7天 \(prior.count) 次）。"
+                + "\(emptyLabel)没有导出记录，两段不能对照，不报相差；"
+                + "没有记录不等于那段没导出过。"
+                + caveat + note
+        } else {
+            let recentDays = segments[0].exportDays
+            let priorDays = segments[1].exportDays
+            let diff = (Double(recentDays) - Double(priorDays)) / 7 * 100
+            let direction = diff > 0 ? "高" : (diff < 0 ? "低" : "相同")
+            let diffText = String(format: "%.1f", abs(diff))
+            summary = "近 14 个完整日共导出 \(recent.count + prior.count) 次"
+                + "（近7天 \(recent.count) 次、此前7天 \(prior.count) 次）。"
+                + "近7天有导出占比比此前7天\(direction) \(diffText) 个百分点，"
+                + "只描述导出习惯，不判断哪段更好；"
+                + "这是近7天与此前7天的滚动对照，不按自然周切分；每段只有 7 天，占比更易被单次记录左右，只看个大概。"
+                + caveat + note
+        }
+
+        return ExportRolling7(
+            segments: segments,
+            totalCount: recent.count + prior.count,
+            outsideWindowCount: outsideWindowCount,
+            todayExcluded: todayExcluded,
+            futureExcluded: futureExcluded,
+            summaryLine: summary)
+    }
+
+    // MARK: - 覆盖近7天对照（指标最近记录落段）
+
+    public struct CoverageSegment: Equatable, Sendable, Identifiable {
+        public let label: String
+        /// 最近一条记录落在这一段的指标数。
+        public let metricCount: Int
+        /// 占近 14 个完整日内落段指标百分比（四舍五入）；
+        /// 该段无落段指标或窗口内无落段指标为 nil。
+        public let sharePercent: Int?
+        public var id: String { label }
+
+        public var lineText: String {
+            guard metricCount > 0, let sharePercent else {
+                return "\(label)：没有指标的最近记录停在这一段"
+            }
+            return "\(label)：\(metricCount) 项指标的最近记录停在这一段"
+                + " · 占近 14 个完整日内落段指标的 \(sharePercent)%"
+        }
+    }
+
+    public struct CoverageRolling7: Equatable, Sendable {
+        /// 近7天在前、此前7天在后。
+        public let segments: [CoverageSegment]
+        public let totalCount: Int
+        public let recordedCount: Int
+        /// 最近记录落在近 14 个完整日窗口内的指标数。
+        public let inWindowCount: Int
+        /// 最近记录早于窗口的有记录指标数。
+        public let outsideWindowCount: Int
+        /// 最近记录在今天的有记录指标数。
+        public let todayExcluded: Int
+        /// 最近记录时间在未来的有记录指标数。
+        public let futureExcluded: Int
+        public let noRecordCount: Int
+        public let readFailedCount: Int
+        public let summaryLine: String
+    }
+
+    /// 各指标最近一条记录分别落在近7天还是此前7天。
+    /// 这是当前快照的落段分布，不能倒推平时各段的
+    /// 覆盖情况；只算近 14 个完整日，今天的最近记录
+    /// 还没过完完整日，单列不进分布。
+    public static func coverageRolling7(
+        coverage: MetricCoverageSummary,
+        now: Date,
+        calendar: Calendar = .current
+    ) -> CoverageRolling7 {
+        let window = window(now: now, calendar: calendar)
+        let recordedDates: [Date] = coverage.entries.compactMap { entry in
+            guard case .recorded = entry.status else { return nil }
+            return entry.recordedAt
+        }
+        let recentCount = recordedDates.filter {
+            $0 >= window.recentStart && $0 < window.today
+        }.count
+        let priorCount = recordedDates.filter {
+            $0 >= window.priorStart && $0 < window.recentStart
+        }.count
+        let inWindowCount = recentCount + priorCount
+        let outsideWindowCount = recordedDates.filter {
+            $0 < window.priorStart
+        }.count
+        let todayExcluded = recordedDates.filter {
+            $0 >= window.today && $0 <= now
+        }.count
+        let futureExcluded = recordedDates.filter { $0 > now }.count
+
+        func segment(label: String, count: Int) -> CoverageSegment {
+            CoverageSegment(
+                label: label,
+                metricCount: count,
+                sharePercent: count > 0 && inWindowCount > 0
+                    ? Int((Double(count) / Double(inWindowCount) * 100)
+                        .rounded())
+                    : nil)
+        }
+        let segments = [segment(label: recentLabel, count: recentCount),
+                        segment(label: priorLabel, count: priorCount)]
+
+        var summary: String
+        if coverage.totalCount == 0 {
+            summary = "指标目录为空，暂时没有可统计的覆盖近7天对照。"
+        } else if recordedDates.isEmpty {
+            summary = "\(coverage.totalCount) 项指标目前都没有可用的"
+                + "最近记录，看不了落段分布。没有记录不等于测量正常、"
+                + "也不等于数据丢失。"
+        } else if inWindowCount == 0 {
+            summary = "\(coverage.totalCount) 项指标里 "
+                + "\(recordedDates.count) 项有记录，但最近记录都不在"
+                + "近 14 个完整日窗口内，看不了落段分布；"
+                + "这只说明最近记录不在窗口内，不说明哪段没数据、"
+                + "也不等于数据丢失。"
+        } else {
+            summary = "\(coverage.totalCount) 项指标里 "
+                + "\(recordedDates.count) 项有记录，其中 "
+                + "\(inWindowCount) 项的最近记录在近 14 个完整日窗口内"
+                + "（近7天 \(recentCount) 项、此前7天 \(priorCount) 项）。"
+            if recentCount == 0 || priorCount == 0 {
+                let emptyLabel = recentCount == 0
+                    ? recentLabel : priorLabel
+                summary += "\(emptyLabel)没有指标的最近记录，"
+                    + "两段不能对照，不报相差；"
+                    + "没有指标停在那一段不说明那段没数据。"
+            } else {
+                let diff = (Double(recentCount) - Double(priorCount))
+                    / Double(inWindowCount) * 100
+                let direction = diff > 0 ? "高" : (diff < 0 ? "低" : "相同")
+                let diffText = String(format: "%.1f", abs(diff))
+                summary += "近7天落段占比比此前7天\(direction) "
+                    + "\(diffText) 个百分点，只描述落段分布，"
+                    + "不判断哪段覆盖更好；"
+                    + "这是近7天与此前7天的滚动对照，不按自然周切分；每段只有 7 天，占比更易被单次记录左右，只看个大概。"
+            }
+            if outsideWindowCount > 0 {
+                summary += "\(outsideWindowCount) 项的最近记录早于窗口，"
+            }
+            if todayExcluded > 0 {
+                summary += "\(todayExcluded) 项的最近记录在今天、还没过完完整日，"
+            }
+            if futureExcluded > 0 {
+                summary += "\(futureExcluded) 项的最近记录时间在未来，"
+            }
+            if coverage.noRecordCount > 0 {
+                summary += "另有 \(coverage.noRecordCount) 项暂无记录，"
+            }
+            if coverage.readFailedCount > 0 {
+                summary += "\(coverage.readFailedCount) 项本轮读取失败，"
+            }
+            if summary.hasSuffix("，") {
+                summary = String(summary.dropLast()) + "。"
+            }
+            summary += "这里看的是当前快照里最近记录落在哪一段，"
+                + "时刻以系统给的最近记录时间为准，不能倒推平时各段"
+                + "的覆盖情况；某段落的指标少，只说明很少有"
+                + "指标的最近记录停在那一段，不说明那段没数据、"
+                + "也不等于数据丢失；"
+                + "「暂无记录」可能是未授权读取，也可能是手表未产生"
+                + "该项数据，系统不允许 App 区分，所以这里不是授权"
+                + "开关清单；没有记录不等于测量正常。"
+        }
+
+        return CoverageRolling7(
+            segments: segments,
+            totalCount: coverage.totalCount,
+            recordedCount: recordedDates.count,
+            inWindowCount: inWindowCount,
+            outsideWindowCount: outsideWindowCount,
+            todayExcluded: todayExcluded,
+            futureExcluded: futureExcluded,
+            noRecordCount: coverage.noRecordCount,
+            readFailedCount: coverage.readFailedCount,
+            summaryLine: summary)
+    }
+}

@@ -1,0 +1,43 @@
+{
+  "protocolID": "ppg-ecg-window-audit-1",
+  "datasetKind": "device",
+  "localConsentAndDeidentificationConfirmed": false,
+  "trials": [
+    {
+      "trialID": "REPLACE_WITH_UNIQUE_TRIAL_CODE",
+      "participantCode": "REPLACE_WITH_PSEUDONYM",
+      "phoneModel": "",
+      "osVersion": "",
+      "appCommit": "",
+      "lightCondition": "",
+      "contactCondition": "",
+      "hand": "left",
+      "mode": "quick",
+      "qualityPassed": false,
+      "rejectionReason": "not measured",
+      "referenceReviewed": false,
+      "referenceDevice": "",
+      "clockSynchronized": false,
+      "clockUncertaintySeconds": null,
+      "referenceClockOffsetSeconds": null,
+      "opticalStartUnixSeconds": null,
+      "opticalEndUnixSeconds": null,
+      "referenceStartUnixSeconds": null,
+      "referenceEndUnixSeconds": null,
+      "opticalRateBpm": null,
+      "referenceRateBpm": null,
+      "opticalArtifact": {
+        "path": "optical.csv",
+        "sha256": ""
+      },
+      "referenceArtifact": {
+        "path": "ecg.csv",
+        "sha256": ""
+      },
+      "referenceVoltageUnit": "",
+      "referenceRateMethod": "",
+      "clockMethod": "",
+      "qualityAlgorithmVersion": ""
+    }
+  ]
+}

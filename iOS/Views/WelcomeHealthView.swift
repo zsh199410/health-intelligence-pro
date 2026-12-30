@@ -21,11 +21,12 @@ struct WelcomeHealthView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 7) {
                         Text("HEALTH INTELLIGENCE PRO")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .font(.caption2.weight(.semibold))
                             .tracking(2).foregroundStyle(HealthTheme.teal)
                         Text("读懂健康，从真实数据开始")
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
                             .foregroundStyle(HealthTheme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text("专为 iPhone 与 Apple Watch 设计的私人健康中枢。所有内容以你授权的健康记录为依据。")
                             .foregroundStyle(HealthTheme.muted)
                     }
@@ -76,7 +77,9 @@ struct WelcomeHealthView: View {
                 .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline).foregroundStyle(HealthTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(description).font(.subheadline).foregroundStyle(HealthTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

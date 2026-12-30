@@ -1,0 +1,372 @@
+import Foundation
+
+/// Build 170 pulse deepening phase 20: rolling comparison
+/// of the most recent 35 complete days against the 35
+/// complete days immediately before them. Today is not in
+/// either segment, so both segments are whole days and the
+/// boundary moves with the calendar. This rolling window
+/// differs from the phase 15 rolling 30-day, phase 16
+/// rolling 7-day, phase 17 rolling 14-day, phase 18
+/// rolling 21-day and phase 19 rolling 28-day
+/// comparisons and from the weekly calendar (complete
+/// natural weeks starting Monday plus this week so far):
+/// a 35-day segment is about five weeks, usually holds
+/// more records than a 28-day one and is a little
+/// steadier, yet is less close to the recent past than
+/// shorter windows. Records from today, from the future,
+/// and from before the 70-day window are counted
+/// separately and excluded; session times are real
+/// measurement times and segment by that date.
+/// Pure description only: a segment with no record cannot
+/// be compared and is never filled with zero, any gap
+/// between segments may simply reflect different
+/// measurement times, routines and activity, and proves
+/// nothing about the body; the rate is a phone optical
+/// estimate, not a cun/guan/chi pulse reading, quality
+/// reflects coverage, light shielding and measurement
+/// state, and no HRV, stress score or composite score
+/// is produced.
+public enum PulseDeepeningPhase20 {
+
+    public typealias Session = PulseDeepeningPhase3.Session
+
+    /// Segment order is always recent, then prior.
+    public static let segmentLabels = ["近35天", "此前35天"]
+
+    private struct Segmented {
+        var recent: [Session]
+        var prior: [Session]
+        var outsideExcluded: Int
+        var todayExcluded: Int
+        var futureExcluded: Int
+    }
+
+    private static func segment(sessions: [Session], now: Date,
+                                calendar: Calendar) -> Segmented {
+        let todayStart = calendar.startOfDay(for: now)
+        let recentStart = calendar.date(
+            byAdding: .day, value: -35, to: todayStart)
+            ?? todayStart
+        let priorStart = calendar.date(
+            byAdding: .day, value: -70, to: todayStart)
+            ?? todayStart
+        var result = Segmented(recent: [], prior: [],
+                               outsideExcluded: 0,
+                               todayExcluded: 0,
+                               futureExcluded: 0)
+        for session in sessions {
+            if session.date > now {
+                result.futureExcluded += 1
+            } else if session.date >= todayStart {
+                result.todayExcluded += 1
+            } else if session.date >= recentStart {
+                result.recent.append(session)
+            } else if session.date >= priorStart {
+                result.prior.append(session)
+            } else {
+                result.outsideExcluded += 1
+            }
+        }
+        return result
+    }
+
+    private static func tailLines(outside: Int, today: Int,
+                                  future: Int) -> [String] {
+        var parts: [String] = []
+        if outside > 0 {
+            parts.append("有 " + String(outside)
+                + " 条记录在近70天窗口之前")
+        }
+        if today > 0 {
+            parts.append("有 " + String(today)
+                + " 条是今天的记录（今天还没过完，不进对照）")
+        }
+        if future > 0 {
+            parts.append("有 " + String(future)
+                + " 条记录时间在未来（多半是设备时间问题）")
+        }
+        return parts.isEmpty ? []
+            : [parts.joined(separator: "；") + "，均未计入。"]
+    }
+
+    // MARK: - Rate, recent 35 days vs prior 35 days
+
+    public struct RateSegment: Equatable, Sendable {
+        public let label: String
+        public let ratedCount: Int
+        public let ratedDays: Int
+        public let medianRate: Double?
+        public let minRate: Double?
+        public let maxRate: Double?
+    }
+
+    public struct RateRolling: Equatable, Sendable {
+        /// Recent 35 complete days, then prior 35.
+        public let segments: [RateSegment]
+        public let unratedCount: Int
+        public let outsideExcluded: Int
+        public let todayExcluded: Int
+        public let futureExcluded: Int
+        public var textLines: [String] {
+            let recent = segments[0]
+            let prior = segments[1]
+            guard recent.ratedCount + prior.ratedCount > 0 else {
+                var lines = ["脉率近35天对照：近70天还没有带脉率的"
+                    + "把脉记录，没有记录不代表脉率有问题；"
+                    + "测几次后这里会把近35天和此前35天对照看。"]
+                lines += tailLines(outside: outsideExcluded,
+                                   today: todayExcluded,
+                                   future: futureExcluded)
+                return lines
+            }
+            var lines = ["脉率近35天对照（近35个完整日与紧挨着的"
+                + "此前35个完整日对照，今天不进窗口；"
+                + "这是滚动窗口，和按自然周分的周历、"
+                + "十五期近30天、十六期近7天、十七期近14天、"
+                + "十八期近21天、十九期近28天对照口径不同；"
+                + "35天约五周，比28天通常记录更多、"
+                + "稍稳一些，但不如短窗口贴近最近）："]
+            for segment in segments {
+                if segment.ratedCount == 0 {
+                    lines.append(segment.label
+                        + "没有带脉率的记录。")
+                } else {
+                    var line = segment.label + " "
+                        + String(segment.ratedCount) + " 次（"
+                        + String(segment.ratedDays) + " 天有记录）"
+                    if let medianRate = segment.medianRate {
+                        line += "，脉率中位数 " + num(medianRate)
+                            + " 次/分"
+                    }
+                    if let minRate = segment.minRate,
+                       let maxRate = segment.maxRate {
+                        line += "，范围 " + num(minRate) + " 至 "
+                            + num(maxRate) + " 次/分"
+                    }
+                    lines.append(line + "。")
+                }
+            }
+            if let recentMedian = recent.medianRate,
+               let priorMedian = prior.medianRate {
+                let gap = recentMedian - priorMedian
+                if gap == 0 {
+                    lines.append("近35天与此前35天中位数相同，"
+                        + "只描述这两段记录，不判断好坏。")
+                } else {
+                    lines.append("近35天中位数比此前35天"
+                        + (gap > 0 ? "高 " : "低 ")
+                        + num(abs(gap))
+                        + " 次/分，只描述这两段记录，"
+                        + "不判断哪段更好。")
+                }
+                if recent.ratedCount != prior.ratedCount {
+                    lines.append("两段记录次数不同，"
+                        + "记录越少的一段，"
+                        + "中位数越容易被单次测量左右。")
+                }
+            } else {
+                let empty = recent.ratedCount == 0
+                    ? recent.label : prior.label
+                lines.append(empty + "没有带脉率的记录，"
+                    + "两段不能对照，也不报相差；"
+                    + "没测过不代表那段脉率正常。")
+            }
+            if unratedCount > 0 {
+                lines.append("另有 " + String(unratedCount)
+                    + " 次记录没有有效脉率，未计入对照。")
+            }
+            lines.append("脉率是手机光学估算，不是中医寸、关、尺"
+                + "脉诊；两段的气温、作息、活动量和测量时段"
+                + "本就可能不同，差多少只描述记录构成，"
+                + "不证明身体变化，也不判断好坏；"
+                + "对照时尽量看相近时段。")
+            lines += tailLines(outside: outsideExcluded,
+                               today: todayExcluded,
+                               future: futureExcluded)
+            return lines
+        }
+    }
+
+    public static func rateRolling35(
+        sessions: [Session], now: Date,
+        calendar: Calendar = .current
+    ) -> RateRolling {
+        let segmented = segment(sessions: sessions, now: now,
+                                calendar: calendar)
+        let buckets = [segmented.recent, segmented.prior]
+        let ratedBuckets = buckets.map { bucket in
+            bucket.filter {
+                ($0.rate ?? 0) > 0 && ($0.rate ?? 0).isFinite
+            }
+        }
+        let segments = ratedBuckets.enumerated().map {
+            index, rated in
+            let rates = rated.compactMap(\.rate)
+            return RateSegment(
+                label: segmentLabels[index],
+                ratedCount: rated.count,
+                ratedDays: Set(rated.map {
+                    calendar.startOfDay(for: $0.date)
+                }).count,
+                medianRate: rates.isEmpty ? nil : median(rates),
+                minRate: rates.min(),
+                maxRate: rates.max())
+        }
+        let windowCount = buckets.reduce(0) { $0 + $1.count }
+        let ratedCount = ratedBuckets.reduce(0) { $0 + $1.count }
+        return RateRolling(
+            segments: segments,
+            unratedCount: windowCount - ratedCount,
+            outsideExcluded: segmented.outsideExcluded,
+            todayExcluded: segmented.todayExcluded,
+            futureExcluded: segmented.futureExcluded)
+    }
+
+    // MARK: - Quality, recent 35 days vs prior 35 days
+
+    public struct QualitySegment: Equatable, Sendable {
+        public let label: String
+        public let sessionCount: Int
+        public let usableCount: Int
+        public let highCount: Int
+        public let mediumCount: Int
+        public let lowCount: Int
+        public let unavailableCount: Int
+        public let usableShare: Double?
+    }
+
+    public struct QualityRolling: Equatable, Sendable {
+        public let segments: [QualitySegment]
+        public let outsideExcluded: Int
+        public let todayExcluded: Int
+        public let futureExcluded: Int
+        public var textLines: [String] {
+            let recent = segments[0]
+            let prior = segments[1]
+            guard recent.sessionCount + prior.sessionCount > 0
+            else {
+                var lines = ["质量近35天对照：近70天还没有把脉记录，"
+                    + "没有记录不代表信号质量差；"
+                    + "测几次后这里会把近35天和此前35天对照看。"]
+                lines += tailLines(outside: outsideExcluded,
+                                   today: todayExcluded,
+                                   future: futureExcluded)
+                return lines
+            }
+            var lines = ["质量近35天对照（近35个完整日与紧挨着的"
+                + "此前35个完整日对照，今天不进窗口，"
+                + "可用指信号质量中及以上；35天约五周，"
+                + "比28天通常记录更多、稍稳一些，"
+                + "但不如短窗口贴近最近）："]
+            for segment in segments {
+                if segment.sessionCount == 0 {
+                    lines.append(segment.label + "没有记录。")
+                } else {
+                    var line = segment.label + " "
+                        + String(segment.sessionCount) + " 次"
+                    if let usable = segment.usableShare {
+                        line += "，可用占 " + pct(usable)
+                    }
+                    line += "，高 " + String(segment.highCount)
+                        + " 次、中 " + String(segment.mediumCount)
+                        + " 次"
+                    if segment.lowCount > 0 {
+                        line += "，偏低 "
+                            + String(segment.lowCount) + " 次"
+                    }
+                    if segment.unavailableCount > 0 {
+                        line += "，无有效采集 "
+                            + String(segment.unavailableCount)
+                            + " 次"
+                    }
+                    lines.append(line + "。")
+                }
+            }
+            if let recentShare = recent.usableShare,
+               let priorShare = prior.usableShare {
+                let gap = (recentShare - priorShare) * 100
+                if gap == 0 {
+                    lines.append("近35天与此前35天可用占比相同，"
+                        + "只描述这两段记录。")
+                } else {
+                    lines.append("近35天可用占比比此前35天"
+                        + (gap > 0 ? "高 " : "低 ")
+                        + num(abs(gap))
+                        + " 个百分点，只描述这两段记录。")
+                }
+                if recent.sessionCount != prior.sessionCount {
+                    lines.append("两段记录次数不同，"
+                        + "记录越少的一段，"
+                        + "占比越容易被单次测量左右。")
+                }
+            } else {
+                let empty = recent.sessionCount == 0
+                    ? recent.label : prior.label
+                lines.append(empty + "没有记录，"
+                    + "两段不能对照，也不报相差；"
+                    + "没测过不代表那段质量正常。")
+            }
+            lines.append("质量只看手法稳定性（覆盖、遮光与测量状态），"
+                + "两段差多少不代表身体好坏，"
+                + "也不证明医学准确性。")
+            lines += tailLines(outside: outsideExcluded,
+                               today: todayExcluded,
+                               future: futureExcluded)
+            return lines
+        }
+    }
+
+    public static func qualityRolling35(
+        sessions: [Session], now: Date,
+        calendar: Calendar = .current
+    ) -> QualityRolling {
+        let segmented = segment(sessions: sessions, now: now,
+                                calendar: calendar)
+        let buckets = [segmented.recent, segmented.prior]
+        let segments = buckets.enumerated().map { index, bucket in
+            let usable = bucket.filter {
+                $0.tier == .high || $0.tier == .medium
+            }.count
+            return QualitySegment(
+                label: segmentLabels[index],
+                sessionCount: bucket.count,
+                usableCount: usable,
+                highCount: bucket.filter { $0.tier == .high }.count,
+                mediumCount: bucket.filter {
+                    $0.tier == .medium
+                }.count,
+                lowCount: bucket.filter { $0.tier == .low }.count,
+                unavailableCount: bucket.filter {
+                    $0.tier == .unavailable
+                }.count,
+                usableShare: bucket.isEmpty ? nil
+                    : Double(usable) / Double(bucket.count))
+        }
+        return QualityRolling(
+            segments: segments,
+            outsideExcluded: segmented.outsideExcluded,
+            todayExcluded: segmented.todayExcluded,
+            futureExcluded: segmented.futureExcluded)
+    }
+
+    private static func median(_ values: [Double]) -> Double {
+        let sorted = values.sorted()
+        let mid = sorted.count / 2
+        return sorted.count % 2 == 0
+            ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
+    }
+
+    private static func num(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = 0
+        formatter.maximumFractionDigits = 1
+        return formatter.string(from: NSNumber(value: value))
+            ?? String(value)
+    }
+
+    private static func pct(_ fraction: Double) -> String {
+        num(fraction * 100) + "%"
+    }
+}

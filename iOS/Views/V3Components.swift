@@ -14,7 +14,7 @@ struct V3Card<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            .padding(20)
             .background(HealthTheme.v3Card, in: RoundedRectangle(cornerRadius: HealthTheme.v3CardRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: HealthTheme.v3CardRadius, style: .continuous)
@@ -141,7 +141,7 @@ struct StatusRing: View {
                     .lineLimit(1)
                 if let caption {
                     Text(caption)
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(HealthTheme.v3Muted)
                         .lineLimit(1)
                 }
@@ -174,7 +174,7 @@ struct ModuleCardContent: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: module.icon)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(module.textColor)
                         .accessibilityHidden(true)
                     Text(module.title)
@@ -198,14 +198,12 @@ struct ModuleCardContent: View {
                     Text(module.supportingLine)
                         .font(HealthTheme.v3AuxFont)
                         .foregroundStyle(HealthTheme.v3Muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(module.levelLine)
                     .font(HealthTheme.v3AuxFont)
                     .foregroundStyle(module.levelColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -237,7 +235,7 @@ struct MetricCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: metric.symbol)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(iconTint)
                         .frame(width: 34, height: 34)
                         .background(baseTint.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
@@ -249,7 +247,7 @@ struct MetricCard: View {
                         .accessibilityHidden(true)
                 }
                 Text(metric.name)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(HealthTheme.v3Muted)
                     .lineLimit(2)
                     .frame(minHeight: 32, alignment: .top)
@@ -271,8 +269,7 @@ struct MetricCard: View {
                     Text(reading.map { ChineseDateTime.full($0.recordedAt) } ?? emptyText)
                         .font(.caption2)
                         .foregroundStyle(HealthTheme.v3Muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(reading.map { $0.source.isEmpty ? "来源：Apple 健康" : "来源：Apple 健康 · \($0.source)" } ?? "来源 —")
                         .font(.caption2)
                         .foregroundStyle(HealthTheme.v3Muted)
@@ -397,9 +394,9 @@ struct V3PrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .foregroundStyle(HealthTheme.v3Canvas)
             .background(background, in: RoundedRectangle(cornerRadius: HealthTheme.v3ButtonRadius, style: .continuous))
-            .scaleEffect(configuration.isPressed && reduceMotion == false ? 0.985 : 1.0)
+            .scaleEffect(configuration.isPressed && reduceMotion == false ? 0.97 : 1.0)
             .opacity(configuration.isPressed ? 0.88 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : HealthTheme.settleSpring, value: configuration.isPressed)
     }
     private var background: Color {
         if isEnabled == false { return HealthTheme.v3Muted }
@@ -502,6 +499,28 @@ struct V3StaleBanner: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(HealthTheme.v3Energy.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Unified empty state (stage-5 UI spec): plain-language title + reason,
+/// semantic colors, wraps at accessibility Dynamic Type sizes, and reads
+/// as one VoiceOver element. Status is never conveyed by color alone.
+struct HealthEmptyStateView: View {
+    let systemImage: String
+    let title: String
+    let message: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(HealthTheme.ink)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(HealthTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
