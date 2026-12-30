@@ -553,6 +553,19 @@ struct SettingsView: View {
             coverage: coverage, now: Date())
     }
 
+    // Build 269 设置三十九期收尾：导出/覆盖近168天对照，只陈述不自动改动。
+    private var exportRolling168: SettingsDeepeningPhase39.ExportRolling168 {
+        SettingsDeepeningPhase39.exportRolling168(
+            exportDates: ReportDeepeningPhase3
+                .decodeExportRecords(exportHistoryJSON).map(\.date),
+            now: Date())
+    }
+
+    private var coverageRolling168: SettingsDeepeningPhase39.CoverageRolling168 {
+        SettingsDeepeningPhase39.coverageRolling168(
+            coverage: coverage, now: Date())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -646,6 +659,7 @@ struct SettingsView: View {
                 phase36Section
                 phase37Section
                 phase38Section
+                phase39Section
                 Section("实验功能") {
                     NavigationLink {
                         PPGCaptureView()
@@ -1946,6 +1960,34 @@ struct SettingsView: View {
             Text(coverageRolling161.summaryLine)
                 .font(.system(.subheadline, design: .rounded, weight: .semibold)).tracking(-0.4).foregroundStyle(.primary)
                 .accessibilityIdentifier("settings-coverage-rolling161")
+        }
+    }
+    // MARK: - 导出与覆盖近168天对照（设置三十九期收尾）
+
+    @ViewBuilder
+    private var phase39Section: some View {
+        Section("导出近168天对照") {
+            ForEach(exportRolling168.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).tracking(-0.1).foregroundStyle(HealthTheme.muted)
+            }
+            Text(exportRolling168.summaryLine)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).tracking(-0.4).foregroundStyle(.primary)
+                .accessibilityIdentifier("settings-export-rolling168")
+            if !exportHistoryJSON.isEmpty
+                && ReportDeepeningPhase3.decodeExportRecords(exportHistoryJSON).isEmpty {
+                Text("本机导出历史记录读不出来，可能已损坏；读不出来不等于没导出过。")
+                    .font(.footnote).tracking(-0.1).foregroundStyle(HealthTheme.muted)
+            }
+        }
+        Section("覆盖近168天对照") {
+            ForEach(coverageRolling168.segments) { segment in
+                Text(segment.lineText)
+                    .font(.footnote).tracking(-0.1).foregroundStyle(HealthTheme.muted)
+            }
+            Text(coverageRolling168.summaryLine)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).tracking(-0.4).foregroundStyle(.primary)
+                .accessibilityIdentifier("settings-coverage-rolling168")
         }
     }
 
